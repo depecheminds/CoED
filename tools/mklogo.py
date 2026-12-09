@@ -58,12 +58,12 @@ def text_pixels(glyphs, s, scale=1):
     return out, width
 
 
-def layout(glyphs, prefix):
+def layout(glyphs, prefix, style="big"):
     """The mark as colored cells on a grid. Prompt and prefix are 2x
     (14 rows), ED is 4x (28 rows), bottoms aligned; the six stripes run
     across ED in horizontal bands. Returns cells, w, h."""
     cells = []
-    small, big = 2, 4
+    small, big = 2, (4 if style == "big" else 2)
     h = 7 * big
     top = h - 7 * small
     x = 0
@@ -75,12 +75,12 @@ def layout(glyphs, prefix):
     x += pw + small * 2
     p, pw = text_pixels(glyphs, "ED", big)
     for a, b in p:
-        cells.append((x + a, b, "s%d" % min(5, b * 6 // h)))
-    x += pw + small * 2
+        cells.append((x + a, b, "fg" if style == "cursor" else "s%d" % min(5, b * 6 // h)))
+    x += pw + small * (2 if style == "big" else 1)
     # block cursor, the size of a 2x character cell, bottom aligned
     for a in range(5 * small):
         for b in range(7 * small):
-            cells.append((x + a, top + b, "cur"))
+            cells.append((x + a, top + b, "s%d" % (b * 6 // (7 * small)) if style == "cursor" else "cur"))
     x += 5 * small
     return cells, x, h
 
@@ -210,12 +210,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--prefix", default="Co")
     ap.add_argument("--out", default=os.path.join(HERE, "..", "docs", "brand"))
+    ap.add_argument("--style", default="big", choices=("even", "cursor", "big"),
+                    help="even: one size, ED in stripes; cursor: stripes on the cursor only; big: ED twice as tall")
     ap.add_argument("--glyphs", default=os.path.join(HERE, "glcdfont.c"))
     a = ap.parse_args()
     glyphs = load_glyphs(a.glyphs)
     os.makedirs(a.out, exist_ok=True)
     name = a.prefix + "ED"
-    cells, w, h = layout(glyphs, a.prefix)
+    cells, w, h = layout(glyphs, a.prefix, a.style)
     for theme in ("dark", "light", "phosphor", "amber"):
         base = os.path.join(a.out, "logo-%s" % theme)
         open(base + ".svg", "w").write(svg(cells, w, h, theme, unit=5, title=name, glow=theme in ("phosphor", "amber")))
