@@ -338,6 +338,7 @@ table.list { width:100%; }
   .listwrap { max-height:none !important; overflow:visible; }
   .tree { position:sticky; top:calc(var(--mbh, 26px) + 8px); align-self:flex-start; max-height:calc(100vh - var(--mbh, 26px) - 16px); }
   table.list th { top:var(--mbh, 26px); }
+  #dlgB table.list th { top:0; }
 }
 @media (min-width: 901px) and (max-width: 1400px) {
   .tree { width:220px; }

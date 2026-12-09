@@ -304,6 +304,7 @@ async function showLib() {
       <button class="btn needs-user" id="bDir">${T("Nouveau dossier", "New folder")}</button>
       <button class="btn needs-user" id="bWeb" title="${T("Coller l'adresse d'une image disque (Asimov, Internet Archive…)", "Paste the address of a disk image (Asimov, Internet Archive…)")}">${T("Depuis le web…", "From the web…")}</button>
       <button class="btn needs-user" id="bAsi" title="${T("Parcourir les dossiers d'Asimov, la grande bibliothèque Apple II, et importer d'un clic", "Browse the folders of Asimov, the big Apple II library, and import with a click")}">Asimov…</button>
+      <button class="btn needs-user" id="bComp" title="${T("Réunir des jeux ProDOS sur un seul disque dur .hdv de 32 Mo au plus, qui démarre sur un menu", "Gather ProDOS games on one .hdv hard disk of 32 MB at most, which starts on a menu")}">${T("Compilation…", "Compilation…")}</button>
       <button class="btn needs-user" id="bTidy" title="${T("Proposer un dossier (Jeux, Utilitaires, IIGS…) pour chaque disque de ce dossier", "Suggest a folder (Games, Utilities, IIGS…) for each disk in this folder")}">${T("Ranger…", "Tidy up…")}</button>
       <span class="spacer"></span>
       <input type="text" id="q" placeholder="${T("Rechercher", "Search")}" value="${esc(Q)}" style="width:170px">
@@ -320,7 +321,7 @@ async function showLib() {
     </div>
     <p class="mute" style="margin:8px 0 0">${T(`Le chip <span class="chip on">][</span> marque les dossiers que la carte montre comme <b>catégories</b> (onglet Catégories). Voyant <span class="led r"></span> vert : la carte lit ce disque ; <span class="led w"></span> ambre : elle y écrit.`,
       `The <span class="chip on">][</span> chip marks the folders the card shows as <b>categories</b> (Categories tab). Light <span class="led r"></span> green: the card is reading that disk; <span class="led w"></span> amber: it is writing to it.`)}</p>`);
-  $("#bNew").onclick = newDisk; $("#bUp").onclick = () => pickUpload(CUR); $("#bDir").onclick = newFolder; $("#bWeb").onclick = webImport; $("#bMos").onclick = () => { MOSAIC = !MOSAIC; localStorage.coedMosaic = MOSAIC ? 1 : ""; showLib(); }; $("#bAsi").onclick = asimov; $("#bTidy").onclick = tidyUp;
+  $("#bNew").onclick = newDisk; $("#bUp").onclick = () => pickUpload(CUR); $("#bDir").onclick = newFolder; $("#bWeb").onclick = webImport; $("#bMos").onclick = () => { MOSAIC = !MOSAIC; localStorage.coedMosaic = MOSAIC ? 1 : ""; showLib(); }; $("#bAsi").onclick = asimov; $("#bTidy").onclick = tidyUp; $("#bComp").onclick = compileDisk;
   $("#bScan").onclick = async () => { await act("rescan").catch(() => {}); LIB = null; await showLib(); refreshStatus(); };
   $("#bTrash").onclick = showTrash;
   $("#q").oninput = e => { Q = e.target.value; paintList(); };
@@ -1122,6 +1123,56 @@ async function tidyUp() {
   if (!r || !r.length) return;
   const res = await act("tidy", {moves: r});
   toast(T(`${res.moved} disque(s) rangé(s).`, `${res.moved} disk(s) moved.`) + (res.errors.length ? " " + res.errors.join(" ; ") : ""));
+  LIB = null; await showLib();
+}
+
+/* ============================================================ COMPILATION */
+/* Several ProDOS games on one bootable .hdv: ProDOS 2.4 at the root (its
+   Bitsy Bye menu starts by itself), one folder per game. */
+const CWHY = () => ({gsos: T("GS/OS : ne démarre pas depuis un dossier", "GS/OS: will not start from a folder"),
+                     nosystem: T("pas de programme .SYSTEM à lancer", "no .SYSTEM program to start"),
+                     notprodos: T("pas un disque ProDOS", "not a ProDOS disk")});
+async function compileDisk() {
+  const P = await act("compile/plan", {});
+  const ok = P.games.filter(g => g.ok);
+  const kb = b => b >= 2048 ? (b / 2048).toFixed(1).replace(".", T(",", ".")) + T(" Mo", " MB") : Math.ceil(b / 2) + T(" Ko", " KB");
+  const rows = P.games.map((g, i) => `<tr class="${g.ok ? "" : "mute"}"><td><input type="checkbox" data-g="${i}" ${g.ok ? "" : "disabled"}></td><td>${esc(g.name)}<br><span class="mute">${esc(g.folder || T("(racine)", "(top level)"))}</span></td><td class="num">${kb(g.blocks)}</td><td>${g.ok ? T("lancer ", "start ") + "<b>" + esc(g.start) + "</b>" : esc(CWHY()[g.why] || g.why)}</td></tr>`).join("");
+  const noBoot = !P.boots.length;
+  const dp = dialog(T("Compilation de jeux", "Games compilation"), `
+    ${tip(`Choisissez des jeux ProDOS de la bibliothèque : CoED les réunit sur <b>un seul disque dur .hdv</b> (32 Mo au plus) que la carte monte d'un coup. Au démarrage, <b>ProDOS 2.4</b> ouvre son menu <b>Bitsy Bye</b> : un dossier par jeu, entrez dedans avec ${kbd("Return")} et lancez le programme <b>.SYSTEM</b> indiqué. Pour revenir au menu, quittez le jeu ou faites Ctrl-Reset. Les disques d'origine ne sont pas modifiés. Limites : les jeux GS/OS et les disques protégés ou sans fichiers (démarrage direct) ne marchent pas depuis un dossier ; la plupart des jeux ProDOS 8 oui.`,
+          `Pick ProDOS games from the library: CoED gathers them on <b>one .hdv hard disk</b> (32 MB at most) that the card mounts in one go. At start-up, <b>ProDOS 2.4</b> opens its <b>Bitsy Bye</b> menu: one folder per game, step in with ${kbd("Return")} and start the <b>.SYSTEM</b> program shown. To get back to the menu, quit the game or press Ctrl-Reset. The original disks are left untouched. Limits: GS/OS games and copy-protected or file-less (self-booting) disks do not work from a folder; most ProDOS 8 games do.`)}
+    ${noBoot ? `<p class="warnc">${T("Il faut d'abord un disque <b>ProDOS 2.4</b> dans la bibliothèque : c'est lui qui fournit le démarrage et le menu. On le trouve sur Asimov (dossier images/masters/prodos).", "First you need a <b>ProDOS 2.4</b> disk in the library: it provides the start-up and the menu. Asimov has it (folder images/masters/prodos).")}</p>
+      <p><button class="btn" id="kAsi">${T("Chercher ProDOS 2.4 dans Asimov", "Find ProDOS 2.4 in Asimov")}</button></p>` : `
+    <div class="form">
+      <label>${T("Démarrage", "Start-up")}</label><select id="kBoot">${P.boots.map(b => `<option value="${esc(b.rel)}">ProDOS ${esc(b.version)} · ${esc(b.name)}</option>`).join("")}</select>
+      <label>${T("Nom du volume", "Volume name")}</label><input type="text" id="kVol" value="COMPIL" maxlength="15">
+      <label>${T("Taille", "Size")}</label><select id="kFull"><option value="">${T("Juste ce qu'il faut", "Just what it takes")}</option><option value="1">${T("32 Mo (place pour la suite)", "32 MB (room to spare)")}</option></select>
+    </div>
+    <div class="bar" id="kBar" style="margin:8px 0 2px"><i style="width:0"></i></div><div id="kSum" class="mute"></div>
+    <div class="picklist"><table class="list"><tr><th></th><th>${T("Disque", "Disk")}</th><th class="num">${T("Taille", "Size")}</th><th>${T("Au menu", "On the menu")}</th></tr>${rows}</table></div>
+    <p class="mute">${T(`Le fichier va dans <b>${esc(P.home || "Compilations")}</b>.`, `The file goes into <b>${esc(P.home || "Compilations")}</b>.`)}</p>`}`,
+    noBoot ? [{label: T("Fermer", "Close"), primary: true, value: null}] :
+    [{label: T("Annuler", "Cancel"), value: null}, {label: T("Créer le disque", "Build the disk"), primary: true, collect: () => {
+      const games = $$("#dlgB input[data-g]:checked").map(c => P.games[+c.dataset.g].rel);
+      if (!games.length) { toast(T("Cochez au moins un jeu.", "Tick at least one game.")); return false; }
+      return {games, boot: $("#kBoot").value, volume: $("#kVol").value.trim().toUpperCase(), full: $("#kFull").value};
+    }}]);
+  if (noBoot) {
+    $("#kAsi").onclick = () => { closeDialog(null); AQ = "prodos 2.4"; AM = ""; AC = ""; AF = ""; APAGE = 0; go("asi"); };
+  } else {
+    const paint = () => {
+      const sel = $$("#dlgB input[data-g]:checked").map(c => P.games[+c.dataset.g]);
+      const need = sel.reduce((a, g) => a + g.blocks, 0) + 150;
+      const pct = Math.min(100, Math.round(100 * need / P.max)), over = need > P.max || sel.length > P.slots;
+      $("#kBar i").style.width = pct + "%";
+      $("#kSum").innerHTML = `<span class="${over ? "warnc" : ""}">${T(`${sel.length} jeu${sel.length > 1 ? "x" : ""} · ≈ ${kb(need)} sur 32 Mo (${pct} %)`, `${sel.length} game${sel.length > 1 ? "s" : ""} · ≈ ${kb(need)} of 32 MB (${pct}%)`)}${over ? " · " + T("trop : retirez des jeux", "too much: untick some games") : ""}</span>`;
+    };
+    $$("#dlgB input[data-g]").forEach(c => c.onchange = paint); paint();
+  }
+  const r = await dp;
+  if (!r) return;
+  const res = await act("compile", r);
+  toast(T(`Disque /${res.volume} créé : ${res.games.length} jeu(x), ${kb(res.blocks)}.`, `Disk /${res.volume} built: ${res.games.length} game(s), ${kb(res.blocks)}.`));
   LIB = null; await showLib();
 }
 

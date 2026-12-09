@@ -29,13 +29,14 @@ import watch
 import asimov
 import covers
 import prodos
+import compil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -116,6 +117,9 @@ def hook_handler():
 # ------------------------------------------------------------------ paths
 
 EN = [
+    ("trop gros pour 32 Mo", "too big for 32 MB: take some games out"), ("trop de jeux", "too many games"),
+    ("choisissez au moins un jeu", "pick at least one game"), ("le disque de démarrage n'a pas ProDOS 2.4", "the start-up disk has no ProDOS 2.4"),
+    ("pas un disque de jeu ProDOS", "not a ProDOS game disk"),
     ("invalide", "invalid"), ("chemin vide", "empty path"),
     ("le dossier files se gère", "the files folder is managed in the Files tab"),
     ("chemin hors de la bibliothèque", "path outside the library"), ("introuvable", "not found"),
@@ -1082,11 +1086,98 @@ def card_view(rel_in):
     return out
 
 
+# ------------------------------------------------------------------ compilations
+
+INSPECT = {}                         # rel -> (mtime, size, info)
+
+
+def _inspect(path, rel):
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    k = (st.st_mtime, st.st_size)
+    hit = INSPECT.get(rel)
+    if hit and hit[0] == k:
+        return hit[1]
+    info = compil.inspect(path)
+    INSPECT[rel] = (k, info)
+    return info
+
+
+def act_compile_plan(a):
+    """Every disk of the library with what it brings to a compilation."""
+    L = lib()
+    with L.lock:
+        imgs = [(i.rel_path(), i.display, i.path, i.folder) for i in L.disks.images]
+    games, boots = [], []
+    for rel, name, path, folder in imgs:
+        if os.path.splitext(path)[1].lower() not in (".po", ".2mg", ".hdv"):
+            continue
+        info = _inspect(path, rel)
+        if not info:
+            continue
+        if info["prodos24"]:
+            boots.append({"rel": rel, "name": name, "version": info["prodos24"],
+                          "best": (info["quit"], not info["ok"], "prodos" in name.lower())})
+        games.append({"rel": rel, "name": name, "folder": folder or "", "ok": info["ok"], "why": info["why"],
+                      "blocks": info["used"], "volume": info["volume"],
+                      "start": (info["system"] or [""])[0]})
+    games.sort(key=lambda g: (not g["ok"], g["name"].lower()))
+    boots.sort(key=lambda b: (b.pop("best"), b["version"]), reverse=True)
+    return {"games": games, "boots": boots, "max": compil.MAX_BLOCKS, "slots": compil.ROOT_SLOTS - 2,
+            "home": getattr(REQ, "home", "") or ""}
+
+
+def act_compile(a):
+    L = lib()
+    vol = prodos.clean_volume_name(str(a.get("volume") or "COMPIL")).upper()
+    if not prodos.valid_name(vol):
+        raise Bad("Nom de volume ProDOS : 1 à 15 caractères, une lettre d'abord, puis lettres, chiffres ou points.")
+    rels = [str(r) for r in (a.get("games") or [])][:compil.ROOT_SLOTS]
+    if not rels:
+        raise Bad("choisissez au moins un jeu")
+    boot_p, _br = disk_rel({"rel": a.get("boot")})
+    games = []
+    with L.lock:
+        names = {i.rel_path(): i.display for i in L.disks.images}
+    for r in rels:
+        p, rel = disk_rel({"rel": r})
+        games.append((p, names.get(rel, os.path.basename(p))))
+    folder = getattr(REQ, "home", "") or "Compilations"
+    d = lib_path(folder, must_exist=False)
+    home_check(d)
+    name = clean_segment(str(a.get("file") or vol.title()).strip() + ".hdv", "nom de fichier")
+    path = os.path.join(d, name)
+    if os.path.exists(path):
+        raise Bad("Un fichier porte déjà ce nom.")
+    try:
+        data, rep = compil.build(vol, boot_p, games, 65535 if a.get("full") else None)
+    except prodos.ProdosError as e:
+        msg = str(e).replace("not a ProDOS game disk", "pas un disque de jeu ProDOS")
+        raise Bad({"too many": "trop de jeux (%d au plus)" % (compil.ROOT_SLOTS - 2),
+                   "too big": "trop gros pour 32 Mo : retirez des jeux",
+                   "full": "trop gros pour 32 Mo : retirez des jeux",
+                   "boot disk has no ProDOS 2.4": "le disque de démarrage n'a pas ProDOS 2.4"}.get(msg, msg))
+    if not os.path.isdir(d):
+        os.makedirs(d)
+        own(d)
+    tmp = os.path.join(d, "." + name + ".new")
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, path)
+    own(path)
+    weblog("compilation /%s, %d game(s), %d blocks: %s" % (vol, len(games), rep["blocks"], rel_of(path)))
+    rescan("web: compilation")
+    rep["rel"] = rel_of(path)
+    return rep
+
+
 # ------------------------------------------------------------------ HTTP
 
 ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
 ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user", "convert": "user", "import": "user", "import/peek": "user",
-               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "cover/iigs": "user", "tidy/plan": "user", "tidy": "user", "version/keep": "user"}   # everything else: admin
+               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "cover/iigs": "user", "tidy/plan": "user", "tidy": "user", "compile/plan": "user", "compile": "user", "version/keep": "user"}   # everything else: admin
 
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
@@ -1097,7 +1188,7 @@ ACTIONS = {
     "categories/reset": act_categories_reset, "reconvert": act_reconvert,
     "local": act_local, "files/delete": act_files_delete,
     "convert": act_convert, "import": act_import, "import/peek": act_import_peek, "note": act_note, "fav": act_fav,
-    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "watch/check": act_watch_check, "asimov/build": act_asimov_build, "cover/find": act_cover_find, "cover/iigs": act_cover_iigs, "version/keep": act_version_keep, "version/restore": act_version_restore,
+    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "compile/plan": act_compile_plan, "compile": act_compile, "watch/check": act_watch_check, "asimov/build": act_asimov_build, "cover/find": act_cover_find, "cover/iigs": act_cover_iigs, "version/keep": act_version_keep, "version/restore": act_version_restore,
 }
 
 

@@ -182,7 +182,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.7.0: control panel on http://192.168.x.x:8272/
+CoED 1.8.0: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -288,6 +288,20 @@ The a2cogs.com catalog gives many games a **cover**: the real box, already turne
 * **▦ Mosaic** (Disks tab, beside *Search*) shows the library as a wall of boxes. A disk with no cover shows the photo you added on its card, or its name. Click to select, double-click to open the card. **☰ List** goes back.
 * The **disk card** shows the box first; **Title screen** swaps to the picture found on the disk.
 * **Cover on the IIGS** copies the box into a `Covers` folder of your library under the disk's name. ACIM matches pictures to disks by name, so the card then shows it as the disk's box in Browse Disks. Nothing is copied unless you click it. `COED_COVERS=0` stops the background search.
+
+### 5.6 Compilations: many games on one disk (1.8)
+
+<p align="center"><img src="docs/screenshots/en-gs-compile.png" width="80%" alt="Building a compilation of games"></p>
+
+**Compilation…** (Disks tab) gathers ProDOS games from your library on **one `.hdv` hard disk** of 32 MB at most. Mount it once on the card and every game is there.
+
+1. You need **ProDOS 2.4** somewhere in your library (a ProDOS 2.4.x master disk from Asimov, folder `images/masters/prodos`). It provides the start-up blocks and its built-in menu, **Bitsy Bye**. If CoED finds none, the window says so and has a button that opens the Asimov tab on it.
+2. Tick the games. Only disks that hold files and a `.SYSTEM` program can be ticked; the right column says what each one will start. The bar shows how full the 32 MB are.
+3. Name the volume and click **Build the disk**. The file goes into a `Compilations` folder (or your personal folder). The original disks are not changed.
+
+On the Apple II, start the compilation: ProDOS 2.4 opens Bitsy Bye on a list of folders, one per game. Step into one with **Return**, pick the `.SYSTEM` program, and the game starts. Quit the game (or Ctrl-Reset) to get back to the menu.
+
+**What works, honestly:** most ProDOS 8 games, which load their files from their own folder. **What does not:** GS/OS games (they want to be the start-up disk), copy-protected or self-booting disks with no files, and the odd game that insists on its own volume name. CoED writes the ProDOS volume itself, block by block, following the ProDOS 8 Technical Reference; it was checked by reading every file back byte for byte, but not yet on a real IIGS.
 
 ---
 
