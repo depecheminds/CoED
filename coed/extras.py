@@ -807,11 +807,30 @@ def set_src(rel, url):
         _save_meta()
 
 
+_COVER_T = [0]
+
+
+def _cover_pass():
+    """Every 10 minutes: look for box covers for a few disks never looked at."""
+    if time.time() - _COVER_T[0] < 600 or os.environ.get("COED_COVERS", "1") == "0":
+        return
+    _COVER_T[0] = time.time()
+    import covers
+    L = C.lib()
+    with L.lock:
+        items = [(i.rel_path(), [i.display, i.volume, os.path.splitext(i.file_name)[0]]) for i in L.disks.images]
+    covers.scan_all(items)
+
+
 def loop():
     time.sleep(8)
     while True:
         try:
             count_plays()
+        except Exception:
+            pass
+        try:
+            _cover_pass()
         except Exception:
             pass
         try:

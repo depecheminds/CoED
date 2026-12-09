@@ -182,7 +182,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.6.0: control panel on http://192.168.x.x:8272/
+CoED 1.7.0: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -260,7 +260,7 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 
 **Asimov….** Opens Asimov (mirrors.apple2.org.za), the largest Apple II archive, inside CoED: shortcuts at the top (*All*, *Games*, *IIGS*, *Education*, *Utilities*, *In French*), ▸ to open a folder, ▲ to go up, tick files, **Import the selection**. CoED remembers where you were. Files the card cannot use (`.shk`, `.nib`, text…) are greyed out. Pasting any folder link (Asimov, archive.org, a plain web folder) into **From the web…** opens the same picker.
 
-**The Asimov tab (1.6).** The same archive as one list, like the Catalog Local: name, machine (IIGS or 8-bit, from the Asimov folder), Asimov folder, size, and a **Card** column that says plainly what the card can do with each file: **✓** mounts as is (`.po`, `.2mg`, `.hdv`), **~** usable if it holds ProDOS (CoED converts `.dsk` / `.do` and unpacks `.zip` / `.gz`), **✗** not for the card (`.shk`, `.nib`, `.woz`; ▶ Try can often run them). Search, filter by machine, folder and format, pick the destination folder, **Import**. Asimov has no catalog file, so CoED builds the list itself: an admin clicks **Build the list** once; CoED walks the folders gently (one page at a time with a pause, about 20 to 40 minutes), keeps the list in `cache/coed/asimov.json` (a few MB, never the disks) and walks again every week.
+**The Asimov tab (1.6).** The same archive as one list, like the Catalog Local: name, machine (IIGS or 8-bit, from the Asimov folder), Asimov folder, size, and a **Card** column that says plainly what the card can do with each file: **✓** mounts as is (`.po`, `.2mg`, `.hdv`), **~** usable if it holds ProDOS (CoED converts `.dsk` / `.do` and unpacks `.zip` / `.gz`), **✗** not for the card (`.shk`, `.nib`, `.woz`; ▶ Try can often run them). Search, filter by machine, folder and format, pick the destination folder, **Import**. Asimov has no catalog file, so CoED builds the list itself: an admin clicks **Build the list** once (a progress bar shows folders walked, files found and the time left); CoED walks the folders gently (one page at a time with a pause, about 20 to 40 minutes), keeps the list in `cache/coed/asimov.json` (a few MB, never the disks) and walks again every week.
 
 <p align="center"><img src="docs/screenshots/en-8-asimovlist.png" width="80%" alt="Asimov"></p>
 
@@ -278,6 +278,16 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 **Card firmware.** Every request the CoGS card makes says which firmware it runs (its *User-Agent*, `CoGS/1.51 … id/…`). CoED notes it for each card (by the card's ID, the same one as on its About page), keeps it across restarts, and compares it with the latest firmware published on a2cogs.com (read once a day from the card's documentation there). The **CoGS card** tab shows each card, its version, and either *up to date* or **★ 1.52 is out**, with how to update: on the Apple II, *CoGS Config > 0 About / Update > U*, pick the version, Return. CoED never updates the card itself. Until a card has read a disk from this share, CoED cannot know its version. Until a2cogs.com has answered once, the latest version shown is the one in the documentation CoED was built with.
 
 **Catalog Local.** Every 6 hours CoED fetches the a2cogs catalog (the same `catalog-all.json` ACIM's sync reads) and compares it with the copy on your NAS: new titles, images to download, titles dropped. The **Catalog Local** tab says *✓ Up to date with a2cogs.com* or **★ New on a2cogs.com: 3 new titles, 4 images to fetch**, with their names; **Sync** brings them. *Check now* does both checks at once. Both also show as the discreet ★ in the status bar, for admins, and `COED_UPDATE_CHECK=0` turns them off.
+
+### 5.5 Box covers and the mosaic (1.7)
+
+<p align="center"><img src="docs/screenshots/en-gs-mosaic.png" width="49%" alt="The mosaic of box covers"> <img src="docs/screenshots/en-8-covercard.png" width="49%" alt="A disk card with its box cover"></p>
+
+The a2cogs.com catalog gives many games a **cover**: the real box, already turned into a Super Hi-Res picture for the IIGS. CoED compares your disks' names (and their ProDOS volume names) with that catalog and, when one matches, keeps the cover on the NAS (`cache/coed/covers/`, 32 KB each). It looks a few disks at a time in the background, and **Find the cover** on a disk card looks right away. The catalog comes from your Catalog Local copy when there is one (no network at all), otherwise from a2cogs.com, at most once a day; the covers are the ones a2cogs already serves to every CoGS card.
+
+* **▦ Mosaic** (Disks tab, beside *Search*) shows the library as a wall of boxes. A disk with no cover shows the photo you added on its card, or its name. Click to select, double-click to open the card. **☰ List** goes back.
+* The **disk card** shows the box first; **Title screen** swaps to the picture found on the disk.
+* **Cover on the IIGS** copies the box into a `Covers` folder of your library under the disk's name. ACIM matches pictures to disks by name, so the card then shows it as the disk's box in Browse Disks. Nothing is copied unless you click it. `COED_COVERS=0` stops the background search.
 
 ---
 

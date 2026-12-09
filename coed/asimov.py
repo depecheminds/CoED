@@ -118,7 +118,7 @@ def _walk():
             if url in done:
                 continue
             done.add(url)
-            JOB.update(dirs=len(done), current=urllib.parse.unquote(url[len(ROOT):]))
+            JOB.update(dirs=len(done), todo=len(todo), current=urllib.parse.unquote(url[len(ROOT):]))
             try:
                 dirs, files = _listing(url)
             except Exception as e:
@@ -149,7 +149,8 @@ def _walk():
 def start():
     if JOB["on"]:
         return
-    JOB.update(on=True, dirs=0, files=0, error="", started=int(time.time()), current="")
+    JOB.update(on=True, dirs=0, todo=0, files=0, error="", started=int(time.time()), current="",
+               last_dirs=CAT.get("dirs", 0))
     threading.Thread(target=_walk, daemon=True).start()
 
 

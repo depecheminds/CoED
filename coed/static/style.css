@@ -384,3 +384,17 @@ table.list { width:100%; }
   table.list.cards td.act input[type=text] { width:100%; box-sizing:border-box; }
 }
 @media (max-width:900px) { #w-cat .cols > div:first-child, #w-cat .cols > div:last-child { flex:none; width:100%; max-width:100%; } }
+
+/* 1.7: the mosaic of box covers */
+.mosaic { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px; padding:8px; }
+.mosaic .tile { cursor:pointer; padding:4px; border:2px solid transparent; }
+.mosaic .tile canvas, .mosaic .tile img { width:100%; aspect-ratio:320/200; display:block; image-rendering:pixelated; object-fit:cover; }
+.mosaic .tile .noart { aspect-ratio:320/200; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; opacity:.7; overflow:hidden; }
+.mosaic .tile .noart .ico { font-size:30px; }
+.mosaic .tile .noart .vol { font-size:14px; max-width:95%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mosaic .tile .cap { font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:3px; }
+body.t8 .mosaic .tile.sel { border-color:var(--fg); }
+body.t8 .mosaic .tile .noart { border:1px dashed var(--fg); }
+body.tgs .mosaic .tile.sel { border-color:#000; background:#000; color:#fff; }
+body.tgs .mosaic .tile .noart { border:1px solid #000; background:#eee; }
+@media (max-width:640px) { .mosaic { grid-template-columns:repeat(2, 1fr); gap:8px; } }

@@ -182,7 +182,7 @@ DSM **construit l'image** (une à trois minutes la première fois : Python, ffmp
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.6.0: control panel on http://192.168.x.x:8272/
+CoED 1.7.0: control panel on http://192.168.x.x:8272/
 ```
 
 Ouvrez **`http://IP-du-NAS:8272/`** dans un navigateur. CoED est là. 🎉
@@ -260,7 +260,7 @@ CoED a aussi une mise en page faite pour les écrans tactiles. Rien à installer
 
 **Asimov….** Ouvre Asimov (mirrors.apple2.org.za), la plus grande archive Apple II, dans CoED : raccourcis en haut (*Tout*, *Jeux*, *IIGS*, *Éducatif*, *Utilitaires*, *En français*), ▸ pour ouvrir un dossier, ▲ pour remonter, cochez des fichiers, **Importer la sélection**. CoED se souvient d'où vous étiez. Les fichiers inutilisables par la carte (`.shk`, `.nib`, texte…) sont grisés. Coller n'importe quel lien de dossier (Asimov, archive.org, un simple dossier web) dans **Depuis le web…** ouvre le même sélecteur.
 
-**L'onglet Asimov (1.6).** La même archive en une seule liste, comme le Catalogue Local : nom, machine (IIGS ou 8-bit, d'après le dossier Asimov), dossier Asimov, taille, et une colonne **Carte** qui dit clairement ce que la carte peut faire de chaque fichier : **✓** monté tel quel (`.po`, `.2mg`, `.hdv`), **~** utilisable si c'est du ProDOS (CoED convertit les `.dsk` / `.do` et ouvre les `.zip` / `.gz`), **✗** pas pour la carte (`.shk`, `.nib`, `.woz` ; ▶ Essayer sait souvent les lancer). Cherchez, filtrez par machine, dossier et format, choisissez le dossier de destination, **Importer**. Asimov n'a pas de fichier catalogue, donc CoED construit la liste lui-même : un admin clique une fois **Construire la liste** ; CoED parcourt les dossiers en douceur (une page à la fois avec une pause, 20 à 40 minutes environ), garde la liste dans `cache/coed/asimov.json` (quelques Mo, jamais les disques) et recommence chaque semaine.
+**L'onglet Asimov (1.6).** La même archive en une seule liste, comme le Catalogue Local : nom, machine (IIGS ou 8-bit, d'après le dossier Asimov), dossier Asimov, taille, et une colonne **Carte** qui dit clairement ce que la carte peut faire de chaque fichier : **✓** monté tel quel (`.po`, `.2mg`, `.hdv`), **~** utilisable si c'est du ProDOS (CoED convertit les `.dsk` / `.do` et ouvre les `.zip` / `.gz`), **✗** pas pour la carte (`.shk`, `.nib`, `.woz` ; ▶ Essayer sait souvent les lancer). Cherchez, filtrez par machine, dossier et format, choisissez le dossier de destination, **Importer**. Asimov n'a pas de fichier catalogue, donc CoED construit la liste lui-même : un admin clique une fois **Construire la liste** (une barre de progression montre les dossiers parcourus, les fichiers trouvés et le temps restant) ; CoED parcourt les dossiers en douceur (une page à la fois avec une pause, 20 à 40 minutes environ), garde la liste dans `cache/coed/asimov.json` (quelques Mo, jamais les disques) et recommence chaque semaine.
 
 <p align="center"><img src="docs/screenshots/fr-8-asimovlist.png" width="80%" alt="Asimov"></p>
 
@@ -278,6 +278,16 @@ CoED a aussi une mise en page faite pour les écrans tactiles. Rien à installer
 **Firmware de la carte.** Chaque requête de la carte CoGS dit quel firmware elle fait tourner (son *User-Agent*, `CoGS/1.51 … id/…`). CoED le note pour chaque carte (par l'identifiant de la carte, le même que sur sa page About), le garde d'un redémarrage à l'autre, et le compare au dernier firmware publié sur a2cogs.com (lu une fois par jour dans la documentation de la carte). L'onglet **Carte CoGS** montre chaque carte, sa version, et soit *à jour*, soit **★ la 1.52 est sortie**, avec la marche à suivre : sur l'Apple II, *CoGS Config > 0 About / Update > U*, choisir la version, Return. CoED ne met jamais la carte à jour lui-même. Tant qu'une carte n'a pas lu de disque sur ce partage, CoED ne peut pas connaître sa version. Tant qu'a2cogs.com n'a pas répondu une fois, la dernière version affichée est celle de la documentation avec laquelle CoED a été construit.
 
 **Catalogue Local.** Toutes les 6 heures, CoED récupère le catalogue a2cogs (le même `catalog-all.json` que lit la synchro d'ACIM) et le compare à la copie sur votre NAS : nouveaux titres, images à télécharger, titres retirés. L'onglet **Catalogue Local** dit *✓ À jour avec a2cogs.com* ou **★ a2cogs.com a du nouveau : 3 titres nouveaux, 4 images à télécharger**, avec leurs noms ; **Synchroniser** les rapatrie. *Vérifier maintenant* fait les deux vérifications d'un coup. Les deux apparaissent aussi en ★ discrète dans la barre d'état, pour les admins, et `COED_UPDATE_CHECK=0` les coupe.
+
+### 5.5 Jaquettes et mosaïque (1.7)
+
+<p align="center"><img src="docs/screenshots/fr-gs-mosaic.png" width="49%" alt="La mosaïque des jaquettes"> <img src="docs/screenshots/fr-8-covercard.png" width="49%" alt="Une fiche avec sa jaquette"></p>
+
+Le catalogue a2cogs.com donne à beaucoup de jeux une **jaquette** : la vraie boîte, déjà convertie en image Super Hi-Res pour le IIGS. CoED compare les noms de vos disques (et leurs noms de volume ProDOS) à ce catalogue et, quand l'un correspond, garde la jaquette sur le NAS (`cache/coed/covers/`, 32 Ko chacune). Il cherche quelques disques à la fois en arrière-plan, et **Chercher la jaquette** dans une fiche cherche tout de suite. Le catalogue vient de votre copie du Catalogue Local quand il y en a une (aucun accès réseau), sinon d'a2cogs.com, au plus une fois par jour ; les jaquettes sont celles qu'a2cogs sert déjà à toutes les cartes CoGS.
+
+* **▦ Mosaïque** (onglet Disques, à côté de *Rechercher*) montre la bibliothèque en mur de boîtes. Un disque sans jaquette montre la photo ajoutée sur sa fiche, ou son nom. Un clic sélectionne, un double-clic ouvre la fiche. **☰ Liste** revient à la liste.
+* La **fiche** montre d'abord la boîte ; **Écran titre** bascule sur l'image trouvée dans le disque.
+* **Jaquette sur le IIGS** copie la boîte dans un dossier `Covers` de votre bibliothèque, au nom du disque. ACIM associe les images aux disques par leur nom : la carte la montre alors comme boîte du disque dans Browse Disks. Rien n'est copié si vous ne cliquez pas. `COED_COVERS=0` arrête la recherche en arrière-plan.
 
 ---
 

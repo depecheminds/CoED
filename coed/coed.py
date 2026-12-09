@@ -27,6 +27,7 @@ import auth
 import extras
 import watch
 import asimov
+import covers
 import prodos
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,7 +35,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -141,6 +142,7 @@ EN = [
     ("adresse http", "http:// or https:// addresses only"), ("adresse du réseau local", "local network addresses are refused"),
     ("redirection refusée", "redirect refused"), ("c'est une page web", "this is a web page, not a file"),
     ("image introuvable sur le disque", "picture not found on the disk"),
+    ("aucune jaquette trouvée", "no box cover found for this name in the a2cogs catalog"), ("pas de jaquette", "no box cover for this disk"),
     ("archive ShrinkIt", "ShrinkIt archive: open it with CiderPress II, then import the .po"),
     ("type de fichier non pris en charge", "file type not supported"), ("fichier trop gros", "file too big"),
     ("archive .gz sans", "a .gz archive without a disk image"), ("aucune image disque dans ce zip", "no disk image in this zip"),
@@ -383,7 +385,7 @@ def library_view():
                           "volume": i.volume or volume_name(i.path, mt), "mtime": mt,
                           "ext": os.path.splitext(i.file_name)[1][1:].lower(),
                           "read": now - L.last_read.get(rel, 0), "write": now - L.last_write.get(rel, 0),
-                          "flags": extras.flags(rel, REQ.user),
+                          "flags": extras.flags(rel, REQ.user), "cov": bool(covers.STATE.get(rel, {}).get("file")),
                           "plays": extras.META.get(rel, {}).get("plays", 0),
                           "played": extras.META.get(rel, {}).get("played", 0)})
         tracks = []
@@ -1007,6 +1009,34 @@ def act_asimov_build(a):
     return {"job": dict(asimov.JOB)}
 
 
+def _disk_names(p, rel):
+    L = lib()
+    with L.lock:
+        im = next((i for i in L.disks.images if i.rel_path() == rel), None)
+    names = [im.display, im.volume] if im else []
+    return names + [os.path.splitext(os.path.basename(p))[0]]
+
+
+def act_cover_find(a):
+    p, rel = disk_rel(a)
+    covers.forget(rel)
+    found = covers.find(rel, _disk_names(p, rel))
+    if not found:
+        raise Bad("aucune jaquette trouvée pour ce nom dans le catalogue a2cogs")
+    return covers.info(rel)
+
+
+def act_cover_iigs(a):
+    p, rel = disk_rel(a)
+    L = lib()
+    with L.lock:
+        im = next((i for i in L.disks.images if i.rel_path() == rel), None)
+    home_check(os.path.join(L.root, covers.FOLDER))
+    dest = covers.put_on_iigs(rel, im.display if im else os.path.splitext(os.path.basename(p))[0], L.root)
+    rescan("web: cover")
+    return {"rel": dest}
+
+
 def act_shot_clear(a):
     p, rel = disk_rel(a)
     extras.clear_shot(rel)
@@ -1036,6 +1066,7 @@ def card_view(rel_in):
     out = extras.card(rel, REQ.user)
     out["rel"] = rel
     out["versions"] = extras.list_versions(rel)
+    out.update(covers.info(rel))
     out["keep"] = extras.keep_versions()
     is_disk = os.path.splitext(p)[1][1:].lower() in cim.DISK_EXT
     out["titles"] = extras.find_titles(p) if is_disk else []
@@ -1055,7 +1086,7 @@ def card_view(rel_in):
 
 ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
 ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user", "convert": "user", "import": "user", "import/peek": "user",
-               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "tidy/plan": "user", "tidy": "user", "version/keep": "user"}   # everything else: admin
+               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "cover/iigs": "user", "tidy/plan": "user", "tidy": "user", "version/keep": "user"}   # everything else: admin
 
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
@@ -1066,7 +1097,7 @@ ACTIONS = {
     "categories/reset": act_categories_reset, "reconvert": act_reconvert,
     "local": act_local, "files/delete": act_files_delete,
     "convert": act_convert, "import": act_import, "import/peek": act_import_peek, "note": act_note, "fav": act_fav,
-    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "watch/check": act_watch_check, "asimov/build": act_asimov_build, "version/keep": act_version_keep, "version/restore": act_version_restore,
+    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "watch/check": act_watch_check, "asimov/build": act_asimov_build, "cover/find": act_cover_find, "cover/iigs": act_cover_iigs, "version/keep": act_version_keep, "version/restore": act_version_restore,
 }
 
 
@@ -1258,6 +1289,12 @@ class Web(BaseHTTPRequestHandler):
                 return self.send(200, prodos_catalog(q.get("rel", ""), q.get("dir", "")))
             if path == "/api/asimov":
                 return self.send(200, asimov.view(q.get("q", ""), q.get("cat", ""), q.get("m", ""), q.get("fit", ""), q.get("page") or 0))
+            if path == "/api/cover":
+                p = covers.cached(rel_of(lib_path(q.get("rel", ""))))
+                if not p:
+                    raise Bad("introuvable")
+                with open(p, "rb") as f:
+                    return self.send(200, f.read(), "application/octet-stream")
             if path == "/api/card":
                 return self.send(200, card_view(q.get("rel", "")))
             if path == "/api/shot":
@@ -1479,6 +1516,7 @@ def start(module, port, data_dir):
     threading.Thread(target=extras.loop, daemon=True).start()
     watch.init(sys.modules[__name__], data_dir)
     asimov.init(sys.modules[__name__], extras, data_dir)
+    covers.init(sys.modules[__name__], data_dir)
     threading.Thread(target=asimov.loop, daemon=True).start()
     threading.Thread(target=watch.loop, daemon=True).start()
     hook_handler()
