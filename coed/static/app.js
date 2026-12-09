@@ -1,0 +1,949 @@
+/* CoED: Apple II-style web console for ACIM (CoGS Image Manager, text edition).
+   Plain JavaScript, no build step, no external resource. */
+"use strict";
+
+/* ------------------------------------------------------------ utils */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const encPath = p => p.split("/").map(encodeURIComponent).join("/");
+let LANG = "en";
+const T = (fr, en) => LANG === "fr" ? fr : en;
+const mb = n => {
+  const u = LANG === "fr" ? ["o","Ko","Mo","Go"] : ["B","KB","MB","GB"];
+  return n >= 1073741824 ? (n/1073741824).toFixed(1)+" "+u[3] : n >= 10485760 ? Math.round(n/1048576)+" "+u[2] : n >= 1048576 ? (n/1048576).toFixed(1)+" "+u[2] : n >= 1024 ? Math.round(n/1024)+" "+u[1] : n+" "+u[0];
+};
+const loc = () => LANG === "fr" ? "fr-FR" : "en-US";
+const dt = t => { if (!t) return ""; const d = new Date(t*1000); return d.toLocaleDateString(loc())+" "+d.toLocaleTimeString(loc(),{hour:"2-digit",minute:"2-digit"}); };
+const mmss = s => Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+let S = {}, ME = {role: "guest"}, LIB = null, TAB = localStorage.coedTab || "lib";
+const can = r => ({guest:0, user:1, admin:2}[ME.role] || 0) >= {guest:0, user:1, admin:2}[r];
+
+async function api(path, body, method) {
+  const opt = body !== undefined ? {method: method || "POST", headers: {"Content-Type":"application/json", "X-CoED":"1"}, body: JSON.stringify(body)} : {};
+  const r = await fetch(path, opt);
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (r.status === 401 && path !== "/api/login") { showLogin(); throw new Error(j.error || "login"); }
+  if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+async function act(name, body, okMsg) {
+  try { const r = await api("/api/" + name, body || {}); if (okMsg) toast(okMsg); return r; }
+  catch (e) { await alertBox(T("Erreur", "Error"), esc(e.message)); throw e; }
+}
+let toastT;
+function toast(msg) { const t = $("#toast"); t.innerHTML = esc(msg); t.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = "none", 4000); }
+const tip = (fr, en) => `<div class="tip"><b class="h">?</b>${LANG === "fr" ? fr : en}</div>`;
+const kbd = k => `<span class="kbd">${esc(k)}</span>`;
+
+/* ------------------------------------------------------------ dialogs */
+let dlgResolve = null;
+function dialog(title, html, buttons) {
+  $("#dlgT").textContent = title;
+  $("#dlgB").innerHTML = html;
+  const b = $("#dlgBtns"); b.innerHTML = "";
+  return new Promise(res => {
+    dlgResolve = res;
+    buttons.forEach(bt => {
+      const el = document.createElement("button");
+      el.textContent = bt.label; if (bt.primary) el.className = "primary";
+      el.onclick = () => {
+        let v = bt.value;
+        if (bt.collect) { v = bt.collect(); if (v === false) return; }
+        $("#overlay").classList.remove("show"); dlgResolve = null; res(v);
+      };
+      b.appendChild(el);
+    });
+    $("#overlay").classList.add("show");
+    const f = $("#dlgB input[type=text], #dlgB input[type=password], #dlgB select"); if (f) setTimeout(() => f.focus(), 30);
+  });
+}
+function closeDialog(v) { if (dlgResolve) { const r = dlgResolve; $("#overlay").classList.remove("show"); dlgResolve = null; r(v); } }
+const alertBox = (t, h) => dialog(t, h, [{label:"OK", primary:true, value:true}]);
+const confirmBox = (t, h, ok) => dialog(t, h, [{label:T("Annuler","Cancel"), value:false}, {label: ok || "OK", primary:true, value:true}]);
+function promptBox(t, label, value, ok, help) {
+  return dialog(t, `<div class="form"><label>${esc(label)}</label><input type="text" id="pIn" value="${esc(value||"")}"></div>${help || ""}`,
+    [{label:T("Annuler","Cancel"), value:null}, {label: ok || "OK", primary:true, collect: () => $("#pIn").value}]);
+}
+document.addEventListener("keydown", e => {
+  if (!dlgResolve) return;
+  if (e.key === "Escape") closeDialog(null);
+  if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") { const p = $("#dlgBtns .primary"); if (p) { e.preventDefault(); p.click(); } }
+});
+
+/* ------------------------------------------------------------ icons (IIGS look) */
+const IC = {
+  folder:'<svg class="icogs" width="18" height="16" viewBox="0 0 18 16" shape-rendering="crispEdges"><path d="M1 3h6l2 2h8v10H1z" fill="#fff" stroke="#000" stroke-width="1.5"/><path d="M1 6h16" stroke="#000"/></svg>',
+  floppy:'<svg class="icogs" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M1 1h12l2 2v12H1z" fill="#fff" stroke="#000" stroke-width="1.5"/><rect x="4" y="1" width="7" height="5" fill="#000"/><rect x="8" y="2" width="2" height="3" fill="#fff"/><rect x="3" y="9" width="10" height="6" fill="#fff" stroke="#000"/></svg>',
+  hd:'<svg class="icogs" width="18" height="14" viewBox="0 0 18 14" shape-rendering="crispEdges"><rect x="1" y="2" width="16" height="10" fill="#fff" stroke="#000" stroke-width="1.5"/><rect x="3" y="8" width="2" height="2" fill="#2fbf4a"/><path d="M8 9h7" stroke="#000"/></svg>',
+  note:'<svg class="icogs" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M2 1h9l3 3v11H2z" fill="#fff" stroke="#000" stroke-width="1.5"/><path d="M7 5v6M7 5l4-1v6" stroke="#000" stroke-width="1.5" fill="none"/><circle cx="6" cy="11" r="1.5"/><circle cx="10" cy="10" r="1.5"/></svg>',
+  pic:'<svg class="icogs" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="1" y="2" width="14" height="12" fill="#fff" stroke="#000" stroke-width="1.5"/><path d="M2 13l4-5 3 3 2-2 4 4z" fill="#3a8"/><circle cx="11" cy="5" r="1.5" fill="#f90"/></svg>',
+  doc:'<svg class="icogs" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M2 1h8l4 4v10H2z" fill="#fff" stroke="#000" stroke-width="1.5"/><path d="M4 7h8M4 9h8M4 11h6" stroke="#000"/></svg>'
+};
+const ico = (gs, t8) => IC[gs] + `<span class="ico8">${t8}</span>`;
+const iconFor = d => d.kind === "audio" ? ico("note","♪") : d.kind === "picture" ? ico("pic","☼") : d.kind === "other" ? ico("doc","·") : d.blocks > 1600 ? ico("hd","▬") : ico("floppy","◘");
+
+/* ------------------------------------------------------------ chrome: theme, language, tips */
+function setTheme(t) {
+  document.body.classList.toggle("t8", t === "8");
+  document.body.classList.toggle("tgs", t === "gs");
+  localStorage.coedTheme = t;
+  paintChrome();
+}
+const PHOS = ["green","amber","white"];
+function setPhos(p) { PHOS.forEach(x => document.body.classList.remove(x)); if (p !== "green") document.body.classList.add(p); localStorage.coedPhos = p; paintChrome(); }
+function setTips(on) { document.body.classList.toggle("notips", !on); localStorage.coedTips = on ? "1" : "0"; paintChrome(); }
+async function setLang(l) {
+  LANG = l; document.documentElement.lang = l;
+  try { await api("/api/lang", {lang: l}); } catch (e) {}
+  paintChrome(); renderTabs(); if (ME.ok) { refreshStatus(); show(); } else showLogin();
+}
+function paintChrome() {
+  const gs = localStorage.coedTheme === "gs";
+  $("#logo").innerHTML = esc(S.app || ME.app || "CoED") + '<span class="cursor">█</span>';
+  $("#logo").title = T("Changer de style", "Switch look");
+  $("#themeBtn").textContent = gs ? T("Style 8-bit", "8-bit look") : T("STYLE IIGS", "IIGS LOOK");
+  $("#themeBtn").title = T("Écran vert d'Apple //e ou Finder du IIGS", "Apple //e green screen or IIGS Finder");
+  const p = localStorage.coedPhos || "green";
+  $("#phosBtn").textContent = {green: T("VERT","GREEN"), amber: T("AMBRE","AMBER"), white: T("BLANC","WHITE")}[p];
+  $("#phosBtn").title = T("Couleur du phosphore du moniteur", "Monitor phosphor color");
+  $("#phosBtn").classList.toggle("hidden", gs);
+  $("#langBtn").textContent = LANG === "fr" ? "EN" : "FR";
+  $("#langBtn").title = LANG === "fr" ? "Switch to English" : "Passer en français";
+  const tips = localStorage.coedTips !== "0";
+  $("#tipsBtn").textContent = tips ? T("? AIDE ON", "? TIPS ON") : T("? AIDE OFF", "? TIPS OFF");
+  $("#tipsBtn").title = T("Afficher ou masquer les explications", "Show or hide the explanations");
+  $("#userBtn").textContent = ME.user ? ME.user + " · " + T("Déconnexion", "Log out") : "";
+  $("#userBtn").classList.toggle("hidden", !ME.user);
+  $$("[data-t]").forEach(el => el.textContent = {src: T("Source :", "Source:"), sharing: T("Partage :", "Sharing:"), writes: T("Écriture :", "Writes:")}[el.dataset.t]);
+  $("#copyUrl").textContent = T("Copier", "Copy");
+  document.title = (S.app || ME.app || "CoED") + " · CoGS";
+}
+$("#themeBtn").onclick = () => setTheme(localStorage.coedTheme === "gs" ? "8" : "gs");
+$("#logo").onclick = () => setTheme(localStorage.coedTheme === "gs" ? "8" : "gs");
+$("#phosBtn").onclick = () => setPhos(PHOS[(PHOS.indexOf(localStorage.coedPhos || "green") + 1) % 3]);
+$("#langBtn").onclick = () => setLang(LANG === "fr" ? "en" : "fr");
+$("#tipsBtn").onclick = () => setTips(localStorage.coedTips === "0");
+$("#userBtn").onclick = async () => { await api("/api/logout", {}); location.reload(); };
+setInterval(() => { $("#clock").textContent = new Date().toLocaleTimeString(loc(), {hour:"2-digit", minute:"2-digit"}); }, 1000);
+
+/* ------------------------------------------------------------ tabs */
+function tabs() {
+  const t = [["lib", T("Disques","Disks")], ["cat", T("Catégories ][","Categories ][")], ["media", T("Sons & Images","Sound & Pictures")],
+    ["files", "files/"], ["local", T("Catalogue Local","Catalog Local")], ["log", T("Journal","Log")], ["card", T("Carte CoGS","CoGS card")]];
+  if (can("admin") && ME.accounts !== undefined) t.push(["users", T("Comptes","Accounts")]);
+  t.push(["help", T("Aide","Help")]);
+  return t;
+}
+function win(id, title, inner) {
+  return `<div class="win" id="${id}"><div class="title"><span class="box"></span><span class="t">${esc(title)}</span><span class="box zoom"></span></div><div class="body">${inner}</div></div>`;
+}
+function renderTabs() {
+  if (!ME.ok) { $("#tabs").innerHTML = ""; return; }
+  $("#tabs").innerHTML = tabs().map(([k, l]) => `<button data-k="${k}" class="${k === TAB ? "on" : ""}">${esc(l)}</button>`).join("");
+  $$("#tabs button").forEach(b => b.onclick = () => go(b.dataset.k));
+}
+function go(k) { TAB = k; localStorage.coedTab = k; renderTabs(); show(); }
+async function show() {
+  const m = $("#main");
+  if (!tabs().find(t => t[0] === TAB)) TAB = "lib";
+  try {
+    if (TAB === "lib") await showLib();
+    else if (TAB === "cat") await showCat();
+    else if (TAB === "media") await showMedia();
+    else if (TAB === "files") await showFiles();
+    else if (TAB === "local") await showLocal();
+    else if (TAB === "log") showLog();
+    else if (TAB === "card") showCard();
+    else if (TAB === "users") await showUsers();
+    else if (TAB === "help") showHelp();
+  } catch (e) { m.innerHTML = win("w-err", T("Erreur", "Error"), `<p>${esc(e.message)}</p>`); }
+}
+
+/* ------------------------------------------------------------ login */
+function showLogin() {
+  ME.ok = false; renderTabs(); $("#statusbar").classList.add("hidden");
+  const app = esc(ME.app || "CoED");
+  $("#main").innerHTML = `<div id="login">` + win("w-login", T("Connexion", "Log in"), `
+    <p>${T(`Bienvenue sur <b>${app}</b>, la console de partage de disques Apple II de ce NAS pour la carte CoGS.`, `Welcome to <b>${app}</b>, this NAS's Apple II disk share console for the CoGS card.`)}</p>
+    <div class="form">
+      <label for="lU">${T("Nom", "Name")}</label><input type="text" id="lU" autocomplete="username">
+      <label for="lP">${T("Mot de passe", "Password")}</label><input type="password" id="lP" autocomplete="current-password">
+    </div>
+    <div class="toolbar"><span class="spacer"></span><button class="btn" id="lGo">${T("Entrer", "Enter")}</button></div>
+    <p class="warnc" id="lErr"></p>
+    <p class="mute">${T("Pas de compte ? Demandez-en un à la personne qui gère ce NAS.", "No account? Ask the person who runs this NAS.")}</p>`) + `</div>`;
+  const go = async () => {
+    try { await api("/api/login", {user: $("#lU").value, password: $("#lP").value}); boot(); }
+    catch (e) { $("#lErr").textContent = e.message; $("#lP").select(); }
+  };
+  $("#lGo").onclick = go;
+  $("#lP").onkeydown = e => { if (e.key === "Enter") go(); };
+  $("#lU").onkeydown = e => { if (e.key === "Enter") $("#lP").focus(); };
+  setTimeout(() => $("#lU").focus(), 50);
+}
+
+/* ------------------------------------------------------------ status */
+async function refreshStatus() {
+  try { S = await api("/api/status"); } catch (e) { $("#sUrl").textContent = T("ACIM ne répond pas", "ACIM is not answering") + " (" + e.message + ")"; return; }
+  $("#sUrl").textContent = S.url;
+  paintSwitches(); paintChrome();
+  $("#sCounts").innerHTML = T(`${S.disks} disques (${S.bootable} B) · ${S.tracks} sons · ${S.pictures} images · ${S.files} fichiers`,
+                              `${S.disks} disks (${S.bootable} B) · ${S.tracks} tracks · ${S.pictures} pictures · ${S.files} files`) +
+    (S.disk_free != null ? ` · <span class="mute">${T("libre", "free")} ${mb(S.disk_free)}</span>` : "");
+  const pend = S.pending_audio + S.pending_pictures;
+  $("#sConv").textContent = S.converting ? T("Conversion : ", "Converting: ") + S.converting + (pend ? " (+" + pend + ")" : "") : "";
+}
+function paintSwitches() {
+  const sh = $("#sShare"), wr = $("#sWrite");
+  sh.textContent = S.sharing ? T("● ACTIF", "● ON") : T("○ ARRÊTÉ", "○ OFF"); sh.classList.toggle("on", !!S.sharing);
+  sh.title = T("Partage : la carte voit (ou non) ce NAS. ", "Sharing: whether the card sees this NAS. ") + (S.sharing_state || "");
+  wr.textContent = S.writable ? T("🔓 AUTORISÉE", "🔓 ALLOWED") : T("🔒 LECTURE SEULE", "🔒 READ-ONLY"); wr.classList.toggle("on", !!S.writable);
+  wr.title = T("Autoriser la carte à écrire dans les images (sauvegardes, scores). Coupé : cadenas sur le Finder du IIGS.", "Let the card write into the disk images (saves, high scores). Off: a lock badge on the IIGS Finder.");
+  sh.disabled = wr.disabled = !can("admin");
+}
+$("#copyUrl").onclick = () => { navigator.clipboard && navigator.clipboard.writeText(S.url); toast(T("URL copiée : ", "URL copied: ") + S.url); };
+$("#sShare").onclick = async () => {
+  if (S.sharing && !await confirmBox(T("Arrêter le partage ?", "Stop sharing?"), T(
+    "<p>La carte ne verra plus ce partage. Environ 15 secondes plus tard, elle vide chaque lecteur qui en venait (le Finder grise ces icônes). Redémarrer le partage ne les remonte pas : il faudra remonter le disque depuis CoGS Config.</p>",
+    "<p>The card stops seeing this share. About 15 seconds later it empties every drive that came from it (the Finder dims those icons). Starting the share again does not bring them back: mount the disk again from CoGS Config.</p>"), T("Arrêter", "Stop"))) return;
+  await act("sharing", {on: !S.sharing}); refreshStatus();
+};
+$("#sWrite").onclick = async () => {
+  await act("writable", {on: !S.writable}, S.writable ? T("Lecture seule : la carte affiche le cadenas sous quelques secondes.", "Read-only: the card shows the lock within a few seconds.") : T("Écriture autorisée.", "Writes allowed."));
+  refreshStatus();
+};
+
+/* ------------------------------------------------------------ live (log, LEDs) */
+let SEQ = 0, LOGLINES = [], CARDS = [], LEDS = {};
+async function pollLive() {
+  if (!ME.ok) return;
+  try {
+    const L = await api("/api/live?since=" + SEQ);
+    if (L.seq < SEQ) { SEQ = 0; LOGLINES = []; }
+    let rescanned = false;
+    L.lines.forEach(x => { LOGLINES.push(x.t); if (/: \d+ disk image\(s\)/.test(x.t)) rescanned = true; });
+    if (LOGLINES.length > 1500) LOGLINES = LOGLINES.slice(-1000);
+    SEQ = L.seq; CARDS = L.cards; LEDS = L.leds;
+    S.sharing = L.sharing; S.writable = L.writable; paintSwitches();
+    const act30 = L.cards.filter(c => c.ago < 30).length;
+    $("#sTraffic").textContent = T(`${L.requests} requêtes · ${mb(L.served)} servis`, `${L.requests} requests · ${mb(L.served)} served`) + (act30 ? T(` · ${act30} carte(s) active(s)`, ` · ${act30} card(s) active`) : "");
+    paintLeds();
+    if (TAB === "log") { appendLog(L.lines); paintCards(); }
+    if (TAB === "local") paintLocalJob(L.local);
+    if (rescanned && (TAB === "lib" || TAB === "media") && !dlgResolve) { LIB = null; show(); refreshStatus(); }
+  } catch (e) {}
+}
+function paintLeds() { $$("[data-led]").forEach(el => { const k = LEDS[el.dataset.led]; el.className = "led" + (k ? " " + k : ""); }); }
+
+/* ============================================================ DISKS / LIBRARY */
+let CUR = "", KIND = "all", Q = "", SEL = null, SORT = "name";
+async function loadLib() { LIB = await api("/api/library"); return LIB; }
+function libItems() {
+  const items = [];
+  LIB.disks.forEach(d => items.push(Object.assign({kind:"disk"}, d)));
+  LIB.tracks.forEach(t => items.push({kind:t.kind, rel:t.source || t.served, served:t.served, folder:t.folder, name:t.name, bytes:t.bytes, secs:t.secs, native:t.native, file:(t.source||t.served).split("/").pop()}));
+  LIB.others.forEach(o => items.push(Object.assign({kind:"other", name:o.file}, o)));
+  return items;
+}
+const under = (f, cur) => !cur || f === cur || f.startsWith(cur + "/");
+async function showLib() {
+  if (!LIB) await loadLib();
+  $("#main").innerHTML = win("w-lib", T("Bibliothèque", "Library") + "  ·  " + (S.root || ""), `
+    ${tip(`Voici le dossier que la carte CoGS voit sur ce NAS. Chaque <b>image disque</b> (.po, .2mg, .hdv, en ordre ProDOS, 32 Mo maximum) apparaît sur l'Apple II dans Browse Disks, touche ${kbd("Y")}. Un <b>B</b> veut dire qu'elle démarre toute seule. Double-cliquez une image pour lire son <b>CATALOG</b>. Glissez des fichiers depuis votre ordinateur sur la liste ou sur un dossier pour les envoyer.`,
+          `This is the folder the CoGS card sees on this NAS. Every <b>disk image</b> (.po, .2mg, .hdv, ProDOS order, 32 MB max) shows up on the Apple II in Browse Disks, key ${kbd("Y")}. A <b>B</b> means it boots by itself. Double-click an image to read its <b>CATALOG</b>. Drag files from your computer onto the list or onto a folder to upload them.`)}
+    <div class="toolbar">
+      <button class="btn needs-user" id="bNew" title="${T("Créer un disque ProDOS vierge et formaté", "Create a blank, formatted ProDOS disk")}">${T("Nouvelle image ProDOS", "New ProDOS disk")}</button>
+      <button class="btn needs-user" id="bUp" title="${T("Envoyer des fichiers depuis cet ordinateur", "Upload files from this computer")}">${T("Importer…", "Upload…")}</button>
+      <button class="btn needs-user" id="bDir">${T("Nouveau dossier", "New folder")}</button>
+      <span class="spacer"></span>
+      <input type="text" id="q" placeholder="${T("Rechercher", "Search")}" value="${esc(Q)}" style="width:170px">
+      <select id="kind" title="${T("Filtrer par type", "Filter by kind")}">${[["all",T("Tout","All")],["disk",T("Disques","Disks")],["audio",T("Sons","Sound")],["picture",T("Images","Pictures")],["other",T("Ignorés","Skipped")]].map(([k,l]) => `<option value="${k}" ${k===KIND?"selected":""}>${l}</option>`).join("")}</select>
+      <button class="btn" id="bScan" title="${T("Relire le dossier maintenant (ACIM le fait seul toutes les 3 s)", "Read the folder again now (ACIM does it by itself every 3 s)")}">${T("Rescanner", "Rescan")}</button>
+      <button class="btn needs-admin" id="bTrash" title="${T("Ce que vous avez supprimé, récupérable", "What you deleted, still recoverable")}">${T("Corbeille", "Trash")}${S.trash ? " (" + S.trash + ")" : ""}</button>
+    </div>
+    <div class="toolbar" id="selbar"></div>
+    <div class="cols">
+      <div class="tree" id="tree"></div>
+      <div class="listwrap" id="listwrap"><table class="list" id="list"></table></div>
+    </div>
+    <p class="mute" style="margin:8px 0 0">${T(`Le chip <span class="chip on">][</span> marque les dossiers que la carte montre comme <b>catégories</b> (onglet Catégories). Voyant <span class="led r"></span> vert : la carte lit ce disque ; <span class="led w"></span> ambre : elle y écrit.`,
+      `The <span class="chip on">][</span> chip marks the folders the card shows as <b>categories</b> (Categories tab). Light <span class="led r"></span> green: the card is reading that disk; <span class="led w"></span> amber: it is writing to it.`)}</p>`);
+  $("#bNew").onclick = newDisk; $("#bUp").onclick = () => pickUpload(CUR); $("#bDir").onclick = newFolder;
+  $("#bScan").onclick = async () => { await act("rescan").catch(() => {}); LIB = null; await showLib(); refreshStatus(); };
+  $("#bTrash").onclick = showTrash;
+  $("#q").oninput = e => { Q = e.target.value; paintList(); };
+  $("#kind").onchange = e => { KIND = e.target.value; paintList(); };
+  paintTree(); paintList(); paintSel();
+  if (can("user")) dropZone($("#listwrap"), () => CUR);
+}
+function paintTree() {
+  const t = $("#tree");
+  const tot = LIB.disks.length + LIB.tracks.length;
+  let h = `<div class="tnode ${CUR === "" ? "sel" : ""}" data-f="">${ico("hd","▓")}<b>${T("Toute la bibliothèque", "Whole library")}</b><span class="n">${tot}</span></div>`;
+  LIB.folders.forEach(f => {
+    const depth = f.path.split("/").length;
+    const name = f.path.split("/").pop();
+    const lab = f.cat && f.label && f.label !== name ? ` <span class="mute">“${esc(f.label)}”</span>` : "";
+    const n = f.disks + f.audio + f.pictures;
+    h += `<div class="tnode ${CUR === f.path ? "sel" : ""}" data-f="${esc(f.path)}" style="padding-left:${4 + depth * 14}px">${ico("folder","▒")}<span>${esc(name)}${lab}</span><span class="chip ${f.cat ? "on" : ""}" data-c="${esc(f.path)}" title="${f.cat ? T("Catégorie sur l'Apple II : cliquer pour l'enlever", "Category on the Apple II: click to remove") : T("Cliquer pour en faire une catégorie sur l'Apple II", "Click to make it a category on the Apple II")}">][</span><span class="n">${n || (f.empty ? T("vide", "empty") : 0)}</span></div>`;
+  });
+  t.innerHTML = h;
+  $$(".tnode", t).forEach(el => {
+    el.onclick = e => { if (e.target.dataset.c !== undefined) return; CUR = el.dataset.f; SEL = null; paintTree(); paintList(); paintSel(); };
+    if (can("user")) dropZone(el, () => el.dataset.f);
+  });
+  $$(".chip", t).forEach(c => c.onclick = async e => {
+    e.stopPropagation();
+    if (!can("admin")) return toast(T("Réservé aux admins.", "Admins only."));
+    await act("category", {path: c.dataset.c}); LIB = await loadLib(); paintTree();
+  });
+}
+function filtered() {
+  const q = Q.trim().toLowerCase();
+  let it = libItems().filter(x => under(x.folder, CUR) && (KIND === "all" ? x.kind !== "other" : x.kind === KIND));
+  if (q) it = it.filter(x => (x.name + " " + x.file + " " + (x.volume||"") + " " + x.folder).toLowerCase().includes(q));
+  const key = {name: x => x.name.toLowerCase(), size: x => -x.bytes, date: x => -(x.mtime||0), folder: x => (x.folder + "/" + x.name).toLowerCase()}[SORT];
+  it.sort((a, b) => { const A = key(a), B = key(b); return A < B ? -1 : A > B ? 1 : 0; });
+  return it;
+}
+function paintList() {
+  const it = filtered();
+  const t = $("#list");
+  let h = `<tr><th></th><th></th><th title="${T("Démarre tout seul", "Boots by itself")}">B</th><th data-s="name">${T("Nom","Name")}</th><th title="${T("Nom du volume ProDOS", "ProDOS volume name")}">Volume</th><th data-s="size" class="num">${T("Taille","Size")}</th><th class="num" title="${T("Blocs de 512 octets", "512-byte blocks")}">${T("Blocs","Blocks")}</th><th data-s="folder">${T("Dossier","Folder")}</th><th data-s="date">${T("Modifié","Modified")}</th></tr>`;
+  it.forEach((x, i) => {
+    const led = x.kind === "disk" ? `<span class="led" data-led="${esc(x.rel)}"></span>` : "";
+    const extra = x.kind === "audio" ? mmss(x.secs) : x.kind === "picture" ? "SHR" : x.kind === "other" ? `<span class="warnc">${esc(whyText(x))}</span>` : (x.volume ? "/" + esc(x.volume) : "");
+    h += `<tr class="row ${SEL && SEL.rel === x.rel && SEL.kind === x.kind ? "sel" : ""}" data-i="${i}"><td>${led}</td><td>${iconFor(x)}</td><td>${x.boot ? "B" : ""}</td>
+      <td class="name" title="${esc(x.file)}">${esc(x.name)}</td><td class="nowrap">${extra}</td><td class="num">${mb(x.bytes)}</td><td class="num">${x.blocks || ""}</td>
+      <td class="mute">${esc(x.folder)}</td><td class="nowrap mute">${dt(x.mtime)}</td></tr>`;
+  });
+  if (!it.length) h += `<tr><td colspan="9" class="mute" style="padding:14px">${LIB.disks.length ? T("Rien ici.", "Nothing here.") : T("Aucune image disque. Créez-en une, ou déposez vos .po / .2mg / .hdv.", "No disk images yet. Create one, or drop your .po / .2mg / .hdv files here.")}</td></tr>`;
+  t.innerHTML = h;
+  $$("th[data-s]", t).forEach(th => { th.title = T("Trier", "Sort"); th.onclick = () => { SORT = th.dataset.s; paintList(); }; });
+  $$("tr.row", t).forEach(tr => {
+    tr.onclick = () => { SEL = it[+tr.dataset.i]; $$("tr.sel", t).forEach(x => x.classList.remove("sel")); tr.classList.add("sel"); paintSel(); };
+    tr.ondblclick = () => { SEL = it[+tr.dataset.i]; openItem(SEL); };
+  });
+  paintLeds();
+}
+function whyText(x) {
+  const e = (x.file.split(".").pop() || "").toLowerCase();
+  if (["dsk","do","woz","nib"].includes(e)) return T("DOS 3.3 / nibble : la carte ne monte que l'ordre ProDOS", "DOS 3.3 / nibble: the card mounts ProDOS order only");
+  if (["mp3","m4a","wav","aif","aiff","flac","ogg"].includes(e)) return T("son en attente de conversion (ou échec)", "sound waiting for conversion (or failed)");
+  if (["jpg","jpeg","png","gif","webp","bmp"].includes(e)) return T("image en attente de conversion (ou échec)", "picture waiting for conversion (or failed)");
+  if (["po","hdv","2mg"].includes(e)) return T("image disque illisible", "unreadable disk image");
+  return T("ignoré par ACIM", "ignored by ACIM");
+}
+function paintSel() {
+  const b = $("#selbar"); const x = SEL;
+  if (!x) {
+    b.innerHTML = CUR && can("admin") ? `<span class="mute">${T("Dossier", "Folder")} ${esc(CUR)} :</span> <button class="btn" id="fRen">${T("Renommer","Rename")}</button> <button class="btn" id="fMove">${T("Déplacer","Move")}</button> <button class="btn" id="fDel">${T("Corbeille","Trash")}</button>` : `<span class="mute">${T("Cliquez un élément pour voir ce qu'on peut en faire.", "Click an item to see what you can do with it.")}</span>`;
+    if (CUR && can("admin")) { $("#fRen").onclick = () => renameItem({rel: CUR, name: CUR.split("/").pop(), dir: true}); $("#fMove").onclick = () => moveItem({rel: CUR, dir: true}); $("#fDel").onclick = () => deleteFolder(CUR); }
+    return;
+  }
+  const isDisk = x.kind === "disk";
+  b.innerHTML = `<b>${esc(x.name)}</b>
+    ${isDisk ? `<button class="btn" id="sCat" title="${T("Lister les fichiers de ce disque, comme CATALOG sous ProDOS", "List the files on this disk, like CATALOG in ProDOS")}">Catalog</button>` : ""}
+    ${x.kind === "audio" ? `<button class="btn" id="sPlay">${T("Écouter","Play")}</button>` : ""}
+    ${x.kind === "picture" ? `<button class="btn" id="sView">${T("Voir","View")}</button>` : ""}
+    <button class="btn" id="sDl" title="${T("Copier ce fichier sur votre ordinateur", "Copy this file to your computer")}">${T("Télécharger","Download")}</button>
+    ${isDisk ? `<button class="btn needs-user" id="sSnap" title="${T("Copie datée à côté de l'original : un point de sauvegarde avant un essai", "A dated copy beside the original: a save point before you try something")}">${T("Instantané","Snapshot")}</button>` : ""}
+    <button class="btn needs-admin" id="sRen">${T("Renommer","Rename")}</button>
+    <button class="btn needs-admin" id="sMove">${T("Déplacer","Move")}</button>
+    <button class="btn needs-admin" id="sDel">${T("Corbeille","Trash")}</button>`;
+  if (isDisk) { $("#sCat").onclick = () => catalog(x.rel, ""); $("#sSnap").onclick = () => snapshot(x); }
+  if ($("#sPlay")) $("#sPlay").onclick = () => playTrack(x);
+  if ($("#sView")) $("#sView").onclick = () => viewPicture(x);
+  $("#sDl").onclick = () => location.href = "/dl/" + encPath(x.rel);
+  $("#sRen").onclick = () => renameItem(x);
+  $("#sMove").onclick = () => moveItem(x);
+  $("#sDel").onclick = () => deleteItem(x);
+}
+function openItem(x) { if (x.kind === "disk") catalog(x.rel, ""); else if (x.kind === "audio") playTrack(x); else if (x.kind === "picture") viewPicture(x); }
+const inUse = x => x.kind === "disk" && (x.read < 60 || x.write < 60);
+const folderOptions = (sel, skip) => [""].concat(LIB.folders.map(f => f.path)).filter(f => !skip || !skip(f)).map(f => `<option value="${esc(f)}" ${f === sel ? "selected" : ""}>${f ? esc(f) : T("(racine)", "(top level)")}</option>`).join("");
+
+async function newDisk() {
+  const sizes = await api("/api/sizes");
+  const r = await dialog(T("Nouvelle image ProDOS", "New ProDOS disk"), `
+    <div class="form">
+      <label>${T("Nom du volume", "Volume name")}</label><input type="text" id="nVol" maxlength="15" placeholder="GAMES.SAVE" style="text-transform:uppercase">
+      <label>${T("Nom du fichier", "File name")}</label><input type="text" id="nFile" placeholder="${T("(d'après le volume)", "(from the volume name)")}">
+      <label>${T("Taille", "Size")}</label><select id="nSize">${sizes.map(s => `<option value="${s.blocks}" ${s.blocks === 65535 ? "selected" : ""}>${esc(LANG === "fr" ? s.label : s.label.replace(" Mo", " MB").replace("(max)", "(max)").replace(",", "."))} · ${s.blocks} ${T("blocs", "blocks")}</option>`).join("")}</select>
+      <label>Format</label><select id="nFmt"><option value="po">.po (${T("ProDOS brut", "raw ProDOS")})</option><option value="2mg">.2mg (${T("en-tête 2IMG", "2IMG header")})</option><option value="hdv">.hdv</option></select>
+      <label>${T("Dossier", "Folder")}</label><select id="nDir">${folderOptions(CUR)}</select>
+    </div>
+    ${tip(`Un <b>volume ProDOS vierge et formaté</b>, comme un disque neuf sorti de sa boîte. La carte n'écrit que dans des images qui existent déjà : créez-la ici, puis montez-la depuis l'Apple II et copiez-y vos fichiers avec le Finder du IIGS ou ProDOS 8. Elle ne démarre pas toute seule (pas de système dessus).<br><b>Nom de volume</b> : 15 caractères maximum, une lettre d'abord, puis lettres, chiffres ou points (pas d'espace). <b>Taille</b> : 800K tient sur une disquette 3,5" ; 32 Mo est le maximum de ProDOS.`,
+          `A <b>blank, formatted ProDOS volume</b>, like a new disk out of the box. The card only writes into images that already exist: create it here, then mount it from the Apple II and copy files onto it with the IIGS Finder or ProDOS 8. It does not boot by itself (no system on it).<br><b>Volume name</b>: 15 characters max, a letter first, then letters, digits or periods (no spaces). <b>Size</b>: 800K fits a 3.5" floppy; 32 MB is the ProDOS maximum.`)}`,
+    [{label:T("Annuler","Cancel"), value:null}, {label:T("Créer","Create"), primary:true, collect: () => {
+      const vol = $("#nVol").value.trim().toUpperCase();
+      if (!/^[A-Z][A-Z0-9.]{0,14}$/.test(vol)) { $("#nVol").focus(); $("#nVol").style.outline = "2px solid red"; return false; }
+      return {volume: vol, file: $("#nFile").value.trim(), blocks: +$("#nSize").value, format: $("#nFmt").value, folder: $("#nDir").value};
+    }}]);
+  if (!r) return;
+  const res = await act("newdisk", r, T("Image créée.", "Disk created."));
+  LIB = null; await showLib(); selectRel(res.rel); refreshStatus();
+}
+function selectRel(rel) { const it = filtered(); const i = it.findIndex(x => x.rel === rel); if (i >= 0) { SEL = it[i]; paintList(); paintSel(); } }
+async function newFolder() {
+  const n = await promptBox(T("Nouveau dossier", "New folder"), T("Nom (dans ", "Name (in ") + (CUR || T("la racine", "the top level")) + ")", "", T("Créer", "Create"),
+    tip("Un dossier de premier niveau devient tout seul une catégorie sur l'Apple II (tant que vous n'avez pas réglé les catégories à la main).", "A top-level folder becomes a category on the Apple II by itself (until you set the categories by hand)."));
+  if (!n) return;
+  await act("mkdir", {folder: CUR, name: n}, T("Dossier créé.", "Folder created."));
+  LIB = null; await showLib();
+}
+async function renameItem(x) {
+  let warn = x.kind === "disk" ? tip("La carte retrouve ses disques par leur chemin : un disque renommé ne se remonte plus depuis Récents, il faut le reprendre dans Your source.", "The card finds its disks by their path: a renamed disk no longer mounts from Recent; pick it again in Your source.") : "";
+  if (x.dir) warn = tip("Si ce dossier est une catégorie, elle suit le nouveau nom.", "If this folder is a category, the category follows the new name.");
+  const cur = x.dir ? x.name : x.file;
+  const n = await promptBox(T("Renommer", "Rename"), T("Nouveau nom", "New name"), cur, T("Renommer", "Rename"), warn);
+  if (!n || n === cur) return;
+  const r = await act("rename", {rel: x.rel, name: n}, T("Renommé.", "Renamed."));
+  if (x.dir) CUR = r.rel;
+  LIB = null; await showLib(); if (!x.dir) selectRel(r.rel);
+}
+async function moveItem(x) {
+  const to = await dialog(T("Déplacer", "Move"), `<div class="form"><label>${T("Vers", "To")}</label><select id="mTo">${folderOptions(null, f => x.dir && (f === x.rel || f.startsWith(x.rel + "/")))}</select></div>`,
+    [{label:T("Annuler","Cancel"), value:null}, {label:T("Déplacer","Move"), primary:true, collect: () => $("#mTo").value}]);
+  if (to === null || to === undefined) return;
+  const r = await act("move", {rel: x.rel, folder: to}, T("Déplacé.", "Moved."));
+  if (x.dir) CUR = r.rel;
+  LIB = null; await showLib();
+}
+async function deleteItem(x) {
+  const busy = inUse(x) ? `<p class="warnc">${T("La carte a utilisé ce disque il y a moins d'une minute. S'il est monté, il disparaîtra du lecteur.", "The card used this disk less than a minute ago. If it is mounted, it will vanish from the drive.")}</p>` : "";
+  if (!await confirmBox(T("Mettre à la corbeille ?", "Move to trash?"), T(`<p>« ${esc(x.file)} » part dans la corbeille de CoED (un dossier caché dans la bibliothèque, que la carte ne voit pas). Vous pourrez le remettre en place tant qu'elle n'est pas vidée.</p>`, `<p>“${esc(x.file)}” goes to the CoED trash (a hidden folder in the library that the card does not see). You can put it back until the trash is emptied.</p>`) + busy, T("Corbeille", "Trash"))) return;
+  await act("delete", {rel: x.rel}, T("Dans la corbeille.", "In the trash."));
+  SEL = null; LIB = null; await refreshStatus(); show();
+}
+async function deleteFolder(rel) {
+  if (!await confirmBox(T("Dossier à la corbeille ?", "Folder to trash?"), T(`<p>Le dossier « ${esc(rel)} » et tout son contenu partent dans la corbeille de CoED.</p>`, `<p>The folder “${esc(rel)}” and everything in it go to the CoED trash.</p>`), T("Corbeille", "Trash"))) return;
+  await act("rmdir", {rel}, T("Dossier dans la corbeille.", "Folder in the trash."));
+  CUR = ""; LIB = null; await refreshStatus(); show();
+}
+async function snapshot(x) {
+  await act("snapshot", {rel: x.rel}, T("Instantané créé : une copie datée à côté de l'original.", "Snapshot made: a dated copy beside the original."));
+  LIB = null; await showLib(); selectRel(x.rel);
+}
+async function showTrash() {
+  const t = await api("/api/trash");
+  const chosen = () => $$("#dlgB input[type=checkbox]:checked").map(c => c.dataset.id);
+  const rows = t.map(x => `<tr><td><input type="checkbox" data-id="${esc(x.id)}"></td><td>${esc(x.rel)}${x.dir ? "/" : ""}</td><td class="num">${mb(x.bytes)}</td><td class="mute">${esc(x.id.slice(0, 19))}</td><td><button class="btn" data-r="${esc(x.id)}">${T("Remettre", "Restore")}</button></td></tr>`).join("");
+  const p = dialog(T("Corbeille", "Trash"), t.length ? `<table class="list"><tr><th></th><th>${T("Élément","Item")}</th><th class="num">${T("Taille","Size")}</th><th>${T("Supprimé le","Deleted")}</th><th></th></tr>${rows}</table>` : `<p>${T("La corbeille est vide.", "The trash is empty.")}</p>`,
+    t.length ? [{label:T("Fermer","Close"), value:null}, {label:T("Vider la sélection","Delete selected"), collect: () => ({ids: chosen()})}, {label:T("Tout vider","Empty trash"), value:{ids: null}}] : [{label:T("Fermer","Close"), primary:true, value:null}]);
+  $$("#dlgB [data-r]").forEach(b => b.onclick = async () => { closeDialog(null); await act("trash/restore", {id: b.dataset.r}, T("Remis en place.", "Restored.")); LIB = null; await refreshStatus(); show(); });
+  const v = await p;
+  if (!v || (v.ids && !v.ids.length)) return;
+  if (!await confirmBox(T("Supprimer définitivement ?", "Delete for good?"), T("<p>Ces fichiers seront effacés du NAS. C'est irréversible.</p>", "<p>These files will be erased from the NAS. This cannot be undone.</p>"), T("Supprimer", "Delete"))) return;
+  await act("trash/empty", {ids: v.ids}, T("Corbeille vidée.", "Trash emptied."));
+  refreshStatus(); if (TAB === "lib") showLib();
+}
+
+/* -------- upload */
+function pickUpload(folder, to) {
+  const f = $("#filePick"); f.value = "";
+  f.onchange = () => uploadFiles(Array.from(f.files), folder, to);
+  f.click();
+}
+function dropZone(el, folderFn, to) {
+  el.addEventListener("dragover", e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); el.classList.add("drop-on"); } });
+  el.addEventListener("dragleave", () => el.classList.remove("drop-on"));
+  el.addEventListener("drop", e => { e.preventDefault(); e.stopPropagation(); el.classList.remove("drop-on"); uploadFiles(Array.from(e.dataTransfer.files), folderFn(), to); });
+}
+function putFile(url, file, onp) {
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open("PUT", url);
+    x.setRequestHeader("X-CoED", "1");
+    x.upload.onprogress = e => e.lengthComputable && onp(e.loaded / e.total);
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) {} x.status < 300 ? res(j) : rej(Object.assign(new Error(j.error || "HTTP " + x.status), {status: x.status})); };
+    x.onerror = () => rej(new Error(T("réseau", "network")));
+    x.send(file);
+  });
+}
+async function uploadFiles(files, folder, to) {
+  if (!files.length) return;
+  if (!to) {
+    const bad = files.filter(f => /\.(dsk|do|woz|nib)$/i.test(f.name));
+    if (bad.length && !await confirmBox(T("Format non servi", "Format not served"), T(`<p>${bad.map(f => esc(f.name)).join(", ")} : la carte ne monte que des images en ordre ProDOS (.po, .2mg, .hdv). Ces fichiers seront copiés mais ignorés. CiderPress II sait les convertir.</p>`, `<p>${bad.map(f => esc(f.name)).join(", ")}: the card mounts ProDOS-order images only (.po, .2mg, .hdv). These files will be copied but skipped. CiderPress II can convert them.</p>`), T("Copier quand même", "Copy anyway"))) return;
+    const big = files.filter(f => /\.(po|hdv|2mg)$/i.test(f.name) && f.size > 33554432 + 64);
+    if (big.length) await alertBox(T("Trop gros", "Too big"), T(`<p>${big.map(f => esc(f.name)).join(", ")} dépasse 32 Mo, la limite d'un volume ProDOS.</p>`, `<p>${big.map(f => esc(f.name)).join(", ")} is over 32 MB, the ProDOS volume limit.</p>`));
+  }
+  dialog(T("Envoi", "Upload"), `<div id="upl"></div>`, [{label:T("Masquer","Hide"), value:null}]);
+  $("#upl").innerHTML = files.map((f, i) => `<div style="margin-bottom:6px">${esc(f.name)} <span class="mute">${mb(f.size)}</span><div class="bar"><i id="ub${i}" style="width:0"></i></div><span id="us${i}" class="mute"></span></div>`).join("");
+  let ok = 0;
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    const base = "/api/upload?name=" + encodeURIComponent(f.name) + (to ? "&to=" + to : "&folder=" + encodeURIComponent(folder || ""));
+    const prog = p => { const b = document.getElementById("ub" + i); if (b) b.style.width = Math.round(p * 100) + "%"; };
+    try {
+      try { await putFile(base, f, prog); }
+      catch (e) {
+        if (e.status !== 409) throw e;
+        if (!can("admin")) throw new Error(T("existe déjà (seul un admin peut remplacer)", "already exists (only an admin can replace it)"));
+        if (!await confirmBox(T("Remplacer ?", "Replace?"), T(`<p>« ${esc(f.name)} » existe déjà. L'ancien part à la corbeille.</p>`, `<p>“${esc(f.name)}” already exists. The old one goes to the trash.</p>`) +
+          tip("Si la carte a ce disque en cache et que la taille ne change pas, elle peut continuer à servir les anciens blocs jusqu'à ce qu'elle soit éteinte. Un autre nom évite ça.", "If the card has this disk cached and the size does not change, it may keep serving the old blocks until it is powered off. A new name avoids that."), T("Remplacer", "Replace"))) continue;
+        dialog(T("Envoi", "Upload"), `<div>${esc(f.name)}<div class="bar"><i id="ub${i}" style="width:0"></i></div></div>`, [{label:T("Masquer","Hide"), value:null}]);
+        await putFile(base + "&replace=1", f, prog);
+      }
+      ok++;
+      const s = document.getElementById("us" + i); if (s) s.textContent = "OK";
+    } catch (e) { await alertBox(T("Envoi impossible", "Upload failed"), esc(f.name) + " : " + esc(e.message)); }
+  }
+  closeDialog(null);
+  toast(T(`${ok} fichier(s) envoyé(s).`, `${ok} file(s) uploaded.`));
+  LIB = null; refreshStatus(); show();
+}
+
+/* -------- ProDOS catalog */
+async function catalog(rel, dir) {
+  let c;
+  try { c = await api("/api/catalog?rel=" + encodeURIComponent(rel) + "&dir=" + encodeURIComponent(dir)); }
+  catch (e) { return alertBox("CATALOG", esc(e.message)); }
+  const pad = (s, n) => String(s).padEnd(n).slice(0, n);
+  const padl = (s, n) => String(s).padStart(n);
+  let h = `<div style="white-space:pre;overflow:auto">${esc(c.path)}\n\n ${pad("NAME", 16)}${pad("TYPE", 5)}${padl("BLOCKS", 7)}  ${pad("MODIFIED", 17)}${padl("ENDFILE", 9)} SUBTYPE\n`;
+  if (dir) h += ` <a href="#" data-up="1">..</a>\n`;
+  c.entries.forEach(e => {
+    const lock = (e.access & 0x02) ? " " : "*";
+    const nm = e.dir ? `<a href="#" data-d="${esc(e.name)}">${esc(pad(e.name, 15))}</a>` : `<a href="#" data-f="${esc(e.name)}" title="${T("Extraire", "Extract")}">${esc(pad(e.name, 15))}</a>`;
+    const sub = (e.type === 0x06 || e.type === 0x04 || e.type === 0xFC ? "A=$" : "$") + e.aux.toString(16).toUpperCase().padStart(4, "0");
+    h += `${lock}${nm} ${pad(e.type_name, 5)}${padl(e.blocks, 7)}  ${pad(e.modified || "<NO DATE>", 17)}${padl(e.dir ? "" : e.eof, 9)} ${e.dir ? "" : sub}\n`;
+  });
+  if (!c.entries.length) h += T(" (vide)\n", " (empty)\n");
+  h += `\nBLOCKS FREE:${padl(c.free, 6)}   BLOCKS USED:${padl(c.total - c.free, 6)}   TOTAL BLOCKS:${padl(c.total, 6)}</div>` +
+    tip("Comme <b>CATALOG</b> sous ProDOS. Cliquez un dossier pour y entrer, un fichier pour le télécharger. Le nom téléchargé garde le type ProDOS (<code>#TTAAAA</code>) que CiderPress II sait relire. Un <code>*</code> devant le nom : fichier verrouillé.",
+        "Like <b>CATALOG</b> in ProDOS. Click a folder to open it, a file to download it. The downloaded name keeps the ProDOS type (<code>#TTAAAA</code>) that CiderPress II reads back. A <code>*</code> before a name: locked file.");
+  const p = dialog("] CATALOG", h, [{label:T("Fermer","Close"), primary:true, value:null}]);
+  $$("#dlgB [data-d]").forEach(a => a.onclick = e => { e.preventDefault(); closeDialog(null); catalog(rel, (dir ? dir + "/" : "") + a.dataset.d); });
+  $$("#dlgB [data-up]").forEach(a => a.onclick = e => { e.preventDefault(); closeDialog(null); catalog(rel, dir.split("/").slice(0, -1).join("/")); });
+  $$("#dlgB [data-f]").forEach(a => a.onclick = e => { e.preventDefault(); location.href = "/api/extract?rel=" + encodeURIComponent(rel) + "&file=" + encodeURIComponent((dir ? dir + "/" : "") + a.dataset.f); });
+  return p;
+}
+
+/* -------- audio & pictures */
+let AUDIO = null;
+function stopAudio() { if (AUDIO) { try { AUDIO.src.stop(); } catch (e) {} clearInterval(AUDIO.t); try { AUDIO.ctx.close(); } catch (e) {} AUDIO = null; } }
+async function playTrack(x) {
+  stopAudio();
+  const r = await fetch("/api/blob?kind=audio&served=" + encodeURIComponent(x.served));
+  if (!r.ok) return alertBox(T("Son", "Sound"), T("Introuvable.", "Not found."));
+  const u8 = new Uint8Array(await r.arrayBuffer());
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const buf = ctx.createBuffer(1, Math.max(1, u8.length), 21973);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < u8.length; i++) ch[i] = (u8[i] - 128) / 128;
+  const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start();
+  const t0 = ctx.currentTime, dur = u8.length / 21973;
+  AUDIO = {src, ctx};
+  const p = dialog("♪ " + x.name, `<p>${T("PCM 8 bits mono à 21 973 Hz : exactement ce que l'Ensoniq du IIGS reçoit de la carte.", "8-bit mono PCM at 21,973 Hz: exactly what the IIGS Ensoniq gets from the card.")}</p><div class="bar"><i id="ap" style="width:0"></i></div><p id="at" class="mute">0:00 / ${mmss(dur)}</p>`, [{label:"Stop", primary:true, value:null}]);
+  AUDIO.t = setInterval(() => { const el = $("#ap"); if (!el) return; const e = ctx.currentTime - t0; el.style.width = Math.min(100, e / dur * 100) + "%"; $("#at").textContent = mmss(Math.min(e, dur)) + " / " + mmss(dur); }, 250);
+  await p; stopAudio();
+}
+function drawSHR(cv, buf) {
+  const d = new Uint8Array(buf);
+  cv.width = 320; cv.height = 200;
+  const c = cv.getContext("2d"); const img = c.createImageData(320, 200); const o = img.data;
+  if (d.length < 32712) return;
+  for (let y = 0; y < 200; y++) {
+    const pal = d[32000 + y] & 15;
+    for (let x = 0; x < 160; x++) {
+      const b = d[y * 160 + x];
+      for (let k = 0; k < 2; k++) {
+        const ci = k ? b & 15 : b >> 4;
+        const lo = d[32200 + pal * 32 + ci * 2], hi = d[32200 + pal * 32 + ci * 2 + 1];
+        const p = (y * 320 + x * 2 + k) * 4;
+        o[p] = (hi & 15) * 17; o[p + 1] = (lo >> 4) * 17; o[p + 2] = (lo & 15) * 17; o[p + 3] = 255;
+      }
+    }
+  }
+  c.putImageData(img, 0, 0);
+}
+const SHRCACHE = {};
+function shrBlob(served) {
+  if (!SHRCACHE[served]) SHRCACHE[served] = fetch("/api/blob?kind=pictures&served=" + encodeURIComponent(served)).then(r => r.arrayBuffer());
+  return SHRCACHE[served];
+}
+async function viewPicture(x) {
+  const reconv = !x.native && can("admin");
+  const p = dialog("☼ " + x.name, `<canvas class="big" id="bigc"></canvas>
+    <p class="mute">${T("Super Hi-Res 320×200, 16 palettes de 16 couleurs : ce que la carte affiche sur le IIGS.", "Super Hi-Res 320×200, 16 palettes of 16 colors: what the card shows on the IIGS.")}</p>
+    ${reconv ? `<fieldset><legend>${T("Reconvertir depuis l'original", "Convert again from the original")}</legend><div class="form">
+      <label>Saturation</label><input type="range" id="rSat" min="0.5" max="2.5" step="0.05" value="1.45">
+      <label>${T("Contraste","Contrast")}</label><input type="range" id="rCon" min="0.6" max="1.8" step="0.05" value="1.10">
+      <label>${T("Lissage","Smoothing")}</label><input type="range" id="rSm" min="0" max="2" step="0.1" value="0.4">
+      <label>Gamma</label><input type="range" id="rGa" min="0.6" max="1.6" step="0.05" value="1.0">
+      <label>${T("Tramage","Dithering")}</label><input type="checkbox" id="rDi">
+    </div><p class="mute" id="rVals"></p>
+    ${tip("Le IIGS n'a que 16 couleurs par ligne : un peu plus de saturation et de contraste rend souvent mieux. Le tramage mélange des points pour simuler plus de nuances (mieux pour les photos, moins pour les dessins).", "The IIGS has only 16 colors per line: a little more saturation and contrast often looks better. Dithering mixes dots to fake more shades (better for photos, worse for drawings).")}</fieldset>`
+      : (x.native ? `<p class='mute'>${T("Fichier .shr natif : servi tel quel.", "Native .shr file: served as is.")}</p>` : "")}`,
+    reconv ? [{label:T("Fermer","Close"), value:null}, {label:T("Valeurs d'origine","Defaults"), value:{}}, {label:T("Reconvertir","Convert"), primary:true, collect: () => vals()}] : [{label:T("Fermer","Close"), primary:true, value:null}]);
+  const vals = () => ({sat: $("#rSat").value, con: $("#rCon").value, smooth: $("#rSm").value, gamma: $("#rGa").value, dither: $("#rDi").checked});
+  drawSHR($("#bigc"), await shrBlob(x.served));
+  if (reconv) { const upd = () => { const v = vals(); $("#rVals").textContent = `--sat ${v.sat} --con ${v.con} --smooth ${v.smooth} --gamma ${v.gamma}${v.dither ? " --dither" : ""}`; }; $$("#dlgB input").forEach(i => i.oninput = upd); upd(); }
+  const vv = await p;
+  if (!vv) return;
+  dialog(T("Conversion", "Converting"), `<p>${T("img2shr.py travaille…", "img2shr.py at work…")}</p>`, []);
+  try { await api("/api/reconvert", Object.assign({served: x.served}, vv)); closeDialog(null); delete SHRCACHE[x.served]; toast(T("Image reconvertie.", "Picture converted.")); viewPicture(x); }
+  catch (e) { closeDialog(null); alertBox("Conversion", esc(e.message)); }
+}
+
+/* ============================================================ CATEGORIES */
+let CATS = null, HUBKIND = "disks";
+async function showCat() {
+  LIB = await loadLib();
+  CATS = await api("/api/categories");
+  const ro = !can("admin");
+  $("#main").innerHTML = win("w-cat", T("Catégories Apple II", "Apple II categories"), `
+    ${tip(`Sur l'Apple II, dans Browse Disks (ou Audio, ou Pictures), la touche ${kbd("Y")} ouvre « Your source » : <b>une ligne par catégorie</b>, avec le nombre d'éléments, puis <i>All A-Z</i> et <i>Find</i>. Une catégorie, c'est simplement un dossier de la bibliothèque ; elle montre tout ce qu'il contient, sous-dossiers compris. La carte en affiche <b>douze au plus</b> (touches 1 à 9, 0, X, Z). Par défaut chaque dossier du haut en est une. Ici vous choisissez lesquelles, dans quel ordre, et sous quel nom (30 caractères). Le tout est enregistré dans <code>.cim-text.cfg</code>, le fichier de réglages d'ACIM. Firmware 1.13 ou plus.`,
+          `On the Apple II, in Browse Disks (or Audio, or Pictures), the ${kbd("Y")} key opens “Your source”: <b>one row per category</b> with its item count, then <i>All A-Z</i> and <i>Find</i>. A category is simply a folder of the library; it lists everything in it, subfolders included. The card shows <b>twelve at most</b> (keys 1 to 9, 0, X, Z). Out of the box every top-level folder is one. Here you choose which ones, in what order, and under what label (30 characters). It is saved in <code>.cim-text.cfg</code>, ACIM's settings file. Firmware 1.13 or later.`)}
+    <div class="cols" style="flex-wrap:wrap">
+      <div style="flex:1;min-width:420px">
+        <table class="list" id="catT"></table>
+        <div class="toolbar needs-admin" style="margin-top:8px">
+          <select id="addF">${LIB.folders.map(f => `<option value="${esc(f.path)}">${esc(f.path)}</option>`).join("")}</select><button class="btn" id="addB">${T("Ajouter", "Add")}</button>
+          <span class="spacer"></span>
+          <label title="${T("Les éléments d'un sous-dossier portent son nom", "Items in a subfolder carry its name")}"><input type="checkbox" id="pref"> ${T("Préfixer le sous-dossier (« Projet 17: Disque 1 »)", "Prefix the subfolder (“Project 17: Disk 1”)")}</label>
+        </div>
+        <div class="toolbar needs-admin"><button class="btn" id="catSave">${T("Enregistrer", "Save")}</button><button class="btn" id="catReset">${T("Revenir aux dossiers du haut", "Back to top-level folders")}</button><span class="warnc" id="catMsg"></span></div>
+      </div>
+      <div>
+        <div class="toolbar">${T("Aperçu sur la carte :", "Preview on the card:")} <select id="hubK"><option value="disks">${T("Disques","Disks")}</option><option value="audio">${T("Sons","Audio")}</option><option value="pictures">${T("Images","Pictures")}</option></select></div>
+        <div class="screen40" id="hubScr"></div>
+        <p class="mute" style="max-width:420px">${T("Aperçu approximatif de l'écran Y (40 colonnes), construit à partir de ce que le partage envoie à la carte. Une catégorie sans élément de ce type n'y apparaît pas.", "Rough preview of the Y screen (40 columns), built from what the share sends to the card. A category with nothing of that kind does not appear.")}</p>
+      </div>
+    </div>`);
+  $("#pref").checked = !!LIB.prefix;
+  paintCats(ro);
+  $("#addB").onclick = () => { const p = $("#addF").value; if (p && !CATS.find(c => c.path === p)) { CATS.push({path:p, label:""}); paintCats(); dirty(); } };
+  $("#catSave").onclick = async () => { await act("categories", {cats: CATS, prefix: $("#pref").checked}, T("Catégories enregistrées.", "Categories saved.")); showCat(); };
+  $("#catReset").onclick = async () => { if (await confirmBox(T("Revenir aux dossiers du haut ?", "Back to the top-level folders?"), T("<p>Chaque dossier de premier niveau redevient une catégorie, sans libellé personnalisé.</p>", "<p>Every top-level folder becomes a category again, with no custom label.</p>"))) { await act("categories/reset", {}, "OK"); showCat(); } };
+  $("#pref").onchange = dirty;
+  $("#hubK").value = HUBKIND; $("#hubK").onchange = e => { HUBKIND = e.target.value; paintHub(); };
+  paintHub();
+}
+function dirty() { $("#catMsg").textContent = T("Modifications non enregistrées.", "Unsaved changes."); }
+function paintCats(ro) {
+  ro = ro || !can("admin");
+  const counts = {}; LIB.folders.forEach(f => counts[f.path] = f);
+  let h = `<tr><th>${T("Touche","Key")}</th><th>${T("Dossier","Folder")}</th><th>${T("Libellé sur la carte","Label on the card")}</th><th class="num" title="${T("I disques · A sons · P images", "I disks · A audio · P pictures")}">${T("Éléments","Items")}</th><th></th></tr>`;
+  const keys = "1234567890XZ";
+  CATS.forEach((c, i) => {
+    const f = counts[c.path] || {disks:0, audio:0, pictures:0};
+    h += `<tr style="${i >= 12 ? "opacity:.4" : ""}"><td>${keys[i] || "-"}</td><td>${esc(c.path)}${counts[c.path] ? "" : ` <span class='warnc'>(${T("absent","missing")})</span>`}</td>
+      <td><input type="text" maxlength="30" data-l="${i}" value="${esc(c.label || "")}" placeholder="${esc(c.path.split("/").pop())}" style="width:100%" ${ro ? "disabled" : ""}></td>
+      <td class="num nowrap">${f.disks} I · ${f.audio} A · ${f.pictures} P</td>
+      <td class="nowrap needs-admin"><button class="btn" data-u="${i}" title="${T("Monter","Up")}">▲</button><button class="btn" data-d="${i}" title="${T("Descendre","Down")}">▼</button><button class="btn" data-x="${i}" title="${T("Retirer","Remove")}">×</button></td></tr>`;
+  });
+  if (!CATS.length) h += `<tr><td colspan="5" class="mute">${T("Aucune catégorie : Y ouvrira directement la liste A-Z.", "No categories: Y opens the A-Z list directly.")}</td></tr>`;
+  if (CATS.length > 12) h += `<tr><td colspan="5" class="warnc">${T("La carte n'en montre que 12 ; les lignes grisées n'apparaîtront pas.", "The card shows only 12; the dimmed rows will not appear.")}</td></tr>`;
+  $("#catT").innerHTML = h;
+  $$("#catT [data-l]").forEach(i => i.oninput = () => { CATS[+i.dataset.l].label = i.value; dirty(); });
+  $$("#catT [data-u]").forEach(b => b.onclick = () => { const i = +b.dataset.u; if (i > 0) { [CATS[i-1], CATS[i]] = [CATS[i], CATS[i-1]]; paintCats(); dirty(); } });
+  $$("#catT [data-d]").forEach(b => b.onclick = () => { const i = +b.dataset.d; if (i < CATS.length - 1) { [CATS[i+1], CATS[i]] = [CATS[i], CATS[i+1]]; paintCats(); dirty(); } });
+  $$("#catT [data-x]").forEach(b => b.onclick = () => { CATS.splice(+b.dataset.x, 1); paintCats(); dirty(); });
+}
+async function paintHub() {
+  let j; try { j = await api("/api/hub?kind=" + HUBKIND); } catch (e) { $("#hubScr").textContent = e.message; return; }
+  const keys = "1234567890XZ";
+  const W = 40, line = s => (s + " ".repeat(W)).slice(0, W);
+  const title = {disks:"YOUR SOURCE - DISKS", audio:"YOUR SOURCE - AUDIO", pictures:"YOUR SOURCE - PICTURES"}[HUBKIND];
+  const out = [line(" ".repeat((W - title.length) >> 1) + title), line(""), line(" " + (S.name || "CoGS")), line("")];
+  (j.cats || []).forEach((c, i) => { const n = String(c.n); out.push(line(` ${keys[i]}  ${c.name}`.padEnd(W - n.length - 1) + n)); });
+  out.push(line(""));
+  out.push(line(` A  All A-Z`.padEnd(W - String(j.total).length - 1) + j.total));
+  out.push(line(` F  Find by name`));
+  while (out.length < 22) out.push(line(""));
+  out.push(line(" RET OPEN  ESC BACK"));
+  $("#hubScr").innerHTML = out.map((l, i) => i === 0 ? `<span class="inv">${esc(l)}</span>` : esc(l)).join("\n");
+}
+
+/* ============================================================ SOUND & PICTURES */
+async function showMedia() {
+  if (!LIB) await loadLib();
+  const aud = LIB.tracks.filter(t => t.kind === "audio"), pic = LIB.tracks.filter(t => t.kind === "picture");
+  const pend = LIB.pending;
+  $("#main").innerHTML = win("w-aud", T(`Sons (${aud.length})`, `Sound (${aud.length})`), `
+      ${tip(`<b>IIGS seulement.</b> Déposez des MP3, M4A, WAV, AIFF, FLAC ou OGG dans la bibliothèque : ACIM les convertit une fois pour toutes (outil : ${esc(S.audio_how || "?")}) en PCM 8 bits à 21 973 Hz, le format du lecteur audio de la carte. L'original reste dans le dossier. Sur l'Apple : Browse Audio, puis ${kbd("Y")}.`,
+            `<b>IIGS only.</b> Drop MP3, M4A, WAV, AIFF, FLAC or OGG files into the library: ACIM converts them once (tool: ${esc(S.audio_how || "?")}) to 8-bit PCM at 21,973 Hz, the card's audio player format. The original stays in the folder. On the Apple: Browse Audio, then ${kbd("Y")}.`)}
+      ${pend.audio.length ? `<p class="warnc">${T("En attente de conversion : ", "Waiting for conversion: ")}${pend.audio.map(esc).join(", ")}</p>` : ""}
+      <div class="toolbar needs-user"><button class="btn" id="aUp">${T("Importer des sons…", "Upload sound…")}</button><span class="mute">${T("dans", "into")}</span><select id="aDir">${folderOptions("")}</select></div>
+      <div class="listwrap" style="max-height:40vh"><table class="list" id="aT"></table></div>`) +
+    win("w-pic", T(`Images (${pic.length})`, `Pictures (${pic.length})`), `
+      ${tip(`<b>IIGS seulement.</b> JPEG, PNG, GIF, WebP et BMP deviennent du Super Hi-Res 320×200 (outil : ${esc(S.picture_how || "?")}). Astuce : une image qui porte <b>le même nom qu'un disque</b> devient sa <b>jaquette</b> dans Browse. Cliquez une vignette pour la voir en grand et la reconvertir avec d'autres réglages.`,
+            `<b>IIGS only.</b> JPEG, PNG, GIF, WebP and BMP become 320×200 Super Hi-Res (tool: ${esc(S.picture_how || "?")}). Tip: a picture with <b>the same name as a disk</b> becomes its <b>box cover</b> in Browse. Click a thumbnail to see it large and convert it again with other settings.`)}
+      ${pend.pictures.length ? `<p class="warnc">${T("En attente de conversion : ", "Waiting for conversion: ")}${pend.pictures.map(esc).join(", ")}</p>` : ""}
+      <div class="toolbar"><span class="needs-user"><button class="btn" id="pUp">${T("Importer des images…", "Upload pictures…")}</button> <span class="mute">${T("dans", "into")}</span> <select id="pDir">${folderOptions("")}</select></span><input type="text" id="pQ" placeholder="${T("Filtrer", "Filter")}" style="width:160px"></div>
+      <div class="grid" id="pG"></div>`);
+  $("#aUp").onclick = () => pickUpload($("#aDir").value); $("#pUp").onclick = () => pickUpload($("#pDir").value);
+  if (can("user")) { dropZone($("#w-aud"), () => $("#aDir").value); dropZone($("#w-pic"), () => $("#pDir").value); }
+  $("#aT").innerHTML = `<tr><th></th><th>${T("Titre","Title")}</th><th>${T("Dossier","Folder")}</th><th class="num">${T("Durée","Length")}</th><th class="num">PCM</th><th></th></tr>` + aud.map((t, i) =>
+    `<tr class="row"><td>${ico("note","♪")}</td><td>${esc(t.name)}</td><td class="mute">${esc(t.folder)}</td><td class="num">${mmss(t.secs)}</td><td class="num">${mb(t.bytes)}</td>
+     <td class="nowrap"><button class="btn" data-p="${i}">${T("Écouter","Play")}</button>${t.source ? `<button class="btn" data-o="${i}" title="${T("Télécharger le fichier d'origine", "Download the original file")}">${T("Original","Original")}</button>` : ""}<button class="btn needs-admin" data-x="${i}">${T("Corbeille","Trash")}</button></td></tr>`).join("") +
+    (aud.length ? "" : `<tr><td colspan="6" class="mute">${T("Aucun son.", "No sound yet.")}</td></tr>`);
+  const asItem = t => ({kind:t.kind, served:t.served, name:t.name, rel:t.source || t.served, file:(t.source || t.served).split("/").pop(), native:t.native});
+  $$("#aT [data-p]").forEach(b => b.onclick = () => playTrack(asItem(aud[+b.dataset.p])));
+  $$("#aT [data-o]").forEach(b => b.onclick = () => location.href = "/dl/" + encPath(aud[+b.dataset.o].source));
+  $$("#aT [data-x]").forEach(b => b.onclick = () => deleteItem(asItem(aud[+b.dataset.x])));
+  const paintGrid = () => {
+    const q = ($("#pQ").value || "").toLowerCase();
+    const list = pic.filter(t => !q || (t.name + t.folder).toLowerCase().includes(q));
+    $("#pG").innerHTML = list.map(t => `<div class="thumb" data-i="${pic.indexOf(t)}" title="${esc(t.folder ? t.folder + "/" : "")}${esc(t.name)}"><canvas data-s="${esc(t.served)}"></canvas><div class="cap">${esc(t.name)}</div></div>`).join("") || `<p class="mute">${T("Aucune image.", "No pictures yet.")}</p>`;
+    const io = new IntersectionObserver(ents => ents.forEach(async e => { if (e.isIntersecting) { io.unobserve(e.target); drawSHR(e.target, await shrBlob(e.target.dataset.s)); } }));
+    $$("#pG canvas").forEach(c => io.observe(c));
+    $$("#pG .thumb").forEach(d => d.onclick = () => viewPicture(asItem(pic[+d.dataset.i])));
+  };
+  $("#pQ").oninput = paintGrid; paintGrid();
+}
+
+/* ============================================================ FILES */
+async function showFiles() {
+  const f = await api("/api/files");
+  $("#main").innerHTML = win("w-files", T("Le dossier files", "The files folder"), `
+    ${tip(`Le dossier <code>files</code> de la bibliothèque sert aux <b>documents isolés</b>, pas aux images disque. Un programme Apple II y envoie ou y reprend un fichier à la fois : par exemple <b>RetroWRITE II (CoGS Share)</b>, dans le catalogue Browse Disks, y dépose ses .odt avec Send (à ouvrir ensuite dans Word ou LibreOffice) et les relit avec Open. Le nom entre crochets est celui que voit l'Apple II (ProDOS, 15 caractères). 4 Mo maximum par fichier. Ce que vous mettez ici n'apparaît pas dans Browse.`,
+          `The library's <code>files</code> folder holds <b>single documents</b>, not disk images. An Apple II program sends or fetches one file at a time there: for example <b>RetroWRITE II (CoGS Share)</b>, in the Browse Disks catalog, drops its .odt files there with Send (open them in Word or LibreOffice) and reads them back with Open. The name in brackets is what the Apple II sees (ProDOS, 15 characters). 4 MB max per file. What you put here does not show in Browse.`)}
+    ${f.writable ? "" : `<p class="warnc">${T("Le partage est en lecture seule : l'Apple ne peut pas y envoyer de fichier.", "The share is read-only: the Apple cannot send files here.")}</p>`}
+    <div class="toolbar needs-user"><button class="btn" id="fUp">${T("Ajouter des fichiers…", "Add files…")}</button></div>
+    <div class="listwrap"><table class="list" id="fT"></table></div>`);
+  $("#fT").innerHTML = `<tr><th></th><th>${T("Nom","Name")}</th><th>${T("Nom ProDOS","ProDOS name")}</th><th class="num">${T("Taille","Size")}</th><th>${T("Modifié","Modified")}</th><th></th></tr>` + f.files.map((x, i) =>
+    `<tr class="row"><td>${ico("doc","·")}</td><td>${esc(x.name)}</td><td>[${esc(x.alias)}]</td><td class="num">${mb(x.bytes)}</td><td class="mute">${dt(x.mtime)}</td>
+     <td class="nowrap"><button class="btn" data-d="${i}">${T("Télécharger","Download")}</button><button class="btn needs-admin" data-x="${i}">${T("Corbeille","Trash")}</button></td></tr>`).join("") +
+    (f.files.length ? "" : `<tr><td colspan="6" class="mute">${T("Vide.", "Empty.")}</td></tr>`);
+  $("#fUp").onclick = () => pickUpload("", "files");
+  if (can("user")) dropZone($("#w-files"), () => "", "files");
+  $$("#fT [data-d]").forEach(b => b.onclick = () => location.href = "/dl/files/" + encodeURIComponent(f.files[+b.dataset.d].name));
+  $$("#fT [data-x]").forEach(b => b.onclick = async () => { const x = f.files[+b.dataset.x]; if (await confirmBox(T("Corbeille","Trash"), T(`<p>« ${esc(x.name)} » à la corbeille ?</p>`, `<p>Move “${esc(x.name)}” to the trash?</p>`))) { await act("files/delete", {name: x.name}, "OK"); showFiles(); } });
+}
+
+/* ============================================================ CATALOG LOCAL */
+let LOC = null, LF = "all", LQ = "", LC = "", LPAGE = 0;
+const LMARK = () => ({yours:["*","Yours (Local)"], newer:["!",T("Plus récent sur a2cogs","Newer on a2cogs")], added:["+","Added (Local)"], "":[" ",""]});
+const CATN = () => ({F:"Featured", G:T("Jeux","Games"), C:T("Musique & art","Music & art"), E:T("Éducation","Education"), T:T("En ligne","Online"), S:T("Utilitaires","Utilities"), D:T("Démos & divers","Demos & odds")});
+async function showLocal() {
+  LOC = await api("/api/local");
+  const L = LOC, on = L.enabled;
+  $("#main").innerHTML = win("w-local", "CoGS Catalog Local R/W", `
+    ${tip(`Une <b>copie de tout le catalogue a2cogs.com</b> sur le NAS : environ 2 400 titres dans 630 images, un peu moins de 2 Go. La carte la montre comme sa propre ligne dans Browse Disks, et chaque disque y est <b>inscriptible</b> : sauvegardes et meilleurs scores restent, contrairement au catalogue en ligne qui est en lecture seule. Côté carte : ${kbd("7")} Image/Audio Source, ${kbd("S")}, choisir ce NAS, puis ${kbd("C")} (ou ${kbd("T")} pour les quatre lignes d'un coup). Firmware 1.42 ou plus.<br>
+      Les marques : <b>*</b> Yours (Local), vous y avez écrit, la synchro n'y touche plus. <b>!</b> une version plus récente existe sur a2cogs (la vôtre est gardée). <b>+</b> une image que vous avez ajoutée vous-même.`,
+          `A <b>copy of the whole a2cogs.com catalog</b> on the NAS: about 2,400 titles in 630 images, a little under 2 GB. The card lists it as its own row in Browse Disks, and every disk in it is <b>writable</b>: saves and high scores stick, unlike the online catalog, which is read-only. On the card: ${kbd("7")} Image/Audio Source, ${kbd("S")}, pick this NAS, then ${kbd("C")} (or ${kbd("T")} for all four rows at once). Firmware 1.42 or later.<br>
+      Marks: <b>*</b> Yours (Local), you wrote to it and sync leaves it alone. <b>!</b> a newer version is on a2cogs (yours is kept). <b>+</b> an image you added yourself.`)}
+    <div id="locSum"></div>
+    <div class="bar" id="locBar" style="margin:6px 0"><i style="width:0"></i></div>
+    <div class="toolbar needs-admin">
+      <button class="btn" id="lDl" title="${T("Récupère les titres nouveaux ou changés ; les Yours ne bougent pas", "Fetches new and changed titles; Yours are left alone")}">${on ? T("Synchroniser", "Sync") : T("Télécharger (≈ 2 Go)", "Download (≈ 2 GB)")}</button>
+      <button class="btn" id="lStop">${T("Arrêter", "Stop")}</button>
+      <button class="btn" id="lResY" ${on ? "" : "disabled"}>${T("Réinitialiser tous les Yours…", "Reset all Yours…")}</button>
+      <button class="btn" id="lUp" ${on ? "" : "disabled"} title="${T("Ajouter une image .po/.2mg/.hdv à la copie (marquée +)", "Add a .po/.2mg/.hdv image to the copy (marked +)")}">${T("Ajouter une image…", "Add an image…")}</button>
+      <label title="${T("Jusqu'au prochain redémarrage d'ACIM", "Until ACIM restarts")}"><input type="checkbox" id="lAuto" ${L.auto ? "checked" : ""}> ${T("Synchro auto (au démarrage et chaque jour)", "Auto sync (at start and daily)")}</label>
+      <span class="spacer"></span>
+      <button class="btn" id="lRm" ${on || L.images ? "" : "disabled"}>${T("Supprimer la copie…", "Remove the copy…")}</button>
+    </div>
+    ${on ? `<div class="toolbar">
+      <select id="lF"><option value="all">${T("Toutes","All")}</option><option value="yours">* Yours (Local)</option><option value="newer">! ${T("Plus récentes sur a2cogs","Newer on a2cogs")}</option><option value="added">+ ${T("Ajoutées","Added")}</option></select>
+      <select id="lC"><option value="">${T("Toutes catégories","All shelves")}</option>${L.cats.map(c => `<option value="${c.k}">${esc(CATN()[c.k] || c.name)}</option>`).join("")}</select>
+      <input type="text" id="lQ" placeholder="${T("Rechercher un titre","Search a title")}" value="${esc(LQ)}" style="width:220px">
+      <span class="mute" id="lN"></span>
+    </div>
+    <div class="listwrap"><table class="list" id="lT"></table></div><div class="pager" id="lP"></div>` : ""}`);
+  paintLocalJob(L);
+  $("#lDl").onclick = async () => { if (!on && !await confirmBox(T("Télécharger le catalogue ?", "Download the catalog?"), T(`<p>Environ 2 Go vont être téléchargés dans <code>${esc(L.dir)}</code>. On peut arrêter et reprendre plus tard.</p>`, `<p>About 2 GB will be downloaded into <code>${esc(L.dir)}</code>. You can stop and pick it up later.</p>`), T("Télécharger", "Download"))) return; await act("local", {what: "sync"}, T("C'est parti.", "Started.")); };
+  $("#lStop").onclick = () => act("local", {what: "stop"}, T("Arrêt demandé : les images en cours seront reprises à la prochaine synchro.", "Stopping: images in flight are fetched at the next sync."));
+  $("#lAuto").onchange = e => act("local", {what: "autosync", on: e.target.checked});
+  $("#lResY").onclick = async () => { if (await confirmBox(T("Réinitialiser tous les Yours ?", "Reset all Yours?"), T(`<p>Chaque image Yours (Local) (${L.yours || 0}) est remplacée par une copie neuve d'a2cogs. Tout ce que vous y avez écrit (sauvegardes, scores) est perdu. Téléchargez d'abord celles qui comptent.</p>`, `<p>Every Yours (Local) image (${L.yours || 0}) is replaced by a fresh copy from a2cogs. Everything you wrote to them (saves, scores) is lost. Download the ones you care about first.</p>`), T("Réinitialiser", "Reset"))) act("local", {what: "reset", file: "yours"}, T("Réinitialisation lancée.", "Reset started.")); };
+  $("#lUp").onclick = () => pickUpload("", "local");
+  if (on && can("admin")) dropZone($("#w-local"), () => "", "local");
+  $("#lRm").onclick = async () => {
+    if (!await confirmBox(T("Supprimer CoGS Catalog Local ?", "Remove CoGS Catalog Local?"), `<p>${esc(L.warning)}</p>`, T("Continuer", "Continue"))) return;
+    const word = T("SUPPRIMER", "DELETE");
+    const v = await dialog(T("Vraiment ?", "Really?"), `<p class="warnc">${T(`Toutes les images (${L.images || 0}) seront effacées, Yours compris. Tapez ${word} pour confirmer.`, `All images (${L.images || 0}) will be erased, Yours included. Type ${word} to confirm.`)}</p><input type="text" id="pIn">`, [{label:T("Annuler","Cancel"), value:null}, {label:T("Supprimer","Delete"), primary:true, collect: () => $("#pIn").value.trim().toUpperCase()}]);
+    if (v !== word) return;
+    const r = await act("local", {what: "remove", confirm: "SUPPRIMER"}); toast(T(`${r.deleted} image(s) supprimée(s).`, `${r.deleted} image(s) deleted.`)); showLocal();
+  };
+  if (on) {
+    $("#lF").value = LF; $("#lC").value = LC;
+    $("#lF").onchange = e => { LF = e.target.value; LPAGE = 0; paintLocalRows(); };
+    $("#lC").onchange = e => { LC = e.target.value; LPAGE = 0; paintLocalRows(); };
+    $("#lQ").oninput = e => { LQ = e.target.value; LPAGE = 0; paintLocalRows(); };
+    paintLocalRows();
+  }
+}
+let LASTBUSY = false;
+function paintLocalJob(L) {
+  const s = $("#locSum"); if (!s) return;
+  const sync = L.synced ? new Date(L.synced * 1000).toLocaleString(loc()) : T("jamais", "never");
+  s.innerHTML = L.busy ? `<b class="warnc">${esc(L.job)}</b>` :
+    L.enabled ? T(`<b>${L.images}</b> images · <b>${L.titles}</b> titres · <b>${mb(L.bytes)}</b> · <b>${L.yours}</b> Yours · <b class="${L.newer ? "warnc" : ""}">${L.newer}</b> plus récentes · <b>${L.added}</b> ajoutées <span class="mute">· dernière synchro ${esc(sync)}</span>`,
+                  `<b>${L.images}</b> images · <b>${L.titles}</b> titles · <b>${mb(L.bytes)}</b> · <b>${L.yours}</b> Yours · <b class="${L.newer ? "warnc" : ""}">${L.newer}</b> newer · <b>${L.added}</b> added <span class="mute">· last sync ${esc(sync)}</span>`) :
+    `<span class="mute">${T("Pas encore téléchargé sur ce NAS.", "Not downloaded on this NAS yet.")} (${esc(L.dir)})</span>`;
+  const bar = $("#locBar i"); const j = L.progress;
+  if (bar) bar.style.width = j && j.total ? Math.round(100 * (j.bytes_total ? j.bytes / j.bytes_total : j.done / j.total)) + "%" : "0";
+  $("#locBar").classList.toggle("hidden", !L.busy);
+  if (LASTBUSY && !L.busy && TAB === "local") { LASTBUSY = false; showLocal(); }
+  LASTBUSY = L.busy;
+}
+function paintLocalRows() {
+  const q = LQ.trim().toLowerCase();
+  const rows = LOC.rows.filter(r => (LF === "all" || r.status === LF) && (!LC || (LC === "F" ? r.featured : r.cat === LC)) && (!q || (r.name + " " + r.file).toLowerCase().includes(q)));
+  $("#lN").textContent = rows.length + T(" titre(s)", " title(s)");
+  const per = 100, pages = Math.max(1, Math.ceil(rows.length / per)); LPAGE = Math.min(LPAGE, pages - 1);
+  const sl = rows.slice(LPAGE * per, LPAGE * per + per);
+  const M = LMARK();
+  $("#lT").innerHTML = `<tr><th></th><th>B</th><th>${T("Titre","Title")}</th><th>Machine</th><th>${T("Rayon","Shelf")}</th><th>${T("Fichier","File")}</th><th class="num">${T("Taille","Size")}</th><th>${T("État","State")}</th><th></th></tr>` + sl.map(r => {
+    const mk = M[r.status] || M[""];
+    return `<tr class="row"><td>${esc(mk[0])}</td><td>${r.boot ? "B" : ""}</td><td>${esc(r.name)}${r.retired ? ` <span class='mute'>(${T("retiré d'a2cogs","dropped by a2cogs")})</span>` : ""}</td>
+      <td class="nowrap">${r.host === "gs" ? "IIGS" : "8-bit" + (r.need === 4 ? " (//e enh.)" : r.need === 3 ? " (//e)" : "")}${r.gsalso ? " + GS" : ""}</td><td>${esc(r.cat)}</td>
+      <td class="mute">${esc(r.file)}</td><td class="num">${mb(r.bytes)}</td><td class="${r.status === "newer" ? "warnc" : ""}">${esc(mk[1])}</td>
+      <td class="nowrap"><button class="btn" data-dl="${esc(r.file)}">${T("Télécharger","Download")}</button>${r.status === "yours" || r.status === "newer" ? `<button class="btn needs-admin" data-rs="${esc(r.file)}">${T("Réinitialiser","Reset")}</button>` : ""}</td></tr>`;
+  }).join("");
+  $$("#lT [data-dl]").forEach(b => b.onclick = () => location.href = "/dl/local/" + encodeURIComponent(b.dataset.dl));
+  $$("#lT [data-rs]").forEach(b => b.onclick = async () => { if (await confirmBox(T("Réinitialiser ?", "Reset?"), T(`<p>« ${esc(b.dataset.rs)} » sera remplacée par une copie neuve d'a2cogs. Ce que vous y avez écrit sera perdu.</p>`, `<p>“${esc(b.dataset.rs)}” will be replaced by a fresh copy from a2cogs. What you wrote to it will be lost.</p>`), T("Réinitialiser", "Reset"))) act("local", {what: "reset", file: b.dataset.rs}, "OK"); });
+  $("#lP").innerHTML = pages > 1 ? `<button class="btn" id="lPrev" ${LPAGE ? "" : "disabled"}>◄</button> ${LPAGE + 1} / ${pages} <button class="btn" id="lNext" ${LPAGE < pages - 1 ? "" : "disabled"}>►</button>` : "";
+  if (pages > 1) { $("#lPrev").onclick = () => { LPAGE--; paintLocalRows(); }; $("#lNext").onclick = () => { LPAGE++; paintLocalRows(); }; }
+}
+
+/* ============================================================ LOG */
+let LOGF = "";
+function logClass(t) { return /fail|cannot|rejected|dropped|error|stopped/i.test(t) ? "e" : /\bPUT\b|written|yours now|web[ :]/.test(t) ? "w" : ""; }
+function showLog() {
+  $("#main").innerHTML = win("w-log", T("Journal d'ACIM", "ACIM log"), `
+    ${tip("Tout ce que la carte demande au partage, en direct : pages de catalogue, blocs de disque lus (<code>GET … [début-fin]</code>), écritures (<code>PUT</code>), synchros, conversions, et les actions faites depuis cette page (<code>web</code>, avec le nom du compte).",
+          "Everything the card asks the share for, live: catalog pages, disk blocks read (<code>GET … [start-end]</code>), writes (<code>PUT</code>), syncs, conversions, and actions made from this page (<code>web</code>, with the account name).")}
+    <div class="toolbar"><input type="text" id="lgQ" placeholder="${T("Filtrer (ex. PUT, catalog, web)", "Filter (e.g. PUT, catalog, web)")}" value="${esc(LOGF)}" style="width:260px">
+      <label><input type="checkbox" id="lgA" checked> ${T("Défilement auto", "Auto scroll")}</label><span class="spacer"></span><span class="mute">${T("Ambre : écritures et actions web. Rouge : erreurs.", "Amber: writes and web actions. Red: errors.")}</span></div>
+    <div id="log"></div>`) + win("w-cards", T("Cartes CoGS vues", "CoGS cards seen"), `${tip("Chaque machine qui a parlé au partage depuis le démarrage d'ACIM, avec ce qu'elle a demandé en dernier.", "Every machine that talked to the share since ACIM started, with what it asked for last.")}<div id="cardsT"></div>`);
+  $("#lgQ").oninput = e => { LOGF = e.target.value; redrawLog(); };
+  redrawLog(); paintCards();
+}
+function redrawLog() {
+  const q = LOGF.toLowerCase();
+  $("#log").innerHTML = LOGLINES.filter(t => !q || t.toLowerCase().includes(q)).slice(-800).map(t => `<span class="${logClass(t)}">${esc(t)}</span>`).join("\n");
+  const l = $("#log"); l.scrollTop = l.scrollHeight;
+}
+function appendLog(lines) {
+  const l = $("#log"); if (!l || !lines.length) return;
+  const q = LOGF.toLowerCase();
+  lines.filter(x => !q || x.t.toLowerCase().includes(q)).forEach(x => l.insertAdjacentHTML("beforeend", (l.childNodes.length ? "\n" : "") + `<span class="${logClass(x.t)}">${esc(x.t)}</span>`));
+  if ($("#lgA") && $("#lgA").checked) l.scrollTop = l.scrollHeight;
+}
+function paintCards() {
+  const t = $("#cardsT"); if (!t) return;
+  t.innerHTML = CARDS.length ? `<table class="list"><tr><th>${T("Adresse","Address")}</th><th>${T("Client","Client")}</th><th class="num">${T("Requêtes","Requests")}</th><th class="num">${T("Lectures","Reads")}</th><th class="num">${T("Écritures","Writes")}</th><th>${T("Dernière demande","Last request")}</th><th>${T("Il y a","Ago")}</th></tr>` +
+    CARDS.map(c => `<tr><td>${esc(c.ip)}</td><td class="mute">${esc(c.ua || "?")}</td><td class="num">${c.requests}</td><td class="num">${c.reads}</td><td class="num">${c.writes}</td><td>${esc(c.path)}</td><td class="nowrap">${c.ago < 60 ? Math.round(c.ago) + " s" : Math.round(c.ago / 60) + " min"}</td></tr>`).join("") + `</table>` :
+    `<p class="mute">${T("Aucune carte n'a encore parlé au partage depuis le démarrage d'ACIM.", "No card has talked to the share since ACIM started.")}</p>`;
+}
+
+/* ============================================================ CARD */
+function showCard() {
+  $("#main").innerHTML = win("w-card", T("Brancher la carte CoGS sur ce partage", "Point the CoGS card at this share"), `<div class="help">
+    <p>${T("Adresse à donner à la carte :", "Address for the card:")} <b>${esc(S.url || "")}</b> · Bonjour : <b>${esc(S.name || "")}</b> (${esc(S.bonjour || "")})</p>
+    <ol>
+      <li>${T(`Allumez l'Apple II en tenant ${kbd("M")} (ou ouvrez CoGS Config), puis ${kbd("7")} <b>Image/Audio Source</b>.`, `Power on the Apple II holding ${kbd("M")} (or open CoGS Config), then ${kbd("7")} <b>Image/Audio Source</b>.`)}</li>
+      <li>${T(`${kbd("S")} cherche les partages du réseau : choisissez « ${esc(S.name || "CoGS NAS")} ».`, `${kbd("S")} scans the network for shares: pick “${esc(S.name || "CoGS NAS")}”.`)}</li>
+      <li>${T(`${kbd("B")} pour les disques, sons et images, ou ${kbd("T")} pour aussi le Catalogue Local. Si S ne trouve rien, tapez l'adresse ci-dessus avec ${kbd("D")} (disques), ${kbd("A")} (sons), ${kbd("P")} (images) ou ${kbd("C")} (Catalogue Local).`, `${kbd("B")} for disks, audio and pictures, or ${kbd("T")} to add Catalog Local too. If S finds nothing, type the address above with ${kbd("D")} (disks), ${kbd("A")} (audio), ${kbd("P")} (pictures) or ${kbd("C")} (Catalog Local).`)}</li>
+      <li>${T(`Ensuite Browse Disks, Browse Audio ou Browse Pictures, puis ${kbd("Y")} : vos catégories. ${kbd("A")} liste tout de A à Z.`, `Then Browse Disks, Browse Audio or Browse Pictures, and ${kbd("Y")}: your categories. ${kbd("A")} lists everything A to Z.`)}</li>
+    </ol>
+    ${tip("La carte doit être sur le <b>même réseau local</b> que le NAS : ce partage n'est pas fait pour Internet. Vos amis à distance utilisent cette console (gestion, téléchargement), mais leur propre carte CoGS a besoin d'un partage chez eux, ou du catalogue a2cogs.com.", "The card must be on the <b>same local network</b> as the NAS: this share is not meant for the internet. Remote friends use this console (management, downloads), but their own CoGS card needs a share at their place, or the a2cogs.com catalog.")}
+    <p><b>${T("Ce que CoED règle", "What CoED controls")}</b> ${T("(tout ce que fait ACIM / Image Manager) : partage marche/arrêt, écriture et cadenas (firmware 1.26+), catégories ][ et libellés (1.13+), images disque, sons et images à convertir, dossier files, Catalogue Local R/W (1.42+, filtres par machine 1.51+), journal et voyants.",
+      "(everything ACIM / Image Manager does): sharing on/off, writes and the lock badge (firmware 1.26+), ][ categories and labels (1.13+), disk images, sound and pictures to convert, the files folder, Catalog Local R/W (1.42+, per-machine filters 1.51+), log and drive lights.")}</p>
+    <p><b>${T("Ce qu'il ne peut pas faire", "What it cannot do")}</b>, ${T("parce que la carte se pilote depuis l'Apple II et n'a aucune interface réseau d'administration :", "because the card is driven from the Apple II and has no network admin interface:")}</p>
+    <ul>
+      <li>${T("choisir le Wi-Fi, l'Ethernet ou l'heure de la carte ;", "choose the card's Wi-Fi, Ethernet or clock;")}</li>
+      <li>${T("monter un disque, démarrer dessus ou l'éjecter (Browse, Disk Drives) ;", "mount, boot or eject a disk (Browse, Disk Drives);")}</li>
+      <li>${T(`vider le cache de blocs de la carte (touche ${kbd("w")} de sa console USB) ;`, `clear the card's block cache (key ${kbd("w")} on its USB console);`)}</li>
+      <li>${T("mettre à jour le firmware ou faire un Factory Reset ;", "update the firmware or do a Factory Reset;")}</li>
+      <li>${T("régler le volume, l'égaliseur ou la radio du lecteur audio.", "set the audio player's volume, equalizer or radio.")}</li>
+    </ul>
+    <p class="mute">ACIM ${esc(S.version || "")} (cim.py, Rob Perissi, MIT) · CoED ${esc(S.web || "")} · ${esc(S.root || "")}</p>
+  </div>`);
+}
+
+/* ============================================================ ACCOUNTS */
+async function showUsers() {
+  const list = await api("/api/users");
+  const roleName = r => ({admin: "Admin", user: T("Utilisateur", "User"), guest: T("Invité", "Guest")}[r] || r);
+  $("#main").innerHTML = win("w-users", T("Comptes", "Accounts"), `
+    ${tip(`Tant qu'il n'y a <b>aucun compte</b>, CoED reste ouvert sans mot de passe, mais seulement depuis votre réseau local. Dès le premier compte créé, <b>tout le monde doit se connecter</b>, et CoED peut alors être ouvert à des amis à distance (voir l'onglet Aide, « Accès à distance »).<br>
+      <b>Admin</b> : tout, y compris les comptes, le partage, l'écriture, les catégories, la corbeille et le Catalogue Local. <b>Utilisateur</b> : regarder, télécharger, écouter, et ajouter (envoyer des fichiers, créer une image vierge, faire un instantané), sans rien supprimer ni écraser. <b>Invité</b> : regarder, télécharger et écouter seulement.`,
+          `While there is <b>no account</b>, CoED stays open with no password, but only from your local network. As soon as the first account exists, <b>everyone must log in</b>, and CoED can then be opened to remote friends (see Help, “Remote access”).<br>
+      <b>Admin</b>: everything, including accounts, sharing, writes, categories, trash and Catalog Local. <b>User</b>: browse, download, play, and add (upload, create a blank disk, take a snapshot), without deleting or overwriting anything. <b>Guest</b>: browse, download and play only.`)}
+    ${list.length ? "" : `<p class="warnc">${T("Aucun compte : créez d'abord le vôtre, en Admin. Vous serez ensuite invité à vous connecter.", "No account yet: create yours first, as Admin. You will then be asked to log in.")}</p>`}
+    <table class="list" id="uT"><tr><th>${T("Nom","Name")}</th><th>${T("Rôle","Role")}</th><th>${T("Créé","Created")}</th><th>${T("Dernière connexion","Last login")}</th><th></th></tr>
+    ${list.map((u, i) => `<tr><td>${esc(u.name)}${u.name === ME.user ? ` <span class="badge">${T("vous","you")}</span>` : ""}</td><td>${roleName(u.role)}</td><td class="mute">${dt(u.created)}</td><td class="mute">${dt(u.last)}</td>
+      <td class="nowrap"><button class="btn" data-e="${i}">${T("Modifier","Edit")}</button><button class="btn" data-x="${i}">${T("Supprimer","Delete")}</button></td></tr>`).join("")}</table>
+    <div class="toolbar" style="margin-top:8px"><button class="btn" id="uNew">${T("Nouveau compte", "New account")}</button></div>`);
+  const edit = async u => {
+    const v = await dialog(u ? T("Modifier ", "Edit ") + u.name : T("Nouveau compte", "New account"), `<div class="form">
+      <label>${T("Nom","Name")}</label><input type="text" id="uN" value="${esc(u ? u.name : "")}" ${u ? "disabled" : ""} autocomplete="off">
+      <label>${T("Mot de passe","Password")}</label><input type="password" id="uP" placeholder="${u ? T("(inchangé si vide)", "(unchanged if empty)") : T("6 caractères minimum", "6 characters minimum")}" autocomplete="new-password">
+      <label>${T("Rôle","Role")}</label><select id="uR">${["admin","user","guest"].map(r => `<option value="${r}" ${(u ? u.role : (list.length ? "guest" : "admin")) === r ? "selected" : ""}>${roleName(r)}</option>`).join("")}</select>
+    </div>${tip("Choisissez un vrai mot de passe si CoED est ouvert sur Internet : au moins 12 caractères, pas un mot du dictionnaire. Changer le mot de passe déconnecte les sessions ouvertes de ce compte.", "Pick a real password if CoED is open to the internet: at least 12 characters, not a dictionary word. Changing the password logs out that account's open sessions.")}`,
+      [{label:T("Annuler","Cancel"), value:null}, {label:T("Enregistrer","Save"), primary:true, collect: () => ({name: $("#uN").value.trim(), password: $("#uP").value, role: $("#uR").value})}]);
+    if (!v) return;
+    const first = !list.length;
+    await act("users/set", v, T("Compte enregistré.", "Account saved."));
+    if (first) { toast(T("Connectez-vous avec ce compte.", "Log in with this account.")); return boot(); }
+    showUsers();
+  };
+  $("#uNew").onclick = () => edit(null);
+  $$("#uT [data-e]").forEach(b => b.onclick = () => edit(list[+b.dataset.e]));
+  $$("#uT [data-x]").forEach(b => b.onclick = async () => { const u = list[+b.dataset.x]; if (await confirmBox(T("Supprimer le compte ?", "Delete the account?"), `<p>${esc(u.name)}</p>`, T("Supprimer", "Delete"))) { await act("users/delete", {name: u.name}, "OK"); showUsers(); } });
+}
+
+/* ============================================================ HELP */
+function showHelp() {
+  $("#main").innerHTML = win("w-help", T("Aide", "Help"), `<div class="help">
+    <p>${T(`<b>${esc(S.app || "CoED")}</b> est une console web pour <b>ACIM</b>, le serveur de disques de la carte <b>CoGS</b> qui tourne sur ce NAS. La carte CoGS, dans un Apple II, démarre des disques par le réseau, bloc par bloc ; ACIM lui sert vos propres disques, sons et images. CoED permet de tout gérer depuis un navigateur, dans le style de l'Apple II. Projet non officiel, compagnon de la carte CoGS.`,
+      `<b>${esc(S.app || "CoED")}</b> is a web console for <b>ACIM</b>, the CoGS card's disk server running on this NAS. The CoGS card, inside an Apple II, boots disks over the network, block by block; ACIM serves it your own disks, sound and pictures. CoED lets you manage all of it from a browser, Apple II style. Unofficial companion to the CoGS card.`)}</p>
+    <dl class="faq">
+      <dt>${T("Les onglets", "The tabs")}</dt>
+      <dd>${T("<b>Disques</b> : la bibliothèque, créer, envoyer, lire le CATALOG, sauvegarder. <b>Catégories</b> : ce que la carte montre sous Y. <b>Sons & Images</b> : musique et images pour le IIGS. <b>files/</b> : documents échangés avec l'Apple. <b>Catalogue Local</b> : la copie inscriptible d'a2cogs.com. <b>Journal</b> : ce que fait la carte, en direct. <b>Carte CoGS</b> : comment la brancher sur ce partage. <b>Comptes</b> (admin) : qui peut entrer.",
+           "<b>Disks</b>: the library; create, upload, read the CATALOG, back up. <b>Categories</b>: what the card shows under Y. <b>Sound & Pictures</b>: music and pictures for the IIGS. <b>files/</b>: documents exchanged with the Apple. <b>Catalog Local</b>: the writable copy of a2cogs.com. <b>Log</b>: what the card does, live. <b>CoGS card</b>: how to point it at this share. <b>Accounts</b> (admin): who can get in.")}</dd>
+      <dt>${T("Mon disque n'a pas de B", "My disk has no B")}</dt>
+      <dd>${T("Le B veut dire que le volume contient un système (PRODOS ou un fichier .SYSTEM). Un disque de données ou une image vierge n'en a pas : montez-le depuis un autre disque qui démarre.", "The B means the volume holds a system (PRODOS or a .SYSTEM file). A data disk or a blank image has none: mount it after booting another disk.")}</dd>
+      <dt>${T("Mon fichier .dsk n'apparaît pas", "My .dsk file does not show")}</dt>
+      <dd>${T("La carte ne monte que des images en ordre ProDOS : .po, .2mg, .hdv. Les .dsk, .do (DOS 3.3), .woz et .nib sont listés dans « Ignorés ». Convertissez-les avec CiderPress II.", "The card mounts ProDOS-order images only: .po, .2mg, .hdv. .dsk, .do (DOS 3.3), .woz and .nib files are listed under “Skipped”. Convert them with CiderPress II.")}</dd>
+      <dt>${T("J'ai remplacé un disque et la carte voit l'ancien", "I replaced a disk and the card sees the old one")}</dt>
+      <dd>${T(`Même nom et même taille : la carte peut garder les anciens blocs en cache. Éteignez-la un moment, ou utilisez un autre nom.`, `Same name and same size: the card may keep the old blocks cached. Power it off for a while, or use a new name.`)}</dd>
+      <dt>${T("Sauvegarder avant un essai", "Back up before trying something")}</dt>
+      <dd>${T("Sélectionnez le disque, <b>Instantané</b> : une copie datée apparaît à côté. Et la corbeille garde ce que vous supprimez jusqu'à ce que vous la vidiez. Pensez aussi à Hyper Backup sur le dossier du NAS.", "Select the disk, <b>Snapshot</b>: a dated copy appears beside it. The trash keeps what you delete until you empty it. Hyper Backup on the NAS folder is a good idea too.")}</dd>
+      <dt>${T("Accès à distance (amis hors de chez vous)", "Remote access (friends away from home)")}</dt>
+      <dd>${T(`1. Créez des comptes (onglet Comptes) : sans compte, CoED refuse tout accès venant d'Internet. 2. Le plus simple et le plus sûr : <b>Tailscale</b> sur le NAS et chez vos amis (réseau privé chiffré, rien à ouvrir sur la box). 3. Sinon, un <b>proxy inversé HTTPS</b> du NAS (DSM : Portail de connexion > Avancé > Proxy inversé) vers le port 8272, avec un certificat Let's Encrypt. N'ouvrez <b>jamais</b> le port 8271 d'ACIM sur Internet. Le détail est dans le README du projet.`,
+           `1. Create accounts (Accounts tab): with no account, CoED refuses every connection from the internet. 2. Simplest and safest: <b>Tailscale</b> on the NAS and at your friends' (encrypted private network, nothing to open on the router). 3. Otherwise, an <b>HTTPS reverse proxy</b> on the NAS (DSM: Login Portal > Advanced > Reverse Proxy) to port 8272, with a Let's Encrypt certificate. <b>Never</b> open ACIM's port 8271 to the internet. Details are in the project README.`)}</dd>
+      <dt>${T("Styles", "Looks")}</dt>
+      <dd>${T("En haut à droite : <b>STYLE IIGS</b> passe au Finder du IIGS, <b>Style 8-bit</b> revient à l'écran vert de l'Apple //e ; VERT / AMBRE / BLANC change le phosphore ; FR / EN change la langue ; ? AIDE masque ces explications.", "Top right: <b>IIGS LOOK</b> switches to the IIGS Finder, <b>8-bit look</b> back to the Apple //e green screen; GREEN / AMBER / WHITE changes the phosphor; FR / EN switches language; ? TIPS hides these explanations.")}</dd>
+    </dl>
+  </div>`);
+}
+
+/* ------------------------------------------------------------ boot */
+function splash() {
+  if (sessionStorage.coedSplash || localStorage.coedTheme === "gs") return;
+  sessionStorage.coedSplash = 1;
+  const s = $("#splash"); s.style.display = "block";
+  const lines = ["", "            APPLE ][  +  CoGS", "", "  SLOT CHECK ... $A2 FOUND", "  ACIM IMAGE MANAGER ... OK", "  LOADING " + (ME.app || "CoED").toUpperCase() + " ...", "", "]RUN COED"];
+  let i = 0; const t = setInterval(() => { s.textContent += lines[i++] + "\n"; if (i >= lines.length) { clearInterval(t); setTimeout(() => s.style.display = "none", 450); } }, 110);
+  s.onclick = () => { clearInterval(t); s.style.display = "none"; };
+}
+let timers = false;
+async function boot() {
+  let w;
+  try { w = await (await fetch("/api/whoami")).json(); } catch (e) { w = {}; }
+  ME = Object.assign({}, w);
+  LANG = w.lang || (navigator.language || "en").toLowerCase().startsWith("fr") ? (w.lang || "fr") : "en";
+  LANG = w.lang || LANG;
+  document.documentElement.lang = LANG;
+  setTheme(localStorage.coedTheme || "8"); setPhos(localStorage.coedPhos || "green"); setTips(localStorage.coedTips !== "0");
+  if (w.accounts && !w.user) return showLogin();
+  ME.ok = true;
+  document.body.className = document.body.className.replace(/\brole-\w+/g, "") + " role-" + (ME.role || "guest");
+  $("#statusbar").classList.remove("hidden");
+  splash();
+  renderTabs();
+  await refreshStatus();
+  await pollLive();
+  show();
+  if (!timers) { timers = true; setInterval(pollLive, 1500); setInterval(() => ME.ok && refreshStatus(), 6000); }
+}
+boot();

@@ -1,0 +1,1159 @@
+# -*- coding: utf-8 -*-
+"""CoED: a web control panel for ACIM (cim.py), in the same process.
+
+cim.py stays untouched. run.py imports it, starts this panel in a
+thread, then hands over to cim.main(). Every action goes through ACIM's own
+objects (Library, HubConfig, LocalCatalog), so the share, its settings file
+(.cim-text.cfg), its log and its Catalog Local jobs stay the single truth.
+"""
+import base64
+import collections
+import hmac
+import json
+import mimetypes
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import auth
+import prodos
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+STATIC = os.path.join(HERE, "static")
+TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
+VERSION = "1.0"
+APP_NAME = os.environ.get("COED_NAME") or "CoED"
+
+cim = None                            # the imported cim module
+OWNER = os.environ.get("COED_OWNER", "")
+ACCOUNTS = None
+REQ = threading.local()      # "uid:gid" for files we create
+LOG = collections.deque(maxlen=1000)  # (seq, line)
+LOG_SEQ = [0]
+LOG_LOCK = threading.Lock()
+CARDS = {}                            # ip -> dict (user agent, last request, counts)
+CARDS_LOCK = threading.Lock()
+SIZES = [("140K (5,25\")", 280), ("800K (3,5\")", 1600), ("5 Mo", 10240),
+         ("10 Mo", 20480), ("16 Mo", 32768), ("32 Mo (max)", 65535)]
+
+
+def lib():
+    return cim.LIB
+
+
+# ------------------------------------------------------------------ hooks
+
+def _note(line):
+    with LOG_LOCK:
+        LOG_SEQ[0] += 1
+        LOG.append((LOG_SEQ[0], line))
+
+
+def hook_library(L):
+    """Mirror ACIM's log into a ring with sequence numbers so the page can
+    tail it. ACIM keeps its own 300 lines untouched."""
+    for line in list(L.log_lines):
+        _note(line)
+    orig = L.log
+
+    def log(line):
+        orig(line)
+        try:
+            _note(L.log_lines[-1])
+        except Exception:
+            _note(line)
+    L.log = log
+    L.local.log = log
+
+
+def hook_handler():
+    """Remember which cards talk to the share (IP, User-Agent, last request)."""
+    H = cim.Handler
+
+    def wrap(name):
+        orig = getattr(H, name)
+
+        def method(self):
+            try:
+                ip = self.client_address[0].replace("::ffff:", "")
+                path = self.path.split("?")[0]
+                with CARDS_LOCK:
+                    c = CARDS.setdefault(ip, {"ip": ip, "first": time.time(), "requests": 0,
+                                              "reads": 0, "writes": 0})
+                    c["ua"] = self.headers.get("User-Agent") or ""
+                    c["last"] = time.time()
+                    c["requests"] += 1
+                    c["path"] = urllib.parse.unquote(path)
+                    if name == "do_PUT":
+                        c["writes"] += 1
+                    elif self.headers.get("Range"):
+                        c["reads"] += 1
+            except Exception:
+                pass
+            return orig(self)
+        setattr(H, name, method)
+    wrap("do_GET")
+    wrap("do_PUT")
+
+
+# ------------------------------------------------------------------ paths
+
+EN = [
+    ("invalide", "invalid"), ("chemin vide", "empty path"),
+    ("le dossier files se gère", "the files folder is managed in the Files tab"),
+    ("chemin hors de la bibliothèque", "path outside the library"), ("introuvable", "not found"),
+    ("dossier introuvable", "folder not found"), ("format inconnu", "unknown format"),
+    ("Nom de volume ProDOS", "ProDOS volume name: 1 to 15 characters, a letter first, then letters, digits or periods."),
+    ("Un fichier porte déjà ce nom", "A file with that name already exists."), ("nom réservé", "reserved name"),
+    ("existe déjà", "already exists"), ("on ne range pas", "a folder cannot go inside itself"),
+    ("Ce dossier contient déjà", "That folder already holds a file with this name."),
+    ("dossier : confirmation", "folder: confirmation missing"), ("pas un fichier", "not a file"),
+    ("pas un dossier", "not a folder"), ("image introuvable ou déjà", "picture not found, or already SHR"),
+    ("conversion échouée", "conversion failed"), ("déjà en cours", "already running"),
+    ("Image ajoutée par vous", "An image you added: there is no a2cogs copy to reset it to."),
+    ("image inconnue", "unknown image"), ("confirmation manquante", "confirmation missing"),
+    ("occupé", "busy"), ("action inconnue", "unknown action"), ("Lecture ProDOS impossible", "Cannot read ProDOS"),
+    ("trop gros", "too big"), ("taille inconnue", "unknown size"), ("4 Mo maximum", "4 MB maximum in files"),
+    ("Catalogue Local absent", "Catalog Local not downloaded"), (".po, .hdv ou .2mg", ".po, .hdv or .2mg only"),
+    ("existe", "exists"), ("envoi interrompu", "upload cut short"), ("réservé au réseau local", "LAN only"),
+    ("connexion requise", "login required"), ("droits insuffisants", "not allowed for your account"),
+    ("identifiants incorrects", "wrong name or password"), ("trop d'essais", "too many tries, wait 5 minutes"),
+    ("nom de compte", "account name: up to 32 characters, no spaces"), ("mot de passe : 6", "password: 6 characters minimum"),
+    ("rôle", "role"), ("dernier admin", "the last admin account cannot be removed or demoted"),
+    ("requête refusée", "request refused"), ("ACIM démarre", "ACIM is starting"),
+]
+
+
+def english(msg):
+    for fr, en in EN:
+        if msg.startswith(fr):
+            rest = msg[len(fr):]
+            return en + (rest if rest.startswith((" :", ":", " (")) else "")
+    return msg
+
+
+class Bad(Exception):
+    def __init__(self, msg, code=400):
+        Exception.__init__(self, msg)
+        self.code = code
+
+
+def clean_segment(s, what="nom"):
+    s = (s or "").strip()
+    if not s or s in (".", "..") or s.startswith(".") or "/" in s or "\\" in s:
+        raise Bad("%s invalide : %r" % (what, s))
+    if any(ord(c) < 32 for c in s) or len(s) > 200:
+        raise Bad("%s invalide" % what)
+    return s
+
+
+def rel_segments(rel):
+    segs = [s for s in (rel or "").replace("\\", "/").split("/") if s]
+    for s in segs:
+        clean_segment(s, "chemin")
+    return segs
+
+
+def lib_path(rel, must_exist=True, allow_root=False, allow_files=False):
+    L = lib()
+    segs = rel_segments(rel)
+    if not segs and not allow_root:
+        raise Bad("chemin vide")
+    if segs and segs[0] == cim.FILES_SUB and not allow_files:
+        raise Bad("le dossier files se gère dans l'onglet Fichiers")
+    p = os.path.join(L.root, *segs) if segs else L.root
+    root_real = os.path.realpath(L.root)
+    real = os.path.realpath(p)
+    if not (real == root_real or real.startswith(root_real + os.sep)):
+        raise Bad("chemin hors de la bibliothèque")
+    if must_exist and not os.path.exists(p):
+        raise Bad("introuvable : %s" % "/".join(segs), 404)
+    return p
+
+
+def rel_of(path):
+    return os.path.relpath(path, lib().root).replace(os.sep, "/")
+
+
+def own(path):
+    if OWNER and os.geteuid() == 0:
+        try:
+            u, g = OWNER.split(":")
+            os.chown(path, int(u), int(g))
+        except Exception:
+            pass
+
+
+def stamp():
+    return time.strftime("%Y-%m-%d %H.%M.%S")
+
+
+def rescan(reason):
+    try:
+        lib().rescan(reason)
+    except Exception:
+        _note("CoED: rescan failed: %s" % sys.exc_info()[1])
+
+
+def weblog(line):
+    who = getattr(REQ, "user", None)
+    lib().log("web%s: %s" % (who and (" " + who) or "", line))
+
+
+# ------------------------------------------------------------------ views
+
+def recent(d, key, secs):
+    t = d.get(key)
+    return bool(t and time.time() - t < secs)
+
+
+def status():
+    L = lib()
+    loc = L.local
+    with L.lock:
+        images = L.disks.images
+        nb = len([i for i in images if i.bootable])
+        st = {
+            "version": cim.VERSION, "web": VERSION,
+            "url": L.base_url_guess(), "name": L.share_name, "root": L.root,
+            "sharing": L.sharing, "sharing_state": L.sharing_state(),
+            "advertise": L.advertise, "bonjour": L.bonjour_state,
+            "writable": L.writable,
+            "disks": len(images), "bootable": nb,
+            "tracks": len(L.audio.tracks), "pictures": len(L.pictures.tracks),
+            "files": len(L.files), "rejected": L.rejected,
+            "pending_audio": len(L.audio.pending), "pending_pictures": len(L.pictures.pending),
+            "converting": L.converting,
+            "audio_how": L.conv.audio_how(), "picture_how": L.conv.picture_how(),
+            "requests": L.requests, "served": L.bytes_served,
+            "categories": len(L.hub.cats), "prefix": L.hub.prefix_subfolder,
+        }
+    try:
+        du = shutil.disk_usage(L.root)
+        st["disk_free"], st["disk_total"] = du.free, du.total
+    except OSError:
+        pass
+    st["local"] = local_summary()
+    st["trash"] = len(trash_list())
+    st["app"] = APP_NAME
+    return st
+
+
+def local_summary():
+    loc = lib().local
+    s = {"enabled": loc.enabled, "busy": loc.busy(), "job": loc.job_line(), "dir": loc.dir,
+         "synced": loc.synced, "auto": lib().auto_sync_on}
+    if loc.job:
+        j = dict(loc.job)
+        s["progress"] = j
+    if loc.enabled or loc.images:
+        t, i, b, y, n = loc.counts()
+        s.update({"titles": t, "images": i, "bytes": b, "yours": y, "newer": n,
+                  "added": len(loc.added)})
+    return s
+
+
+VOLCACHE = {}
+
+
+def volume_name(path, mtime):
+    k = (path, mtime)
+    if k not in VOLCACHE:
+        try:
+            with prodos.Volume(path) as v:
+                VOLCACHE[k] = v.header()["name"]
+        except Exception:
+            VOLCACHE[k] = None
+    return VOLCACHE[k]
+
+
+def library_view():
+    L = lib()
+    now = time.time()
+    with L.lock:
+        disks = []
+        for i in L.disks.images:
+            rel = i.rel_path()
+            try:
+                mt = os.path.getmtime(i.path)
+            except OSError:
+                mt = 0
+            disks.append({"rel": rel, "folder": i.folder, "file": i.file_name, "name": i.display,
+                          "bytes": i.bytes, "blocks": i.blocks, "boot": i.bootable,
+                          "volume": i.volume or volume_name(i.path, mt), "mtime": mt,
+                          "ext": os.path.splitext(i.file_name)[1][1:].lower(),
+                          "read": now - L.last_read.get(rel, 0), "write": now - L.last_write.get(rel, 0)})
+        tracks = []
+        for kind, cat in (("audio", L.audio), ("picture", L.pictures)):
+            for t in cat.tracks:
+                tracks.append({"kind": kind, "served": t.served, "folder": t.folder,
+                               "name": t.display, "bytes": t.bytes,
+                               "secs": kind == "audio" and t.secs() or 0,
+                               "source": rel_of(t.source) if t.source.startswith(L.root) else None,
+                               "native": t.source == t.blob})
+        folders = []
+        for f in L.folders:
+            if f == cim.FILES_SUB or f.startswith(cim.FILES_SUB + "/"):
+                continue
+            d, a, p = L.counts_under(f)
+            folders.append({"path": f, "cat": L.hub.contains(f), "label": L.hub.label(f),
+                            "disks": d, "audio": a, "pictures": p})
+        pending = {"audio": list(L.audio.pending), "pictures": list(L.pictures.pending),
+                   "converting": L.converting}
+        all_files = getattr(L, "all_files", [])
+    # every other file in the library: sources, rejected images, strays
+    served_src = set()
+    for t in tracks:
+        if t["source"]:
+            served_src.add(t["source"])
+    disk_rels = set(d["rel"] for d in disks)
+    others = []
+    for f in all_files:
+        rel = f.rel_path()
+        if rel in disk_rels or rel in served_src:
+            continue
+        ext = f.ext()
+        why = ""
+        if ext in cim.REJECTED_EXT:
+            why = "DOS 3.3 / nibble : la carte ne monte que l'ordre ProDOS"
+        elif ext in cim.AUDIO_SRC_EXT:
+            why = "son en attente de conversion (ou échec)"
+        elif ext in cim.PICTURE_SRC_EXT:
+            why = "image en attente de conversion (ou échec)"
+        elif ext in cim.DISK_EXT:
+            why = "image disque illisible (trop petite ?)"
+        else:
+            why = "ignoré par ACIM"
+        try:
+            sz = os.path.getsize(f.path)
+        except OSError:
+            sz = 0
+        others.append({"rel": rel, "folder": f.folder, "file": f.name, "bytes": sz, "why": why})
+    # empty folders too (ACIM only lists folders with something in them)
+    known = set(x["path"] for x in folders)
+    for dirpath, dirnames, filenames in os.walk(L.root):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+        rel = os.path.relpath(dirpath, L.root).replace(os.sep, "/")
+        if rel == "." or rel == cim.FILES_SUB or rel.startswith(cim.FILES_SUB + "/"):
+            if rel == ".":
+                dirnames[:] = [d for d in dirnames if d != cim.FILES_SUB]
+            continue
+        if rel not in known:
+            folders.append({"path": rel, "cat": L.hub.contains(rel), "label": L.hub.label(rel),
+                            "disks": 0, "audio": 0, "pictures": 0, "empty": True})
+    folders.sort(key=lambda x: x["path"].lower())
+    return {"disks": disks, "tracks": tracks, "folders": folders, "others": others,
+            "pending": pending, "prefix": L.hub.prefix_subfolder}
+
+
+def live(since):
+    L = lib()
+    now = time.time()
+    with LOG_LOCK:
+        lines = [{"n": n, "t": t} for n, t in LOG if n > since]
+        seq = LOG_SEQ[0]
+    leds = {}
+    for k, t in list(L.last_read.items()):
+        if now - t < 2.5:
+            leds[k] = "r"
+    for k, t in list(L.last_write.items()):
+        if now - t < 2.5:
+            leds[k] = "w"
+    with CARDS_LOCK:
+        cards = [dict(c, ago=now - c["last"]) for c in CARDS.values()]
+    cards.sort(key=lambda c: c["ago"])
+    return {"seq": seq, "lines": lines[-400:], "leds": leds, "cards": cards,
+            "sharing": L.sharing, "writable": L.writable, "requests": L.requests,
+            "served": L.bytes_served, "converting": L.converting, "local": local_summary()}
+
+
+# ------------------------------------------------------------------ trash
+
+def trash_dir():
+    return os.path.join(lib().root, TRASH)
+
+
+def trash_list():
+    out = []
+    td = trash_dir()
+    try:
+        names = sorted(os.listdir(td), reverse=True)
+    except OSError:
+        return out
+    for n in names:
+        meta = os.path.join(td, n, ".origine")
+        try:
+            with open(meta, encoding="utf-8") as f:
+                orig = f.read().strip()
+        except OSError:
+            continue
+        p = os.path.join(td, n, os.path.basename(orig))
+        size = 0
+        if os.path.isdir(p):
+            for dp, dn, fn in os.walk(p):
+                for x in fn:
+                    try:
+                        size += os.path.getsize(os.path.join(dp, x))
+                    except OSError:
+                        pass
+        elif os.path.exists(p):
+            size = os.path.getsize(p)
+        out.append({"id": n, "rel": orig, "bytes": size, "dir": os.path.isdir(p)})
+    return out
+
+
+def to_trash(p):
+    rel = rel_of(p)
+    slot = os.path.join(trash_dir(), "%s %06d" % (stamp(), int(time.time() * 1000) % 1000000))
+    os.makedirs(slot, exist_ok=True)
+    with open(os.path.join(slot, ".origine"), "w", encoding="utf-8") as f:
+        f.write(rel)
+    shutil.move(p, os.path.join(slot, os.path.basename(p)))
+    return rel
+
+
+# ------------------------------------------------------------------ actions
+
+def unique(path):
+    if not os.path.exists(path):
+        return path
+    base, ext = os.path.splitext(path)
+    n = 2
+    while os.path.exists("%s %d%s" % (base, n, ext)):
+        n += 1
+    return "%s %d%s" % (base, n, ext)
+
+
+def act_new_disk(a):
+    folder = lib_path(a.get("folder", ""), allow_root=True)
+    if not os.path.isdir(folder):
+        raise Bad("dossier introuvable")
+    fmt = a.get("format", "po")
+    if fmt not in ("po", "2mg", "hdv"):
+        raise Bad("format inconnu")
+    blocks = int(a.get("blocks") or 0)
+    vol = (a.get("volume") or "").strip().upper()
+    name = (a.get("file") or "").strip() or vol.title()
+    if not os.path.splitext(name)[1].lower() in (".po", ".2mg", ".hdv"):
+        name += "." + fmt
+    name = clean_segment(name, "nom de fichier")
+    if not vol:
+        vol = prodos.clean_volume_name(os.path.splitext(name)[0])
+    if not prodos.valid_name(vol):
+        raise Bad("Nom de volume ProDOS : 1 à 15 caractères, une lettre d'abord, puis lettres, chiffres ou points.")
+    path = os.path.join(folder, name)
+    if os.path.exists(path):
+        raise Bad("Un fichier porte déjà ce nom.")
+    try:
+        prodos.write_blank(path, vol, blocks, "2mg" if fmt == "2mg" else "po")
+    except prodos.ProdosError as e:
+        raise Bad(str(e))
+    own(path)
+    weblog("new blank ProDOS volume /%s, %d blocks: %s" % (vol, blocks, rel_of(path)))
+    rescan("web: new disk")
+    return {"rel": rel_of(path)}
+
+
+def act_mkdir(a):
+    parent = lib_path(a.get("folder", ""), allow_root=True)
+    name = clean_segment(a.get("name"), "nom de dossier")
+    if not parent.startswith(lib().root) or (parent == lib().root and name == cim.FILES_SUB):
+        raise Bad("nom réservé")
+    p = os.path.join(parent, name)
+    if os.path.exists(p):
+        raise Bad("existe déjà")
+    os.makedirs(p)
+    own(p)
+    weblog("new folder %s" % rel_of(p))
+    return {"rel": rel_of(p)}
+
+
+def act_rename(a):
+    p = lib_path(a.get("rel"))
+    new = clean_segment(a.get("name"), "nouveau nom")
+    if os.path.isfile(p):
+        old_ext = os.path.splitext(p)[1].lower()
+        if not os.path.splitext(new)[1]:
+            new += old_ext
+    dest = os.path.join(os.path.dirname(p), new)
+    if os.path.exists(dest) and os.path.normcase(dest) != os.path.normcase(p):
+        raise Bad("Un fichier porte déjà ce nom.")
+    old = rel_of(p)
+    os.rename(p, dest)
+    if os.path.isdir(dest):
+        fix_categories(old, rel_of(dest))
+    weblog("renamed %s -> %s" % (old, rel_of(dest)))
+    rescan("web: rename")
+    return {"rel": rel_of(dest)}
+
+
+def act_move(a):
+    p = lib_path(a.get("rel"))
+    folder = lib_path(a.get("folder", ""), allow_root=True)
+    if not os.path.isdir(folder):
+        raise Bad("dossier introuvable")
+    if os.path.isdir(p) and (folder + os.sep).startswith(p + os.sep):
+        raise Bad("on ne range pas un dossier dans lui-même")
+    dest = os.path.join(folder, os.path.basename(p))
+    if os.path.exists(dest):
+        raise Bad("Ce dossier contient déjà un fichier de ce nom.")
+    old = rel_of(p)
+    shutil.move(p, dest)
+    if os.path.isdir(dest):
+        fix_categories(old, rel_of(dest))
+    weblog("moved %s -> %s" % (old, rel_of(dest)))
+    rescan("web: move")
+    return {"rel": rel_of(dest)}
+
+
+def fix_categories(old, new):
+    L = lib()
+    if not L.hub.explicit:
+        return                      # defaults follow the folders by themselves
+    changed = False
+    for c in L.hub.cats:
+        if c[0] == old or c[0].startswith(old + "/"):
+            c[0] = new + c[0][len(old):]
+            changed = True
+    if changed:
+        L.hub.explicit = True
+        L.save_cfg()
+
+
+def act_delete(a):
+    p = lib_path(a.get("rel"))
+    if os.path.isdir(p) and a.get("folder_ok") is not True:
+        raise Bad("dossier : confirmation manquante")
+    rel = to_trash(p)
+    weblog("moved to trash: %s" % rel)
+    rescan("web: delete")
+    return {"rel": rel}
+
+
+def act_snapshot(a):
+    p = lib_path(a.get("rel"))
+    if not os.path.isfile(p):
+        raise Bad("pas un fichier")
+    base, ext = os.path.splitext(os.path.basename(p))
+    dest = unique(os.path.join(os.path.dirname(p), "%s %s%s" % (base, stamp(), ext)))
+    tmp = os.path.join(os.path.dirname(p), "." + os.path.basename(dest) + ".copie")
+    shutil.copy2(p, tmp)
+    os.replace(tmp, dest)
+    own(dest)
+    weblog("snapshot %s -> %s" % (rel_of(p), os.path.basename(dest)))
+    rescan("web: snapshot")
+    return {"rel": rel_of(dest)}
+
+
+def act_trash_restore(a):
+    tid = clean_segment(a.get("id"), "élément")
+    slot = os.path.join(trash_dir(), tid)
+    with open(os.path.join(slot, ".origine"), encoding="utf-8") as f:
+        orig = f.read().strip()
+    src = os.path.join(slot, os.path.basename(orig))
+    dest = lib_path(orig, must_exist=False, allow_files=True)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    dest = unique(dest)
+    shutil.move(src, dest)
+    shutil.rmtree(slot, ignore_errors=True)
+    weblog("restored from trash: %s" % rel_of(dest))
+    rescan("web: restore")
+    return {"rel": rel_of(dest)}
+
+
+def act_trash_empty(a):
+    ids = a.get("ids")
+    td = trash_dir()
+    n = 0
+    for t in trash_list():
+        if ids and t["id"] not in ids:
+            continue
+        shutil.rmtree(os.path.join(td, t["id"]), ignore_errors=True)
+        n += 1
+    weblog("trash: %d item(s) deleted for good" % n)
+    return {"deleted": n}
+
+
+def act_rmdir(a):
+    p = lib_path(a.get("rel"))
+    if not os.path.isdir(p):
+        raise Bad("pas un dossier")
+    rel = to_trash(p)
+    fix_cats_removed(rel)
+    weblog("folder moved to trash: %s" % rel)
+    rescan("web: folder deleted")
+    return {"rel": rel}
+
+
+def fix_cats_removed(rel):
+    L = lib()
+    if not L.hub.explicit:
+        return
+    before = len(L.hub.cats)
+    L.hub.cats = [c for c in L.hub.cats if not (c[0] == rel or c[0].startswith(rel + "/"))]
+    if len(L.hub.cats) != before:
+        L.hub.explicit = True
+        L.save_cfg()
+
+
+def act_sharing(a):
+    L = lib()
+    on = bool(a.get("on"))
+    if on != L.sharing:
+        L.start_sharing() if on else L.stop_sharing()
+    return {"sharing": L.sharing}
+
+
+def act_writable(a):
+    lib().set_writable(bool(a.get("on")))
+    return {"writable": lib().writable}
+
+
+def act_rescan(a):
+    rescan("rescan (web)")
+    return {}
+
+
+def act_category_toggle(a):
+    L = lib()
+    path = "/".join(rel_segments(a.get("path")))
+    if not path:
+        raise Bad("dossier ?")
+    L.hub.toggle(path)
+    L.save_cfg()
+    weblog("category %s: %s" % (L.hub.contains(path) and "on" or "off", path))
+    return {"cat": L.hub.contains(path)}
+
+
+def act_categories(a):
+    L = lib()
+    cats = []
+    for c in a.get("cats") or []:
+        path = "/".join(rel_segments(c.get("path")))
+        if not path:
+            continue
+        label = (c.get("label") or "").strip().replace("|", " ").replace("\n", " ")
+        if label == cim.last_component(path):
+            label = ""
+        cats.append([path, label[:cim.HUB_LABEL_MAX] or None])
+    with L.lock:
+        L.hub.cats = cats
+        L.hub.explicit = True
+        L.hub.prefix_subfolder = bool(a.get("prefix"))
+    L.save_cfg()
+    weblog("Apple II categories saved (%d)" % len(cats))
+    return {}
+
+
+def act_categories_reset(a):
+    L = lib()
+    with L.lock:
+        L.hub.explicit = False
+        L.hub.prefix_subfolder = False
+        L.hub.defaults_from(L.folders)
+    L.save_cfg()
+    weblog("Apple II categories reset to the top-level folders")
+    return {}
+
+
+def act_reconvert(a):
+    L = lib()
+    t = L.pictures.find(a.get("served") or "")
+    if t is None or t.source == t.blob:
+        raise Bad("image introuvable ou déjà au format SHR")
+    script = os.path.join(os.path.dirname(os.path.abspath(cim.__file__)), "img2shr.py")
+    out = L.conv.shr_path(t.source)
+    tmp = out + ".web.shr"
+    args = [sys.executable, script, t.source, tmp]
+    for k in ("sat", "con", "smooth", "sharp", "gamma"):
+        if a.get(k) not in (None, ""):
+            args += ["--" + k, "%g" % float(a[k])]
+    if a.get("dither"):
+        args.append("--dither")
+    r = subprocess.run(args, capture_output=True, timeout=180)
+    if r.returncode != 0 or not os.path.exists(tmp):
+        raise Bad("conversion échouée : %s" % r.stderr.decode("utf-8", "replace")[-300:])
+    os.replace(tmp, out)
+    try:
+        os.remove(os.path.splitext(tmp)[0] + "_preview.png")
+    except OSError:
+        pass
+    weblog("picture reconverted: %s (%s)" % (t.display, " ".join(args[4:]) or "defaults"))
+    rescan("web: reconvert")
+    return {}
+
+
+def act_local(a):
+    L = lib()
+    loc = L.local
+    what = a.get("what")
+    if what in ("download", "sync"):
+        if not loc.start(loc.enabled and "sync" or "download"):
+            raise Bad("déjà en cours : %s" % loc.job_line())
+    elif what == "stop":
+        loc.stop()
+    elif what == "reset":
+        target = a.get("file")
+        if target == "yours":
+            ok = loc.start("reset", "yours")
+        else:
+            if target in loc.added:
+                raise Bad("Image ajoutée par vous : aucune copie a2cogs pour la remettre à zéro.")
+            if target not in loc.images:
+                raise Bad("image inconnue")
+            ok = loc.start("reset", [target])
+        if not ok:
+            raise Bad("déjà en cours : %s" % loc.job_line())
+    elif what == "remove":
+        if a.get("confirm") != "SUPPRIMER":
+            raise Bad("confirmation manquante")
+        n = loc.remove()
+        if n is None:
+            raise Bad("occupé : %s" % loc.job_line())
+        return {"deleted": n}
+    elif what == "autosync":
+        L.auto_sync_on = bool(a.get("on"))
+        weblog("Catalog Local auto sync %s (until ACIM restarts)" % (L.auto_sync_on and "on" or "off"))
+    else:
+        raise Bad("action inconnue")
+    return {"job": loc.job_line()}
+
+
+def local_view():
+    loc = lib().local
+    if not loc.busy() and not loc.reload_if_changed() and loc.enabled:
+        try:
+            loc.mark_written()
+        except Exception:
+            pass
+    rows = []
+    for t in loc.listed():
+        st = loc.status_of(t.file)
+        im = loc.images.get(t.file)
+        rows.append({"name": t.name, "file": t.file, "cat": t.cat, "host": t.host or "gs",
+                     "bytes": t.bytes or (im and im.bytes) or 0, "blocks": t.blocks, "boot": t.boot,
+                     "status": st, "featured": t.featured is not None, "need": t.need,
+                     "retired": t.retired, "gsalso": t.gsalso})
+    s = local_summary()
+    s["rows"] = rows
+    s["cats"] = [{"k": k, "name": n} for k, n in cim.LOCAL_CATS]
+    s["warning"] = (loc.enabled or loc.images) and loc.remove_warning(getattr(REQ, "lang", "fr") == "en" and "the NAS" or "le NAS") or ""
+    return s
+
+
+def files_view():
+    L = lib()
+    out = []
+    for f in cim.files_list(L.root):
+        out.append({"alias": f.alias, "name": f.name, "bytes": f.bytes, "mtime": f.mtime})
+    return {"files": out, "writable": L.writable, "max": cim.FILES_MAX_BYTES}
+
+
+def act_files_delete(a):
+    L = lib()
+    name = clean_segment(a.get("name"))
+    f = cim.files_find(L.root, name)
+    if not f:
+        raise Bad("introuvable", 404)
+    rel = to_trash(f.path)
+    weblog("files: %s moved to trash" % name)
+    with L.lock:
+        L.files = cim.files_list(L.root)
+    return {"rel": rel}
+
+
+def hub_preview(kind):
+    L = lib()
+    if kind == "local":
+        return json.loads(L.local.hub_json())
+    return json.loads(L.hub_json(kind))
+
+
+def prodos_catalog(rel, sub):
+    p = lib_path(rel)
+    try:
+        with prodos.Volume(p) as v:
+            h = v.header()
+            free = v.free_blocks(h)
+            ents = v.list_dir(sub)
+    except (prodos.ProdosError, OSError, IndexError, struct.error) as e:
+        raise Bad("Lecture ProDOS impossible : %s" % e)
+    return {"volume": h["name"], "total": h["total"], "free": free, "created": h["created"],
+            "path": "/" + h["name"] + ("/" + sub.strip("/") if sub.strip("/") else ""),
+            "entries": ents}
+
+
+# ------------------------------------------------------------------ HTTP
+
+ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
+ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user"}   # everything else: admin
+
+ACTIONS = {
+    "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
+    "newdisk": act_new_disk, "mkdir": act_mkdir, "rename": act_rename, "move": act_move,
+    "delete": act_delete, "rmdir": act_rmdir, "snapshot": act_snapshot,
+    "trash/restore": act_trash_restore, "trash/empty": act_trash_empty,
+    "category": act_category_toggle, "categories": act_categories,
+    "categories/reset": act_categories_reset, "reconvert": act_reconvert,
+    "local": act_local, "files/delete": act_files_delete,
+}
+
+
+class Web(BaseHTTPRequestHandler):
+    server_version = "CoED/" + VERSION
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    # -- plumbing
+    def send(self, code, body, ctype="application/json; charset=utf-8", extra=()):
+        if isinstance(body, dict) and "error" in body and getattr(REQ, "lang", "fr") == "en":
+            body = dict(body, error=english(body["error"]))
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False)
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in extra:
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def cookie(self, name):
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == name:
+                return v
+        return None
+
+    def client_ip(self):
+        """The browser's address. Behind a reverse proxy (DSM, nginx,
+        Caddy) the peer is the proxy, so the forwarded address counts."""
+        peer = self.client_address[0].replace("::ffff:", "")
+        fwd = self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP") or ""
+        if not fwd:
+            m = re.search(r'for="?\[?([0-9a-fA-F.:]+)', self.headers.get("Forwarded") or "")
+            fwd = m and m.group(1) or ""
+        fwd = fwd.split(",")[0].strip().replace("::ffff:", "")
+        if fwd and (cim.is_private_ipv4(peer) or peer in ("::1",) or peer.startswith("fe80")):
+            return fwd
+        return peer
+
+    def guard(self, public=False):
+        """Who is asking. Sets REQ.user / REQ.role. public: the page and
+        the font load before login."""
+        lang = self.cookie("coedlang")
+        if lang not in ("fr", "en"):
+            al = (self.headers.get("Accept-Language") or "").lower()
+            lang = al.startswith("fr") and "fr" or "en"
+        REQ.lang = lang
+        REQ.user, REQ.role = None, None
+        ip = self.client_ip()
+        lan = cim.is_private_ipv4(ip) or ip == "::1" or ip.startswith("fe80")
+        if not ACCOUNTS.enabled:
+            if not lan:
+                self.send(403, {"error": "réservé au réseau local"})
+                return False
+            REQ.role = "admin"
+        else:
+            name, u = ACCOUNTS.from_token(self.cookie("coed") or "")
+            if u:
+                REQ.user, REQ.role = name, u.get("role", "guest")
+            elif not public:
+                self.send(401, {"error": "connexion requise"})
+                return False
+        if self.command in ("POST", "PUT") and self.headers.get("X-CoED") != "1":
+            self.send(403, {"error": "requête refusée"})
+            return False
+        if cim.LIB is None and not public:
+            self.send(503, {"error": "ACIM démarre…"}, extra=[("Retry-After", "2")])
+            return False
+        return True
+
+    def need(self, role):
+        if ROLE_RANK.get(REQ.role or "", -1) < ROLE_RANK[role]:
+            raise Bad("droits insuffisants", 403)
+
+    def session_cookie(self, value, age):
+        secure = (self.headers.get("X-Forwarded-Proto") or "").lower() == "https"
+        return ("Set-Cookie", "coed=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s" % (
+            value, age, secure and "; Secure" or ""))
+
+    def query(self):
+        u = urllib.parse.urlsplit(self.path)
+        return urllib.parse.unquote(u.path), dict(urllib.parse.parse_qsl(u.query, keep_blank_values=True))
+
+    def body_json(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 1 << 20:
+            raise Bad("trop gros")
+        raw = self.rfile.read(n) if n else b"{}"
+        return json.loads(raw.decode("utf-8") or "{}")
+
+    def send_file(self, path, name, ctype="application/octet-stream", inline=False):
+        size = os.path.getsize(path)
+        disp = "%s; filename*=UTF-8''%s" % (inline and "inline" or "attachment", urllib.parse.quote(name))
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(size))
+        self.send_header("Content-Disposition", disp)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        with open(path, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, 256 * 1024)
+
+    def static(self, path):
+        name = path.strip("/") or "index.html"
+        if "/" in name.replace("fonts/", "", 1) or name.startswith("."):
+            return self.send(404, {"error": "?"})
+        p = os.path.join(STATIC, name)
+        if not os.path.isfile(p):
+            return self.send(404, {"error": "?"})
+        ctype = mimetypes.guess_type(p)[0] or "application/octet-stream"
+        if p.endswith(".ttf"):
+            ctype = "font/ttf"
+        with open(p, "rb") as f:
+            data = f.read()
+        if ctype.startswith("text/"):
+            ctype += "; charset=utf-8"
+        self.send(200, data, ctype)
+
+    # -- verbs
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        path, q = self.query()
+        public = not path.startswith("/api/") and not path.startswith("/dl/") or path == "/api/whoami"
+        if not self.guard(public):
+            return
+        try:
+            if path == "/api/whoami":
+                return self.send(200, {"user": REQ.user, "role": REQ.role, "accounts": ACCOUNTS.enabled,
+                                       "app": APP_NAME, "lang": REQ.lang})
+            if not path.startswith("/api/") and not path.startswith("/dl/"):
+                return self.static(path)
+            if path == "/api/users":
+                self.need("admin")
+                return self.send(200, ACCOUNTS.listing())
+            if path == "/api/status":
+                return self.send(200, status())
+            if path == "/api/library":
+                return self.send(200, library_view())
+            if path == "/api/live":
+                return self.send(200, live(int(q.get("since") or 0)))
+            if path == "/api/sizes":
+                return self.send(200, [{"label": l, "blocks": b} for l, b in SIZES])
+            if path == "/api/hub":
+                return self.send(200, hub_preview(q.get("kind", "disks")))
+            if path == "/api/categories":
+                L = lib()
+                return self.send(200, [{"path": p, "label": l or ""} for p, l in L.hub.cats])
+            if path == "/api/local":
+                return self.send(200, local_view())
+            if path == "/api/files":
+                return self.send(200, files_view())
+            if path == "/api/trash":
+                return self.send(200, trash_list())
+            if path == "/api/catalog":
+                return self.send(200, prodos_catalog(q.get("rel", ""), q.get("dir", "")))
+            if path == "/api/extract":
+                p = lib_path(q.get("rel", ""))
+                with prodos.Volume(p) as v:
+                    e, data = v.read_file(q.get("file", ""))
+                tmp_name = "%s#%02X%04X" % (e["name"], e["type"], e["aux"])
+                self.send(200, data, "application/octet-stream",
+                          [("Content-Disposition", "attachment; filename*=UTF-8''%s" % urllib.parse.quote(tmp_name))])
+                return
+            if path == "/api/blob":
+                L = lib()
+                cat = q.get("kind") == "audio" and L.audio or L.pictures
+                t = cat.find(q.get("served", ""))
+                if t is None:
+                    raise Bad("introuvable", 404)
+                return self.send_file(t.blob, os.path.basename(t.served), inline=True)
+            if path.startswith("/dl/files/"):
+                f = cim.files_find(lib().root, clean_segment(path[len("/dl/files/"):]))
+                if not f:
+                    raise Bad("introuvable", 404)
+                return self.send_file(f.path, f.name)
+            if path.startswith("/dl/local/"):
+                p = lib().local.find_file(path[len("/dl/local/"):])
+                if not p:
+                    raise Bad("introuvable", 404)
+                return self.send_file(p, os.path.basename(p))
+            if path.startswith("/dl/"):
+                p = lib_path(path[len("/dl/"):])
+                if not os.path.isfile(p):
+                    raise Bad("pas un fichier")
+                return self.send_file(p, os.path.basename(p))
+            self.send(404, {"error": "?"})
+        except Bad as e:
+            self.send(e.code, {"error": str(e)})
+        except Exception as e:
+            traceback.print_exc()
+            self.send(500, {"error": "%s: %s" % (e.__class__.__name__, e)})
+
+    def do_POST(self):
+        path, q = self.query()
+        if not self.guard(public=path in ("/api/login", "/api/logout", "/api/lang")):
+            return
+        try:
+            name = path[len("/api/"):] if path.startswith("/api/") else ""
+            if name == "lang":
+                lang = self.body_json().get("lang") == "fr" and "fr" or "en"
+                return self.send(200, {"ok": True}, extra=[("Set-Cookie", "coedlang=%s; Path=/; Max-Age=31536000; SameSite=Strict" % lang)])
+            if name == "login":
+                a = self.body_json()
+                u, why = ACCOUNTS.check(str(a.get("user") or "").strip(), str(a.get("password") or ""), self.client_ip())
+                if not u:
+                    raise Bad(why == "locked" and "trop d'essais" or "identifiants incorrects", 401)
+                n = str(a.get("user")).strip()
+                lib() and lib().log("CoED: %s logged in from %s" % (n, self.client_ip()))
+                return self.send(200, {"ok": True, "user": n, "role": u.get("role")},
+                                 extra=[self.session_cookie(ACCOUNTS.token(n), auth.SESSION_DAYS * 86400)])
+            if name == "logout":
+                return self.send(200, {"ok": True}, extra=[self.session_cookie("", 0)])
+            if name in ("users/set", "users/delete"):
+                self.need("admin")
+                a = self.body_json()
+                who = str(a.get("name") or "").strip()
+                admins = ACCOUNTS.admins()
+                if name == "users/delete":
+                    if who in admins and len(admins) == 1:
+                        raise Bad("dernier admin")
+                    ACCOUNTS.delete(who)
+                    weblog("account removed: %s" % who)
+                else:
+                    role = a.get("role") or None
+                    if who in admins and len(admins) == 1 and role and role != "admin":
+                        raise Bad("dernier admin")
+                    try:
+                        ACCOUNTS.set(who, a.get("password") or None, role)
+                    except ValueError as e:
+                        raise Bad({"name": "nom de compte", "password": "mot de passe : 6 caractères minimum",
+                                   "role": "rôle"}[str(e)])
+                    weblog("account %s saved (%s)" % (who, ACCOUNTS.users[who]["role"]))
+                extra = []
+                if REQ.user == who and name == "users/set" and a.get("password"):
+                    extra = [self.session_cookie(ACCOUNTS.token(who), auth.SESSION_DAYS * 86400)]
+                return self.send(200, {"ok": True, "users": ACCOUNTS.listing()}, extra=extra)
+            fn = ACTIONS.get(name)
+            if fn is None:
+                return self.send(404, {"error": "?"})
+            self.need(ACTION_ROLE.get(name, "admin"))
+            res = fn(self.body_json())
+            self.send(200, dict(ok=True, **(res or {})))
+        except Bad as e:
+            self.send(e.code, {"error": str(e)})
+        except Exception as e:
+            traceback.print_exc()
+            self.send(500, {"error": "%s: %s" % (e.__class__.__name__, e)})
+
+    def do_PUT(self):
+        """Uploads: PUT /api/upload?folder=X&name=Y (library) or ?to=files."""
+        if not self.guard():
+            return
+        try:
+            path, q = self.query()
+            if path != "/api/upload":
+                return self.send(404, {"error": "?"})
+            n = int(self.headers.get("Content-Length") or -1)
+            if n < 0:
+                raise Bad("taille inconnue", 411)
+            name = clean_segment(q.get("name"), "nom de fichier")
+            self.need(q.get("to") == "local" or q.get("replace") == "1" and "admin" or "user")
+            L = lib()
+            if q.get("to") == "files":
+                if n > cim.FILES_MAX_BYTES:
+                    raise Bad("4 Mo maximum dans files")
+                folder = os.path.join(L.root, cim.FILES_SUB)
+                os.makedirs(folder, exist_ok=True)
+            elif q.get("to") == "local":
+                if not L.local.enabled:
+                    raise Bad("Catalogue Local absent")
+                folder = L.local.disks_dir
+                if os.path.splitext(name)[1][1:].lower() not in cim.DISK_EXT:
+                    raise Bad(".po, .hdv ou .2mg seulement")
+            else:
+                folder = lib_path(q.get("folder", ""), allow_root=True)
+            dest = os.path.join(folder, name)
+            if os.path.exists(dest) and q.get("replace") != "1":
+                raise Bad("existe", 409)
+            tmp = os.path.join(folder, ".%s.envoi" % name)
+            left = n
+            with open(tmp, "wb") as f:
+                while left > 0:
+                    chunk = self.rfile.read(min(left, 256 * 1024))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    left -= len(chunk)
+            if left:
+                os.remove(tmp)
+                raise Bad("envoi interrompu")
+            if os.path.exists(dest):
+                to_trash(dest)
+            os.replace(tmp, dest)
+            own(dest)
+            weblog("uploaded %s (%d bytes)" % (dest[len(L.root) + 1:] if dest.startswith(L.root) else name, n))
+            if q.get("to") == "files":
+                with L.lock:
+                    L.files = cim.files_list(L.root)
+            elif q.get("to") != "local":
+                rescan("web: upload")
+            self.send(200, {"ok": True, "name": name})
+        except Bad as e:
+            self.close_connection = True
+            self.send(e.code, {"error": str(e)})
+        except Exception as e:
+            traceback.print_exc()
+            self.close_connection = True
+            self.send(500, {"error": "%s: %s" % (e.__class__.__name__, e)})
+
+
+def serve(port):
+    while cim.LIB is None:
+        time.sleep(0.2)
+    hook_library(cim.LIB)
+    if ACCOUNTS.enabled:
+        cim.LIB.log("CoED: %d account(s), login required" % len(ACCOUNTS.users))
+    else:
+        cim.LIB.log("CoED: no account yet, open on the LAN only (create one in the Accounts tab)")
+    try:
+        srv = ThreadingHTTPServer(("", port), Web)
+    except OSError as e:
+        cim.LIB.log("CoED: cannot listen on port %d: %s" % (port, e))
+        return
+    srv.daemon_threads = True
+    cim.LIB.log("CoED: control panel on http://%s:%d/" % (cim.lan_ip(), port))
+    srv.serve_forever()
+
+
+def start(module, port, data_dir):
+    global cim, ACCOUNTS
+    cim = module
+    ACCOUNTS = auth.Accounts(data_dir)
+    boot = os.environ.get("COED_ADMIN", "")
+    if boot and ":" in boot and not ACCOUNTS.enabled:
+        n, pw = boot.split(":", 1)
+        ACCOUNTS.set(n, pw, "admin")
+    hook_handler()
+    t = threading.Thread(target=serve, args=(port,), daemon=True)
+    t.start()
+    return t

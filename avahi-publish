@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+# Remplaçant minimal de "avahi-publish -s NOM TYPE PORT [TXT...]" basé sur
+# python-zeroconf, pour annoncer le partage ACIM depuis un conteneur sans
+# avahi-daemon. Reste actif jusqu'à SIGTERM (cim.py l'arrête en quittant).
+import os, signal, socket, sys, time
+from zeroconf import IPVersion, ServiceInfo, Zeroconf
+
+args = [a for a in sys.argv[1:] if a != "-s"]
+if len(args) < 3:
+    sys.exit("usage: avahi-publish -s NAME TYPE PORT [key=value ...]")
+name, stype, port = args[0], args[1], int(args[2])
+txt = dict(a.split("=", 1) for a in args[3:] if "=" in a)
+
+def lan_ip():
+    ip = os.environ.get("COGS_IP")
+    if ip:
+        return ip
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        return s.getsockname()[0]
+    finally:
+        s.close()
+
+stype = stype.rstrip(".") + ".local."
+ip = lan_ip()
+host = socket.gethostname().split(".")[0] + ".local."
+info = ServiceInfo(stype, "%s.%s" % (name, stype), port=port,
+                   addresses=[socket.inet_aton(ip)], properties=txt, server=host)
+zc = Zeroconf(ip_version=IPVersion.V4Only)
+zc.register_service(info, allow_name_change=True)
+
+def stop(*_):
+    try:
+        zc.unregister_service(info)
+    finally:
+        zc.close()
+        sys.exit(0)
+
+signal.signal(signal.SIGTERM, stop)
+signal.signal(signal.SIGINT, stop)
+while True:
+    time.sleep(3600)

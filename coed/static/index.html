@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoED</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ctext x='1' y='12' font-size='10' font-family='monospace' fill='%2333ff33'%3EED%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="t8">
+<div id="splash"></div>
+<header id="menubar">
+  <span class="logo" id="logo"></span>
+  <nav id="tabs"></nav>
+  <span class="spacer"></span>
+  <button class="mb" id="tipsBtn"></button>
+  <button class="mb lang" id="langBtn"></button>
+  <button class="mb" id="phosBtn"></button>
+  <button class="mb" id="themeBtn"></button>
+  <button class="mb" id="userBtn"></button>
+  <span id="clock"></span>
+</header>
+<section id="statusbar" class="hidden">
+  <span><span class="lbl" data-t="src"></span> <code id="sUrl">…</code> <button class="btn" id="copyUrl"></button></span>
+  <span><span class="lbl" data-t="sharing"></span> <button class="btn" id="sShare">…</button></span>
+  <span><span class="lbl" data-t="writes"></span> <button class="btn" id="sWrite">…</button></span>
+  <span id="sCounts"></span>
+  <span id="sTraffic" class="mute"></span>
+  <span id="sConv" class="warnc"></span>
+</section>
+<main id="main"></main>
+<div id="overlay"><div id="dlg"><div class="title"><span class="box"></span><span class="t" id="dlgT"></span></div><div class="body" id="dlgB" style="padding:12px"></div><div class="btns" id="dlgBtns"></div></div></div>
+<div id="toast"></div>
+<input type="file" id="filePick" multiple class="hidden">
+<script src="app.js"></script>
+</body>
+</html>

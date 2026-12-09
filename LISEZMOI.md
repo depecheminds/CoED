@@ -1,0 +1,360 @@
+<div align="center">
+
+# CoED
+
+**Une console web façon Apple II pour votre partage de disques CoGS**
+
+*Phosphore vert ou Finder du IIGS · Français / English · tourne dans Docker à côté d'ACIM*
+
+🇬🇧 **[Read in English → README.md](README.md)**
+
+<img src="docs/screenshots/fr-8-lib.png" width="49%" alt="CoED, style 8-bit phosphore vert"> <img src="docs/screenshots/fr-gs-lib.png" width="49%" alt="CoED, style Finder du IIGS">
+
+</div>
+
+> **Non officiel.** CoED est un compagnon fait par des passionnés pour la carte CoGS. Il n'est ni fait, ni vendu, ni pris en charge par le projet CoGS. Il pilote le programme officiel ACIM sans le modifier.
+
+---
+
+## Sommaire
+
+1. [C'est quoi ? (commencez ici)](#1-cest-quoi--commencez-ici)
+2. [Ce que fait CoED](#2-ce-que-fait-coed)
+3. [Ce qu'il ne peut pas faire, et pourquoi](#3-ce-quil-ne-peut-pas-faire-et-pourquoi)
+4. [Installer sur un NAS Synology, pas à pas](#4-installer-sur-un-nas-synology-pas-à-pas)
+5. [Premiers pas](#5-premiers-pas)
+6. [Comptes et rôles](#6-comptes-et-rôles)
+7. [Ouvrir à des amis à distance](#7-ouvrir-à-des-amis-à-distance)
+8. [Visite de chaque écran](#8-visite-de-chaque-écran)
+9. [Dépannage](#9-dépannage)
+10. [Mise à jour, autres machines, réglages](#10-mise-à-jour-autres-machines-réglages)
+11. [Comment ça marche dedans](#11-comment-ça-marche-dedans)
+12. [Crédits et licences](#12-crédits-et-licences)
+
+---
+
+## 1. C'est quoi ? (commencez ici)
+
+Trois morceaux s'emboîtent. Si vous ne retenez qu'une phrase : **la carte lit les disques, ACIM les sert, CoED permet de les gérer depuis un navigateur.**
+
+```
+  ┌───────────────┐   votre réseau local  ┌──────────────────── NAS (Docker) ───────────────────┐
+  │  Apple II     │                       │                                                      │
+  │  + carte CoGS │ ◄── blocs de disque ─ │  ACIM  (port 8271)    le serveur de disques officiel │
+  └───────────────┘     (Wi-Fi/câble)     │    ▲                                                 │
+                                          │    │ même programme, mêmes réglages                  │
+  ┌───────────────┐                       │  CoED  (port 8272)    cette console web              │
+  │ Votre         │ ◄──── page web ────── │                                                      │
+  │ navigateur    │                       │  📁 Disk Images   📁 CoGS Catalog Local   📁 cache    │
+  └───────────────┘                       └──────────────────────────────────────────────────────┘
+```
+
+* **La carte CoGS** se met dans un slot de l'Apple II (][+, //e, IIGS). Elle rejoint votre Wi-Fi et démarre des images disque par le réseau, bloc par bloc, sans rien installer sur l'Apple. Sur un IIGS, elle joue aussi de la musique et affiche des images. Voir [a2cogs.com](https://a2cogs.com/).
+* **ACIM** (le *CoGS Image Manager, édition texte*, de Rob Perissi) est le petit serveur qui partage **votre propre** dossier d'images disque, de musique et d'images avec la carte. Sur un NAS, il n'a pas d'écran : il tourne « sans tête » et n'écrit qu'un journal.
+* **CoED** habille ACIM d'une console web. Tout ce qu'on fait dans l'écran texte d'ACIM (ou dans l'application Image Manager du Mac) se fait ici à la souris, avec quelques bonus : créer des disques ProDOS vierges, lire le CATALOG d'un disque, faire des instantanés, envoyer par glisser-déposer, écouter et voir les médias, gérer des comptes.
+
+**Le vocabulaire**
+
+| Mot | Sens |
+|:--|:--|
+| Image disque | Un fichier qui contient tout un disque Apple II. La carte monte les `.po`, `.2mg` et `.hdv` en **ordre ProDOS**, jusqu'à **32 Mo**. |
+| ProDOS | Le système de ces disques. Un volume a un nom comme `/JEUX` (15 caractères maximum). |
+| B | « Bootable » : le disque contient un système et démarre tout seul. |
+| Partage / source | L'adresse que lit la carte, par exemple `http://192.168.1.50:8271/`. |
+| Catégorie | Un dossier de votre bibliothèque que la carte montre comme une ligne à part quand on tape **Y** dans Browse. |
+| Catalog Local R/W | Une copie complète du catalogue a2cogs.com (≈ 2 Go) sur votre NAS, où chaque disque est inscriptible. |
+
+---
+
+## 2. Ce que fait CoED
+
+**Disques (bibliothèque)**
+* Chaque image disque avec son **nom de volume ProDOS**, sa taille, ses blocs, son dossier, sa date, et un **B** si elle démarre.
+* **Voyants de lecteur** : vert quand la carte lit le disque, ambre quand elle écrit, comme dans Image Manager.
+* **Nouvelle image ProDOS vierge** en un clic : 140K, 800K, 5, 10, 16 ou 32 Mo, en `.po`, `.2mg` ou `.hdv`. (La carte ne crée jamais de disque, elle écrit seulement dans ceux qui existent.)
+* **CATALOG** : la liste des fichiers d'un disque, ses dossiers, et le **téléchargement d'un fichier** qu'il contient (avec son type ProDOS, relisible par CiderPress II).
+* **Envoi** par glisser-déposer (sur la liste ou sur un dossier), **téléchargement**, **renommer**, **déplacer**, **nouveau dossier**.
+* **Instantané** : une copie datée à côté de l'original, un point de sauvegarde avant un essai risqué.
+* **Corbeille** : ce qu'on supprime part dans un dossier caché et peut être remis en place.
+* Les fichiers que la carte ne sait pas lire (`.dsk`, `.do`, `.woz`, `.nib`…) sont listés dans *Ignorés*, avec la raison.
+
+**Catégories ][**
+* Un clic sur le chip `][` fait d'un dossier une catégorie Apple II, ou l'enlève.
+* Ordre, libellé affiché par la carte, dossiers imbriqués, préfixe de sous-dossier.
+* **Aperçu en direct** de l'écran 40 colonnes « Your source » que la carte va afficher.
+
+**Sons & Images (IIGS)**
+* MP3, M4A, WAV, AIFF, FLAC, OGG : ACIM les convertit au format PCM de la carte. **Écoute dans le navigateur**, exactement comme le IIGS les entendra.
+* JPEG, PNG, GIF, WebP, BMP : convertis en Super Hi-Res. **Vignettes** et grand aperçu décodés comme l'écran du IIGS ; **reconversion** avec d'autres réglages de saturation, contraste, lissage, gamma ou tramage.
+* Une image qui porte le nom d'un disque devient sa **jaquette** dans Browse.
+
+**Le dossier `files`** : documents échangés avec des programmes Apple II comme RetroWRITE II (CoGS Share), avec leur nom ProDOS.
+
+**CoGS Catalog Local R/W** : télécharger, synchroniser, arrêter, réinitialiser un ou tous les « Yours », supprimer (deux confirmations) ; filtres *Yours / Plus récents / Ajoutés*, rayon et titre ; téléchargement de n'importe quelle image.
+
+**Commandes du partage** : partage marche/arrêt, **écriture** autorisée ou non (le cadenas sur le bureau du IIGS), adresse source, rescan.
+
+**Journal** : le journal d'ACIM en direct, filtré et coloré, et la liste des **cartes CoGS vues** (adresse, firmware, lectures, écritures, dernière demande).
+
+**Confort** : deux styles (écran Apple //e vert, ambre ou blanc, ou Finder du IIGS), français ou anglais, des explications partout (le bouton `? AIDE` les masque), comptes avec trois rôles, page de connexion.
+
+---
+
+## 3. Ce qu'il ne peut pas faire, et pourquoi
+
+La carte CoGS se pilote **depuis le clavier de l'Apple II**. Elle n'a aucune interface réseau d'administration, donc aucune page web (CoED compris) ne peut :
+
+* choisir le Wi-Fi, l'Ethernet ou l'heure de la carte ;
+* monter, démarrer ou éjecter un disque sur l'Apple (c'est Browse et Disk Drives, sur la carte) ;
+* vider le cache de blocs de la carte (touche `w` de sa console USB) ;
+* mettre à jour le firmware ou faire un Factory Reset ;
+* régler le volume, l'égaliseur ou la radio du lecteur audio.
+
+CoED fait tout ce que **le côté partage** peut faire, c'est-à-dire tout ce que font ACIM et Image Manager.
+
+---
+
+## 4. Installer sur un NAS Synology, pas à pas
+
+Il faut : un NAS Synology sous **DSM 7.2** avec le paquet **Container Manager** (Centre de paquets). Modèles x86 ou ARM64. Comptez 15 minutes.
+
+> Vous utilisez déjà l'ancien kit « ACIM dans Docker » ? Lisez d'abord le [4.6](#46-vous-aviez-déjà-le-kit-acim).
+
+### 4.1 Télécharger CoED
+
+Sur cette page GitHub : bouton vert **Code** > **Download ZIP**. Décompressez-le sur votre ordinateur. Vous obtenez `Dockerfile`, `docker-compose.yml`, `avahi-publish` et un dossier `coed`.
+
+### 4.2 Créer les dossiers (File Station)
+
+1. Dans le dossier partagé **docker**, créez un dossier **coed**, et dedans un dossier **data**.
+2. Copiez dans `docker/coed` tout le contenu du ZIP : `Dockerfile`, `docker-compose.yml`, `avahi-publish` (sans extension, tel quel) et tout le dossier **coed**.
+3. Créez (ou choisissez) le dossier de vos fichiers Apple II, par exemple `retro/Disk Images`, et un dossier `retro/CoGS Catalog Local` (il peut rester vide).
+4. **Trouvez les vrais chemins** : clic droit sur chaque dossier > **Propriétés**. La ligne *Emplacement* donne quelque chose comme `/volume1/retro/Disk Images`. Notez-les. **Majuscules et minuscules comptent** : `Retro` n'est pas `retro`.
+
+Votre dossier `docker/coed` doit ressembler à ceci :
+
+```
+docker/coed/
+├── Dockerfile
+├── docker-compose.yml
+├── avahi-publish
+├── data/
+└── coed/
+    ├── run.py  coed.py  auth.py  prodos.py
+    └── static/
+```
+
+### 4.3 Dire à CoED où sont vos dossiers
+
+Ouvrez `docker-compose.yml` avec un éditeur de texte (sur votre ordinateur avant de copier, ou avec le paquet *Éditeur de texte*). Changez **seulement la partie gauche** (avant le `:`) des trois lignes `volumes:` :
+
+```yaml
+    volumes:
+      - /volume1/retro/Disk Images:/disks          # ← votre bibliothèque
+      - /volume1/retro/CoGS Catalog Local:/local   # ← Catalog Local (peut rester vide)
+      - /volume1/docker/coed/data:/cache           # ← données de CoED et cache des conversions
+```
+
+Les espaces dans les noms ne posent pas de problème. Réglez aussi `TZ=Europe/Paris` et, si vous voulez, `COGS_NAME=` (le nom que la carte affiche quand elle cherche les partages).
+
+### 4.4 Créer le projet (Container Manager)
+
+1. **Container Manager** > **Projet** > **Créer**.
+2. *Nom du projet* : `coed` · *Chemin* : `/docker/coed` · *Source* : **Utiliser le fichier docker-compose.yml existant**.
+3. **Suivant**, ignorez la page Web Station, **Terminé**.
+
+DSM **construit l'image** (une à trois minutes la première fois : Python, ffmpeg, Pillow, numpy, et l'ACIM officiel téléchargé depuis GitHub), puis démarre le conteneur. Il redémarre tout seul avec le NAS.
+
+### 4.5 Vérifier que ça tourne
+
+**Conteneur** > `coed` > **Journal** (ou **Projet** > `coed` > **Journal**) doit montrer :
+
+```
+share up on port 8271
+Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
+CoED: no account yet, open on the LAN only (create one in the Accounts tab)
+CoED: control panel on http://192.168.x.x:8272/
+```
+
+Ouvrez **`http://IP-du-NAS:8272/`** dans un navigateur. CoED est là. 🎉
+
+### 4.6 Vous aviez déjà le kit ACIM
+
+Si le projet `acim` tourne déjà (le même ACIM, sans CoED) : les deux utilisent le port 8271, un seul peut tourner.
+
+1. Container Manager > **Projet** > `acim` > **Action** > **Arrêter**, puis **Supprimer** (cela supprime le conteneur, pas vos images disque).
+2. Suivez 4.2 à 4.5. Dans `docker-compose.yml`, reprenez **les mêmes** chemins de gauche que dans l'ancien. Vous pouvez même garder l'ancien dossier de cache (`/volume1/docker/acim/cache:/cache`) pour ne pas refaire les conversions.
+3. Vos catégories et le réglage d'écriture sont dans `.cim-text.cfg`, à l'intérieur de votre bibliothèque : ils sont repris tels quels.
+
+---
+
+## 5. Premiers pas
+
+1. **Créez votre compte admin** : onglet **Comptes** > **Nouveau compte**, rôle **Admin**, un long mot de passe. Désormais tout le monde, vous compris, se connecte. (Tant qu'aucun compte n'existe, CoED ne répond que sur votre réseau local, sans mot de passe.)
+2. **Branchez la carte sur le partage** : sur l'Apple II, tenez **M** à l'allumage (ou ouvrez CoGS Config) > **7** *Image/Audio Source* > **S** (recherche) > choisissez votre NAS > **B** (ou **T** pour aussi le Catalog Local). L'onglet **Carte CoGS** le redit avec votre adresse exacte.
+3. **Faites un disque** : onglet **Disques** > **Nouvelle image ProDOS**, nom `MES.TRUCS`, 32 Mo. Sur l'Apple : Browse Disks > **Y** > votre dossier > Return. Il se monte, inscriptible, prêt pour le Finder.
+4. **Regardez-la travailler** : onglet **Journal**. Chaque bloc lu par la carte s'affiche en direct, et le voyant à côté du disque clignote.
+
+![Nouvelle image ProDOS](docs/screenshots/fr-gs-newdisk.png)
+
+---
+
+## 6. Comptes et rôles
+
+| Rôle | Peut |
+|:--|:--|
+| **Admin** | Tout : comptes, partage, écriture, catégories, renommer, déplacer, supprimer, corbeille, Catalog Local, reconversion d'images. |
+| **Utilisateur** | Regarder, télécharger, écouter, CATALOG, et **ajouter** : envoyer, créer une image vierge, instantané, nouveau dossier. Ne supprime ni n'écrase rien. |
+| **Invité** | Regarder, télécharger, écouter et CATALOG seulement. |
+
+* Les mots de passe sont salés et hachés (PBKDF2-SHA256, 200 000 tours) dans `data/coed/users.json`, jamais en clair.
+* Une session dure 30 jours. Changer un mot de passe déconnecte ce compte partout.
+* Après 8 mauvais mots de passe depuis une même adresse, les connexions depuis celle-ci sont bloquées 5 minutes.
+* Mot de passe du seul admin oublié ? Arrêtez le projet, supprimez `data/coed/users.json`, relancez : CoED revient à « aucun compte, réseau local seulement ».
+* `COED_ADMIN=nom:motdepasse` dans `docker-compose.yml` crée un premier admin automatiquement s'il n'y a aucun compte.
+
+![Comptes](docs/screenshots/fr-gs-users.png)
+
+---
+
+## 7. Ouvrir à des amis à distance
+
+Des amis dans une autre ville (ou un autre pays) peuvent utiliser CoED pour parcourir votre bibliothèque, télécharger des disques, écouter la musique, ou vous déposer des disques. **Leur propre carte CoGS ne peut pas démarrer sur votre partage par Internet** : le partage est fait pour un réseau local. Leur carte continue d'utiliser a2cogs.com ou un partage chez eux.
+
+**Règles d'or**
+
+* Créez les comptes **avant** d'ouvrir quoi que ce soit. Sans compte, CoED refuse tout visiteur extérieur, même à travers un proxy.
+* Donnez aux amis le rôle **Utilisateur** ou **Invité**, pas Admin.
+* **N'ouvrez jamais** le port **8271** (ACIM) sur votre box. Seulement la console CoED, et seulement en HTTPS ou par un réseau privé.
+
+### Option A (conseillée) : Tailscale, rien à ouvrir sur la box
+
+[Tailscale](https://tailscale.com/) crée un petit réseau privé chiffré entre vos appareils et ceux de vos amis.
+
+1. Sur le NAS : **Centre de paquets** > cherchez **Tailscale** > Installer > Ouvrir > connectez-vous.
+2. Dans la page d'administration de Tailscale, trouvez votre NAS et utilisez **Share** pour inviter vos amis par e-mail (ils gardent leur propre compte Tailscale et ne voient que cette machine).
+3. Vos amis installent Tailscale, acceptent l'invitation, et ouvrent `http://NOM-DU-NAS:8272/` (le nom ou l'adresse `100.x.y.z` indiqués par Tailscale).
+
+Rien n'est exposé sur Internet, et tout est chiffré de bout en bout.
+
+### Option B : proxy inversé HTTPS sur le NAS (une vraie adresse web)
+
+Pour une adresse publique comme `https://coed.votrenom.synology.me` :
+
+1. **Un nom** : Panneau de configuration > **Accès externe** > **DDNS** > Ajouter > Synology > `votrenom.synology.me`.
+2. **Un certificat** : Panneau de configuration > **Sécurité** > **Certificat** > Ajouter > *Obtenir un certificat de Let's Encrypt*, domaine `coed.votrenom.synology.me` (ou le nom DDNS).
+3. **Le proxy** : Panneau de configuration > **Portail de connexion** > **Avancé** > **Proxy inversé** > Créer :
+   * Source : protocole **HTTPS**, nom d'hôte `coed.votrenom.synology.me`, port **443**, activer HSTS.
+   * Destination : protocole **HTTP**, nom d'hôte `localhost`, port **8272**.
+4. Dans **Certificat** > **Paramètres**, attribuez le certificat Let's Encrypt à cette entrée de proxy inversé.
+5. Sur la box, redirigez le TCP **443** vers le NAS (et le **80** seulement si Let's Encrypt le demande pour le renouvellement).
+6. Pare-feu (Panneau de configuration > Sécurité > Pare-feu) : 443 autorisé partout, 8271 et 8272 **depuis le réseau local seulement**.
+
+CoED comprend le proxy : il lit la vraie adresse du visiteur dans `X-Forwarded-For` et marque son cookie de connexion *Secure* quand le proxy annonce du HTTPS.
+
+---
+
+## 8. Visite de chaque écran
+
+Chaque écran commence par une courte explication (le bouton `? AIDE` les masque quand vous connaissez le chemin). En haut à droite : **Style 8-bit / STYLE IIGS**, phosphore **VERT / AMBRE / BLANC**, **FR / EN**.
+
+| | |
+|:--:|:--:|
+| ![Catégories](docs/screenshots/fr-8-cat.png) **Catégories et aperçu de la carte** | ![Sons et images](docs/screenshots/fr-gs-media.png) **Sons & Images** |
+| ![Catalog Local](docs/screenshots/fr-8-local.png) **CoGS Catalog Local R/W** | ![Carte](docs/screenshots/fr-8-card.png) **Brancher la carte** |
+
+**Disques.** À gauche, vos dossiers, avec le chip `][` sur les catégories (cliquez-le pour basculer). À droite, les éléments, triables en cliquant un titre de colonne. Cliquez un élément pour voir ses boutons ; double-cliquez un disque pour son CATALOG, un son pour l'écouter, une image pour la voir. Glissez des fichiers depuis votre ordinateur sur la liste ou un dossier. *Instantané* crée `Nom 2026-12-09 14.30.05.po` à côté de l'original. La *Corbeille* garde ce que vous supprimez jusqu'à ce que vous la vidiez.
+
+**Catégories.** Le tableau, c'est ce que la carte montre sous **Y** : touche, dossier, libellé (30 caractères), nombres (I disques, A sons, P images). ▲ ▼ pour l'ordre, × pour retirer, *Ajouter* pour n'importe quel dossier, même imbriqué. La carte affiche 12 lignes ; les suivantes sont grisées. *Enregistrer* écrit le `.cim-text.cfg` d'ACIM. L'écran noir à droite est un aperçu de la page 40 colonnes de la carte.
+
+**Sons & Images.** Les morceaux convertis avec leur durée, *Écouter* (PCM 8 bits à 21 973 Hz, le vrai son), *Original* pour télécharger le fichier source. Les images en vignettes ; cliquez-en une pour la voir à la résolution du IIGS et la reconvertir avec les curseurs.
+
+**files/.** Des documents seulement, 4 Mo maximum chacun, avec entre crochets le nom ProDOS de 15 caractères que voit l'Apple.
+
+**Catalog Local.** Le premier *Télécharger* prend environ 2 Go, et peut être arrêté puis repris. *Synchroniser* récupère les titres nouveaux ou modifiés et ne touche jamais aux disques **\*** Yours (Local). **!** signale une version plus récente sur a2cogs (la vôtre est gardée jusqu'à *Réinitialiser*). **+** marque les disques que vous avez ajoutés vous-même.
+
+**Journal.** En ambre les écritures et les actions web (avec le nom du compte), en rouge les erreurs. En dessous, chaque carte qui a parlé au partage.
+
+---
+
+## 9. Dépannage
+
+**« Bind mount failed: … does not exist » à la création du projet**
+La partie gauche d'une ligne `volumes:` ne correspond pas à un vrai dossier. Vérifiez-la dans File Station > clic droit > Propriétés > *Emplacement*, recopiez-la exactement (les majuscules comptent : `/volume1/Retro` ≠ `/volume1/retro`), créez le dossier s'il n'existe pas, puis Projet > `coed` > **Construire** à nouveau.
+
+**« port is already allocated » ou « cannot listen on port » dans le journal**
+Un autre conteneur (souvent l'ancien projet `acim`) ou un service DSM utilise déjà 8271 ou 8272. Arrêtez l'ancien projet, ou changez `COGS_PORT` / `COED_PORT`.
+
+**La recherche S de la carte ne trouve pas le NAS**
+Bonjour a besoin de `network_mode: host` (déjà réglé) et de l'UDP 5353 autorisé par le pare-feu DSM. Sinon tapez l'adresse de l'onglet Carte CoGS avec **D** sur la page Image/Audio Source de la carte.
+
+**`http://NAS:8272/` ne s'ouvre pas**
+Vérifiez que le conteneur tourne et que son journal dit `control panel on`. Avec le pare-feu DSM actif, autorisez le TCP 8272 depuis le réseau local.
+
+**Erreur « réservé au réseau local »**
+Aucun compte n'existe encore et vous arrivez de l'extérieur (ou par un proxy). Créez d'abord un compte admin depuis la maison.
+
+**Un fichier copié avec File Station ou en SMB n'apparaît pas**
+ACIM relit le dossier toutes les 3 secondes. Vérifiez l'extension (`.po`, `.2mg`, `.hdv`) et regardez le filtre *Ignorés* : il dit pourquoi un fichier est écarté.
+
+**J'ai remplacé un disque et la carte voit l'ancien**
+Même nom et même taille : la carte peut servir des blocs en cache. Éteignez-la un moment, ou utilisez un autre nom.
+
+**Les fichiers créés par CoED appartiennent à root et je ne peux pas les modifier en SMB**
+Ajoutez `COED_OWNER=1026:100` (votre numéro d'utilisateur et de groupe ; en SSH, `id votre_compte` les donne) dans la liste `environment:`.
+
+**Des images ou des sons restent « en attente de conversion »**
+Ils se convertissent un par un en arrière-plan ; la barre d'état affiche *Conversion :*. Un fichier qui échoue apparaît dans *Ignorés*. Les très gros fichiers prennent plus de temps sur un petit NAS.
+
+---
+
+## 10. Mise à jour, autres machines, réglages
+
+**Mettre à jour CoED et ACIM** : téléchargez le nouveau ZIP, remplacez les fichiers de `docker/coed` (gardez `data/` et votre `docker-compose.yml`), puis Container Manager > **Projet** > `coed` > **Action** > **Arrêter**, **Image** > supprimez `coed:local`, **Projet** > `coed` > **Construire**. La construction reprend aussi le dernier ACIM officiel.
+
+**Autres machines Docker** (Raspberry Pi, Linux, Unraid…) : `docker compose up -d --build` dans le dossier, après avoir modifié les volumes.
+
+**Sans Docker** : Python 3.8 ou plus, puis
+```sh
+curl -O https://raw.githubusercontent.com/rperissi/acim/main/cim.py
+curl -O https://raw.githubusercontent.com/rperissi/acim/main/img2shr.py
+ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/chemin/vers/Disk Images"
+```
+(`ffmpeg`, et `pip install pillow numpy`, pour les conversions.)
+
+**Variables d'environnement**
+
+| Variable | Par défaut | Sens |
+|:--|:--|:--|
+| `COGS_NAME` | `CoGS NAS` | Nom que la carte affiche quand elle cherche (Bonjour). |
+| `COGS_PORT` | `8271` | Port du partage ACIM, pour la carte. Réseau local seulement. |
+| `COGS_EXTRA` | | Options d'ACIM en plus, par ex. `--read-only`, `--no-auto-sync`, `--local-download`. |
+| `COGS_IP` | auto | Forcer l'adresse annoncée quand le NAS a plusieurs réseaux. |
+| `COED_PORT` | `8272` | Port de la console CoED. `0` la désactive. |
+| `COED_ADMIN` | | `nom:motdepasse` : crée un premier admin s'il n'y a aucun compte. |
+| `COED_NAME` | `CoED` | Nom affiché dans la console. |
+| `COED_DATA` | `/cache/coed` | Comptes et clé de session. |
+| `COED_OWNER` | | `uid:gid` donné aux fichiers créés par CoED. |
+| `TZ` | | Fuseau horaire du journal. |
+
+---
+
+## 11. Comment ça marche dedans
+
+* `coed/run.py` importe le `cim.py` officiel, **sans le modifier**, démarre le serveur web de CoED dans un fil, puis passe la main au `main()` d'ACIM. Un seul processus, une seule bibliothèque, un seul fichier de réglages, un seul journal.
+* Chaque action passe par les objets d'ACIM lui-même (`Library.set_writable`, `HubConfig`, `LocalCatalog.start/stop/remove`, `rescan`…) : CoED ne peut pas être en désaccord avec ACIM.
+* CoED ajoute ce qu'ACIM n'a pas : un lecteur et formateur ProDOS (`coed/prodos.py`), les envois, la corbeille, les instantanés, les comptes (`coed/auth.py`) et une API JSON utilisée par la page.
+* La page est du HTML, CSS et JavaScript simples, sans aucune ressource externe : elle marche sans accès Internet. Les images Super Hi-Res et le son PCM sont décodés dans le navigateur.
+* La police pixel est fabriquée par `tools/mkfont.py` à partir des glyphes 5×7 classiques d'Adafruit GFX, avec les accents français.
+
+---
+
+## 12. Crédits et licences
+
+* **CoED** : licence MIT, voir [LICENSE](LICENSE).
+* **ACIM** (`cim.py`, `img2shr.py`) de Rob Perissi, licence MIT, [github.com/rperissi/acim](https://github.com/rperissi/acim). Il n'est pas inclus dans ce dépôt : le Dockerfile le télécharge à la construction.
+* **CoGS** et a2cogs.com appartiennent au projet CoGS, voir [a2cogs.com](https://a2cogs.com/). CoED est un compagnon non officiel, sans lien avec lui. Les questions sur la carte elle-même vont au projet CoGS, pas ici.
+* **Police** : glyphes de la police 5×7 classique de la bibliothèque Adafruit GFX, © 2012 Adafruit Industries, licence BSD.
+* Apple II, IIGS, ProDOS et GS/OS sont des marques d'Apple Inc. Ce projet n'est pas affilié à Apple.
+
+<div align="center"><sub>]RUN COED</sub></div>

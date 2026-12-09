@@ -1,0 +1,26 @@
+# CoED for Synology Container Manager (or any Docker host).
+# Change ONLY the left side of each line under "volumes:" to your own folders.
+services:
+  coed:
+    build: .
+    image: coed:local
+    container_name: coed
+    restart: unless-stopped
+    # Needed for Bonjour (the card's S scan): the container shares the NAS
+    # network, so ports 8271 (ACIM share) and 8272 (CoED console) open
+    # directly on the NAS.
+    network_mode: host
+    environment:
+      - COGS_NAME=CoGS NAS        # the name the card shows when you press S
+      - COGS_PORT=8271            # ACIM share for the card (LAN only!)
+      - COED_PORT=8272            # CoED web console
+      - TZ=Europe/Paris           # your time zone (America/New_York, ...)
+      # Optional:
+      # - COED_ADMIN=admin:a-long-password   # creates a first admin at start
+      # - COED_NAME=CoED                     # name shown in the console
+      # - COGS_EXTRA=--read-only             # start the share read-only
+      # - COGS_IP=192.168.1.50               # if the NAS has several networks
+    volumes:
+      - /volume1/retro/Disk Images:/disks          # your .po / .2mg / .hdv, music, pictures
+      - /volume1/retro/CoGS Catalog Local:/local   # CoGS Catalog Local R/W (can stay empty)
+      - /volume1/docker/coed/data:/cache           # conversions cache, CoED accounts
