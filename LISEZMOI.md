@@ -221,6 +221,7 @@ CoED a aussi une mise en page faite pour les écrans tactiles. Rien à installer
 <img src="docs/screenshots/m-fr-iphone-8-lib.png" width="24%" alt="iPhone, style 8-bit"> <img src="docs/screenshots/m-fr-iphone-gs-newdisk.png" width="24%" alt="iPhone, style IIGS, nouveau disque"> <img src="docs/screenshots/m-fr-iphone-8-menu.png" width="24%" alt="iPhone, le menu ≡">
 </p>
 <p align="center"><img src="docs/screenshots/m-fr-ipad-gs-lib.png" width="60%" alt="iPad, style IIGS"></p>
+<p align="center"><img src="docs/screenshots/m-fr-ipad-8-local.png" width="49%" alt="iPad: Catalogue Local en cartes"> <img src="docs/screenshots/m-fr-iphone-8-local.png" width="24%" alt="iPhone: Catalogue Local en cartes"></p>
 
 * **iPhone** : les onglets défilent de côté sous le logo ; le bouton **≡** regroupe l'aide, la langue, la couleur du phosphore, le style et la déconnexion. Touchez un disque : ses actions (Catalog, Télécharger, Instantané…) apparaissent dans une barre en bas de l'écran. Les explications se replient sur trois lignes : touchez-en une pour la lire en entier.
 * **iPad** : la même mise en page que sur ordinateur, avec des zones à toucher plus grandes et moins de colonnes en portrait.

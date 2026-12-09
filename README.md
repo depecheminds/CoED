@@ -221,6 +221,7 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 <img src="docs/screenshots/m-en-iphone-8-lib.png" width="24%" alt="iPhone, 8-bit look"> <img src="docs/screenshots/m-en-iphone-gs-newdisk.png" width="24%" alt="iPhone, IIGS look, new disk"> <img src="docs/screenshots/m-en-iphone-8-menu.png" width="24%" alt="iPhone, the ≡ menu">
 </p>
 <p align="center"><img src="docs/screenshots/m-en-ipad-gs-lib.png" width="60%" alt="iPad, IIGS look"></p>
+<p align="center"><img src="docs/screenshots/m-en-ipad-8-local.png" width="49%" alt="iPad: Catalog Local as cards"> <img src="docs/screenshots/m-en-iphone-8-local.png" width="24%" alt="iPhone: Catalog Local as cards"></p>
 
 * **iPhone**: the tabs scroll sideways under the logo; the **≡** button holds tips, language, phosphor color, look and log out. Tap a disk: its actions (Catalog, Download, Snapshot…) appear in a bar at the bottom of the screen. Tips fold to three lines: tap one to read it all.
 * **iPad**: same layout as on a computer, with bigger touch targets and fewer columns in portrait.
