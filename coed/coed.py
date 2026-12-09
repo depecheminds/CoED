@@ -30,7 +30,7 @@ import prodos
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.3.2"
+VERSION = "1.3.3"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -134,7 +134,8 @@ EN = [
     ("requête refusée", "request refused"), ("ACIM démarre", "ACIM is starting"),
     ("pas un volume ProDOS : conversion", "not a ProDOS volume: cannot convert"),
     ("adresse http", "http:// or https:// addresses only"), ("adresse du réseau local", "local network addresses are refused"),
-    ("redirection refusée", "redirect refused"),
+    ("redirection refusée", "redirect refused"), ("c'est une page web", "this is a web page, not a file"),
+    ("image introuvable sur le disque", "picture not found on the disk"),
     ("archive ShrinkIt", "ShrinkIt archive: open it with CiderPress II, then import the .po"),
     ("type de fichier non pris en charge", "file type not supported"), ("fichier trop gros", "file too big"),
     ("archive .gz sans", "a .gz archive without a disk image"), ("aucune image disque dans ce zip", "no disk image in this zip"),
@@ -311,6 +312,7 @@ def status():
             "advertise": L.advertise, "bonjour": L.bonjour_state,
             "writable": L.writable,
             "disks": len(images), "bootable": nb,
+            "disks_bytes": sum((i.bytes or 0) for i in images),
             "tracks": len(L.audio.tracks), "pictures": len(L.pictures.tracks),
             "files": len(L.files), "rejected": L.rejected,
             "pending_audio": len(L.audio.pending), "pending_pictures": len(L.pictures.pending),
@@ -912,6 +914,10 @@ def act_import(a):
     return {"job": extras.start_import(str(a.get("url") or ""), folder, REQ.user)}
 
 
+def act_import_peek(a):
+    return {"peek": extras.peek(str(a.get("url") or ""))}
+
+
 def disk_rel(a):
     p = lib_path(a.get("rel"))
     if not os.path.isfile(p):
@@ -928,6 +934,15 @@ def act_note(a):
 def act_fav(a):
     p, rel = disk_rel(a)
     return {"fav": extras.toggle_fav(rel, REQ.user)}
+
+
+def act_title(a):
+    p, rel = disk_rel(a)
+    f = str(a.get("file") or "")
+    if f and f not in [t["file"] for t in extras.find_titles(p)]:
+        raise Bad("image introuvable sur le disque")
+    extras.set_title(rel, f)
+    return {"picked": f}
 
 
 def act_shot_clear(a):
@@ -960,7 +975,9 @@ def card_view(rel_in):
     out["rel"] = rel
     out["versions"] = extras.list_versions(rel)
     out["keep"] = extras.keep_versions()
-    out["title"] = extras.find_title(p) if os.path.splitext(p)[1][1:].lower() in cim.DISK_EXT else None
+    is_disk = os.path.splitext(p)[1][1:].lower() in cim.DISK_EXT
+    out["titles"] = extras.find_titles(p) if is_disk else []
+    out["title"] = extras.find_title(p, rel) if is_disk else None
     try:
         with prodos.Volume(p) as v:
             h = v.header()
@@ -975,8 +992,8 @@ def card_view(rel_in):
 # ------------------------------------------------------------------ HTTP
 
 ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
-ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user", "convert": "user", "import": "user",
-               "note": "user", "fav": "guest", "shot/clear": "user", "version/keep": "user"}   # everything else: admin
+ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user", "convert": "user", "import": "user", "import/peek": "user",
+               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "version/keep": "user"}   # everything else: admin
 
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
@@ -986,8 +1003,8 @@ ACTIONS = {
     "category": act_category_toggle, "categories": act_categories,
     "categories/reset": act_categories_reset, "reconvert": act_reconvert,
     "local": act_local, "files/delete": act_files_delete,
-    "convert": act_convert, "import": act_import, "note": act_note, "fav": act_fav,
-    "shot/clear": act_shot_clear, "version/keep": act_version_keep, "version/restore": act_version_restore,
+    "convert": act_convert, "import": act_import, "import/peek": act_import_peek, "note": act_note, "fav": act_fav,
+    "shot/clear": act_shot_clear, "title": act_title, "version/keep": act_version_keep, "version/restore": act_version_restore,
 }
 
 

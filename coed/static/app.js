@@ -212,8 +212,10 @@ async function refreshStatus() {
   try { S = await api("/api/status"); } catch (e) { $("#sUrl").textContent = T("ACIM ne répond pas", "ACIM is not answering") + " (" + e.message + ")"; return; }
   $("#sUrl").textContent = S.url;
   paintSwitches(); paintChrome();
-  $("#sCounts").innerHTML = T(`${S.disks} disques (${S.bootable} B) · ${S.tracks} sons · ${S.pictures} images · ${S.files} fichiers`,
-                              `${S.disks} disks (${S.bootable} B) · ${S.tracks} tracks · ${S.pictures} pictures · ${S.files} files`) +
+  const pl = (n, one, many) => n + " " + (n > 1 ? many : one);
+  const sz = S.disks_bytes != null ? mb(S.disks_bytes) + ", " : "";
+  $("#sCounts").innerHTML = T(`${pl(S.disks, "disque", "disques")} (${sz}${pl(S.bootable, "démarrable", "démarrables")}) · ${pl(S.tracks, "son", "sons")} · ${pl(S.pictures, "image", "images")} · ${pl(S.files, "fichier", "fichiers")}`,
+                              `${S.disks === 1 ? "1 disk" : S.disks + " disks"} (${sz}${S.bootable} bootable) · ${S.tracks === 1 ? "1 track" : S.tracks + " tracks"} · ${S.pictures === 1 ? "1 picture" : S.pictures + " pictures"} · ${S.files === 1 ? "1 file" : S.files + " files"}`) +
     (S.disk_free != null ? ` · <span class="mute">${T("libre", "free")} ${mb(S.disk_free)}</span>` : "");
   const pend = S.pending_audio + S.pending_pictures;
   paintUpdates();
@@ -343,7 +345,7 @@ function paintTree() {
 }
 function filtered() {
   const q = Q.trim().toLowerCase();
-  let it = libItems().filter(x => under(x.folder, CUR) && (KIND === "all" ? x.kind !== "other" : KIND === "fav" ? (x.flags & 1) : x.kind === KIND));
+  let it = libItems().filter(x => under(x.folder, CUR) && (KIND === "all" ? (x.kind !== "other" || x.code) : KIND === "fav" ? (x.flags & 1) : x.kind === KIND));
   if (q) it = it.filter(x => (x.name + " " + x.file + " " + (x.volume||"") + " " + x.folder).toLowerCase().includes(q));
   const key = {name: x => x.name.toLowerCase(), size: x => -x.bytes, date: x => -(x.mtime||0), folder: x => (x.folder + "/" + x.name).toLowerCase()}[SORT];
   it.sort((a, b) => { const A = key(a), B = key(b); return A < B ? -1 : A > B ? 1 : 0; });
@@ -356,7 +358,7 @@ function paintList() {
   it.forEach((x, i) => {
     const led = x.kind === "disk" ? `<span class="led" data-led="${esc(x.rel)}"></span>` : "";
     const extra = x.kind === "audio" ? mmss(x.secs) : x.kind === "picture" ? "SHR" : x.kind === "other" ? `<span class="warnc">${esc(whyText(x))}</span>` : (x.volume ? "/" + esc(x.volume) : "");
-    h += `<tr class="row ${SEL && SEL.rel === x.rel && SEL.kind === x.kind ? "sel" : ""}" data-i="${i}"><td>${led}</td><td>${iconFor(x)}</td><td>${x.boot ? "B" : ""}</td>
+    h += `<tr class="row ${SEL && SEL.rel === x.rel && SEL.kind === x.kind ? "sel" : ""}${x.kind === "other" && x.code ? " skip" : ""}" data-i="${i}"><td>${led}</td><td>${iconFor(x)}</td><td>${x.boot ? "B" : ""}</td>
       <td class="name" title="${esc(x.file)}">${x.flags & 1 ? '<span class="star">★</span> ' : ""}${esc(x.name)}${x.flags & 2 ? ' <span class="mute" title="' + T("Fiche avec des notes", "Has notes") + '">✎</span>' : ""}</td><td class="nowrap">${extra}</td><td class="num">${mb(x.bytes)}</td><td class="num">${x.blocks || ""}</td>
       <td class="mute">${esc(x.folder)}</td><td class="nowrap mute">${dt(x.mtime)}</td></tr>`;
   });
@@ -941,8 +943,33 @@ async function webImport() {
       const u = $("#wUrl").value.trim(); if (!/^https?:\/\//i.test(u)) { $("#wUrl").style.outline = "2px solid red"; return false; }
       return {url: u, folder: $("#wDir").value}; }}]);
   if (!r) return;
+  let pk;
+  try { pk = (await act("import/peek", {url: r.url})).peek; } catch (e) { return; }
+  if (pk.kind === "dir") return webPick(pk, r.folder);
   const res = await act("import", r, T("Téléchargement lancé : suivez-le au-dessus de la liste.", "Download started: follow it above the list."));
   JOBS = [res.job].concat(JOBS); paintJobs();
+}
+/* A web folder (Asimov, archive.org): pick the files, or open a sub-folder. */
+async function webPick(pk, folder) {
+  const up = pk.url.replace(/[^/]+\/?$/, "");
+  const h = `<p class="mute" style="word-break:break-all">${esc(pk.url)}</p>
+    <div class="picklist">
+      ${up && up !== pk.url && /^https?:\/\/[^/]+\//.test(up) ? `<div><a href="#" data-dir="${esc(up)}">▲ ..</a></div>` : ""}
+      ${pk.dirs.map(d => `<div><a href="#" data-dir="${esc(d.url)}">▸ ${esc(d.name)}/</a></div>`).join("")}
+      ${pk.files.map((f, i) => `<label class="pick"><input type="checkbox" data-i="${i}" ${f.ok ? "" : "disabled"}> ${esc(f.name)}${f.ok ? "" : ` <span class="mute">(${T("pas pour la carte", "not for the card")})</span>`}</label>`).join("") || `<p class="mute">${T("Aucune image disque dans ce dossier.", "No disk image in this folder.")}</p>`}
+    </div>
+    ${tip("Cochez les fichiers à importer, ou ouvrez un sous-dossier. Les .dsk qui contiennent du ProDOS deviennent des .po tout seuls ; un vrai disque DOS 3.3 est importé mais la carte ne peut pas s'en servir : il apparaît grisé dans la liste, avec l'explication.",
+          "Tick the files to import, or open a sub-folder. A .dsk holding ProDOS becomes a .po by itself; a real DOS 3.3 disk is imported but the card cannot use it: it shows greyed in the list, with the reason.")}`;
+  const p = dialog(T("Choisir dans le dossier", "Pick from the folder"), h, [{label:T("Annuler","Cancel"), value:null},
+    {label:T("Importer la sélection", "Import the selection"), primary:true, collect: () => $$("#dlgB input[data-i]:checked").map(c => pk.files[+c.dataset.i])}]);
+  $$("#dlgB [data-dir]").forEach(a => a.onclick = async e => {
+    e.preventDefault(); closeDialog(null);
+    try { const n = (await act("import/peek", {url: a.dataset.dir})).peek; if (n.kind === "dir") webPick(n, folder); } catch (er) {}
+  });
+  const sel = await p;
+  if (!sel || !sel.length) return;
+  for (const f of sel) { const res = await act("import", {url: f.url, folder}); JOBS = [res.job].concat(JOBS); }
+  paintJobs(); toast(T(`${sel.length} téléchargement(s) lancé(s).`, `${sel.length} download(s) started.`));
 }
 
 /* ============================================================ DISK CARD */
@@ -968,7 +995,7 @@ async function diskCard(x) {
   const ro = !can("user");
   const vers = c.versions.map(v => `<tr><td>${esc(v.when.replace(/(\d+)\.(\d+)\.(\d+)$/, "$1:$2"))}</td><td class="num">${mb(v.bytes)}</td><td class="nowrap"><button class="btn" data-vd="${esc(v.id)}">${T("Télécharger","Download")}</button> <button class="btn needs-admin" data-vr="${esc(v.id)}">${T("Restaurer","Restore")}</button></td></tr>`).join("");
   const p = dialog("◘ " + x.name, `<div class="cardgrid">
-      <div class="titlebox">${c.shot ? `<img id="cShot" src="/api/shot?rel=${encodeURIComponent(c.rel)}&t=${Date.now()}" alt="">` : c.title ? `<canvas class="big" id="cTitle"></canvas><div class="mute">${T("Trouvé sur le disque : ", "Found on the disk: ")}${esc(c.title.file)}</div>` : `<div class="notitle">${T("Pas d'écran titre.<br>Ajoutez une photo de l'écran !", "No title screen.<br>Add a photo of the screen!")}</div>`}
+      <div class="titlebox">${c.shot ? `<img id="cShot" src="/api/shot?rel=${encodeURIComponent(c.rel)}&t=${Date.now()}" alt="">` : c.title ? `<canvas class="big" id="cTitle"></canvas><div class="mute"><span id="cTFile">${T("Trouvé sur le disque : ", "Found on the disk: ")}${esc(c.title.file)}</span>${c.titles.length > 1 ? ` <span class="nowrap"><button class="btn" id="cTPrev" title="${T("Image précédente trouvée sur le disque", "Previous picture found on the disk")}">◂</button> <span id="cTN"></span> <button class="btn" id="cTNext" title="${T("Autre image trouvée sur le disque. CoED retient votre choix.", "Another picture found on the disk. CoED remembers your pick.")}">${T("Autre image", "Other picture")} ▸</button></span>` : ""}</div>` : `<div class="notitle">${T("Pas d'écran titre.<br>Ajoutez une photo de l'écran !", "No title screen.<br>Add a photo of the screen!")}</div>`}
         <div class="toolbar" style="margin-top:6px"><button class="btn needs-user" id="cAddShot">${T("Capture…", "Screenshot…")}</button>${c.shot ? `<button class="btn needs-user" id="cDelShot">${T("Retirer", "Remove")}</button>` : ""}</div></div>
       <div>
         <p><button class="btn" id="cFav">${c.fav ? "★ " + T("Favori", "Favorite") : "☆ " + T("Ajouter aux favoris", "Add to favorites")}</button> ${c.favs > (c.fav ? 1 : 0) ? `<span class="mute">${T("aussi favori de ", "also a favorite of ")}${c.favs - (c.fav ? 1 : 0)}</span>` : ""}</p>
@@ -984,7 +1011,19 @@ async function diskCard(x) {
       <div class="toolbar" style="margin-top:6px"><button class="btn needs-user" id="cKeep">${T("Garder une version maintenant", "Keep a version now")}</button></div>
     </fieldset>`, [{label: "Catalog", value: "cat"}, {label:T("Fermer","Close"), primary:true, value:null}]);
   if (c.title && !c.shot) {
-    fetch("/api/extract?rel=" + encodeURIComponent(c.rel) + "&file=" + encodeURIComponent(c.title.file)).then(r => r.arrayBuffer()).then(b => { const cv = $("#cTitle"); if (cv) c.title.kind === "shr" ? drawSHR(cv, b, 32256) : drawHGR(cv, b); });
+    let ti = Math.max(0, c.titles.findIndex(t => t.file === c.title.file));
+    const show = save => {
+      const t = c.titles[ti] || c.title;
+      fetch("/api/extract?rel=" + encodeURIComponent(c.rel) + "&file=" + encodeURIComponent(t.file)).then(r => r.arrayBuffer()).then(b => { const cv = $("#cTitle"); if (cv) t.kind === "shr" ? drawSHR(cv, b, 32256) : drawHGR(cv, b); });
+      $("#cTFile").textContent = T("Trouvé sur le disque : ", "Found on the disk: ") + t.file;
+      if ($("#cTN")) $("#cTN").textContent = (ti + 1) + "/" + c.titles.length;
+      if (save && can("user")) act("title", {rel: c.rel, file: t.file}).catch(() => {});
+    };
+    show(false);
+    if ($("#cTNext")) {
+      $("#cTNext").onclick = () => { ti = (ti + 1) % c.titles.length; show(true); };
+      $("#cTPrev").onclick = () => { ti = (ti + c.titles.length - 1) % c.titles.length; show(true); };
+    }
   }
   const refresh = () => { closeDialog(null); LIB = null; loadLib().then(() => { if (TAB === "lib") { paintList(); } diskCard(libItems().find(y => y.rel === x.rel) || x); }); };
   $("#cFav").onclick = async () => { await act("fav", {rel: c.rel}); refresh(); };

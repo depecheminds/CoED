@@ -223,6 +223,57 @@ def _name_from(resp, url):
     return name[:120]
 
 
+class _Links(__import__("html.parser").parser.HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            for k, v in attrs:
+                if k == "href" and v:
+                    self.links.append(v)
+
+
+def peek(url):
+    """A file -> {"kind": "file"}; a web folder (an Asimov or archive.org
+    listing) -> {"kind": "dir", "dirs": [...], "files": [...]}"""
+    u = urllib.parse.urlparse(url.strip())
+    if u.scheme not in ("http", "https") or not u.hostname:
+        raise C.Bad("adresse http:// ou https:// seulement")
+    if _private(u.hostname):
+        raise C.Bad("adresse du réseau local refusée")
+    op = urllib.request.build_opener(_Redirects)
+    req = urllib.request.Request(url.strip(), headers={"User-Agent": "CoED/%s (Apple II disk share)" % C.VERSION})
+    with op.open(req, timeout=30) as r:
+        ctype = (r.headers.get("Content-Type") or "").lower()
+        if "html" not in ctype:
+            return {"kind": "file", "name": _name_from(r, url)}
+        base = r.geturl()
+        page = r.read(3 * 1024 * 1024).decode("utf-8", "replace")
+    p = _Links()
+    p.feed(page)
+    dirs, files, seen = [], [], set()
+    root = urllib.parse.urlparse(base)
+    for h in p.links:
+        full = urllib.parse.urljoin(base, h).split("#")[0]
+        f = urllib.parse.urlparse(full)
+        if f.scheme not in ("http", "https") or f.netloc != root.netloc or full in seen or "?" in full:
+            continue
+        seen.add(full)
+        name = urllib.parse.unquote(f.path.rstrip("/").rsplit("/", 1)[-1])
+        if not name or name in (".", ".."):
+            continue
+        if f.path.endswith("/"):
+            if f.path.startswith(root.path) and len(f.path) > len(root.path):
+                dirs.append({"name": name, "url": full})
+            continue
+        ext = os.path.splitext(name)[1][1:].lower()
+        if ext in IMPORT_EXT or ext in ("shk", "sdk", "bxy", "bny", "nib", "woz"):
+            files.append({"name": name, "url": full, "ok": ext in IMPORT_EXT})
+    return {"kind": "dir", "url": base, "dirs": dirs[:300], "files": files[:500]}
+
+
 def start_import(url, folder, user):
     u = urllib.parse.urlparse(url.strip())
     if u.scheme not in ("http", "https") or not u.hostname:
@@ -248,6 +299,8 @@ def _run_import(job, folder):
         op = urllib.request.build_opener(_Redirects)
         req = urllib.request.Request(job["url"], headers={"User-Agent": "CoED/%s (Apple II disk share)" % C.VERSION})
         with op.open(req, timeout=60) as r:
+            if "html" in (r.headers.get("Content-Type") or "").lower():
+                raise C.Bad("c'est une page web, pas un fichier")
             name = _name_from(r, job["url"])
             ext = os.path.splitext(name)[1][1:].lower()
             if ext in ("shk", "sdk", "bxy", "bny"):
@@ -569,27 +622,56 @@ def shot_file(rel):
     return p
 
 
-def find_title(path):
-    """A picture stored on the disk itself: a Super Hi-Res screen ($C1,
-    32 KB) or a Hi-Res page ($08 or BIN of 8 KB). Prefers names with
-    TITLE/LOGO/SPLASH/PIC. -> {"file": "/DIR/NAME", "kind": "shr"|"hgr"} or None."""
+def _boot_words(v, root):
+    """Names that the boot program mentions: the first *.SYSTEM file at the
+    root (ProDOS runs it at boot) and, for BASIC.SYSTEM, the STARTUP program.
+    Their bytes are scanned for words (high bit dropped), so a picture that
+    the boot program loads by name (BLOAD TITLE,A$2000) ranks first."""
+    words = set()
+    want = []
+    sys_files = [e for e in root if not e["dir"] and e["type"] == 0xFF and e["name"].upper().endswith(".SYSTEM")
+                 and e["name"].upper() != "PRODOS"]
+    if sys_files:
+        want.append(sys_files[0]["name"])
+        if sys_files[0]["name"].upper() == "BASIC.SYSTEM":
+            want += [e["name"] for e in root if not e["dir"] and e["name"].upper() == "STARTUP"]
+    for name in want:
+        try:
+            _e, data = v.read_file("/" + name)
+        except Exception:
+            continue
+        txt = bytes(c & 0x7F for c in data[:65536]).decode("latin-1").upper()
+        words.update(re.findall(r"[A-Z][A-Z0-9.]{0,14}", txt))
+    return words
+
+
+def find_titles(path):
+    """Pictures stored on the disk itself: Super Hi-Res screens ($C1, 32 KB)
+    and Hi-Res pages ($08, or BIN of 8 KB), best first. The picture that the
+    boot program loads by name comes first, then pictures at the root of the
+    disk, then names with TITLE/LOGO/SPLASH/INTRO/PIC, then the rest.
+    -> [{"file": "/DIR/NAME", "kind": "shr"|"hgr"}, ...] (at most 40)."""
     try:
         mt = os.path.getmtime(path)
     except OSError:
-        return None
+        return []
     hit = TITLES.get(path)
     if hit and hit[0] == mt:
         return hit[1]
-    best = None
+    found = []
     try:
         with prodos.Volume(path) as v:
-            todo = [("", 2, 0)]
-            while todo:
-                prefix, key, depth = todo.pop(0)
-                for e in v.entries(key):
+            root = v.entries(2)
+            boot = _boot_words(v, root)
+            todo = [("", 2, 0, root)]
+            n = 0
+            while todo and len(found) < 400:
+                prefix, key, depth, ents = todo.pop(0)
+                for e in (ents if ents is not None else v.entries(key)):
                     full = prefix + "/" + e["name"]
-                    if e["dir"] and depth < 2:
-                        todo.append((full, e["key"], depth + 1))
+                    if e["dir"]:
+                        if depth < 3:
+                            todo.append((full, e["key"], depth + 1, None))
                         continue
                     kind = None
                     if e["type"] == 0xC1 and e["eof"] == 32768:
@@ -598,14 +680,39 @@ def find_title(path):
                         kind = "hgr"
                     if not kind:
                         continue
-                    score = (2 if re.search(r"TITLE|LOGO|SPLASH|INTRO|PIC", e["name"].upper()) else 0) + (1 if kind == "shr" else 0)
-                    if best is None or score > best[0]:
-                        best = (score, {"file": full, "kind": kind})
+                    up = e["name"].upper()
+                    score = ((100 if up in boot else 0) + (20 if depth == 0 else 0)
+                             + (8 if re.search(r"TITLE|TITRE|LOGO|SPLASH|INTRO|PIC|PRES|MENU", up) else 0)
+                             + (1 if kind == "shr" else 0) - depth)
+                    found.append((-score, n, {"file": full, "kind": kind}))
+                    n += 1
     except Exception:
-        best = None
-    res = best and best[1]
+        found = []
+    res = [x[2] for x in sorted(found, key=lambda t: (t[0], t[1]))][:40]
     TITLES[path] = (mt, res)
     return res
+
+
+def find_title(path, rel=None):
+    """The picture shown on the disk card: the one picked by hand (meta
+    "title") if it is still on the disk, else the best guess."""
+    lst = find_titles(path)
+    want = rel and META.get(rel, {}).get("title")
+    if want:
+        for t in lst:
+            if t["file"] == want:
+                return t
+    return lst[0] if lst else None
+
+
+def set_title(rel, file):
+    with _mlock:
+        m = META.setdefault(rel, {})
+        if file:
+            m["title"] = str(file)[:200]
+        else:
+            m.pop("title", None)
+        _save_meta()
 
 
 def moved(old, new):
