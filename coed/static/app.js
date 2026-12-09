@@ -110,6 +110,10 @@ function paintLogo() {
 }
 fetch("mark.svg").then(r => r.ok ? r.text() : null).then(t => { if (t) { MARK = t; paintLogo(); } }).catch(() => {});
 function paintChrome() {
+  const v = ME.version || S.web || "";
+  $("#ver").textContent = v ? "v" + v : "";
+  $("#ver").title = T("Version de CoED (ACIM ", "CoED version (ACIM ") + (S.version || "?") + ")";
+  $("#sigver").textContent = v ? " · v" + v : "";
   const gs = localStorage.coedTheme === "gs";
   paintLogo();
   $("#logo").title = T("Changer de style", "Switch look");

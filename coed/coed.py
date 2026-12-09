@@ -30,7 +30,7 @@ import prodos
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.3"
+VERSION = "1.3.1"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -1132,7 +1132,8 @@ class Web(BaseHTTPRequestHandler):
         try:
             if path == "/api/whoami":
                 return self.send(200, {"user": REQ.user, "role": REQ.role, "accounts": ACCOUNTS.enabled,
-                                       "app": APP_NAME, "lang": REQ.lang, "home": getattr(REQ, "home", "")})
+                                       "app": APP_NAME, "lang": REQ.lang, "home": getattr(REQ, "home", ""),
+                                       "version": VERSION})
             if not path.startswith("/api/") and not path.startswith("/dl/"):
                 return self.static(path)
             if path == "/api/users":

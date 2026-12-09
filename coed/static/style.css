@@ -304,3 +304,8 @@ body.tgs #cNote { border:2px solid #000; }
   .cardgrid { grid-template-columns:1fr; }
   .nowbar { margin:0 0 6px; }
 }
+
+/* version number beside the logo, always visible */
+#ver { align-self:center; font-size:16px; line-height:20px; padding:0 10px 0 0; white-space:nowrap; opacity:.75; }
+body.t8 #ver { color:#000; }
+body.tgs #ver { color:#000; }
