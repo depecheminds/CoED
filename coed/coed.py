@@ -30,7 +30,7 @@ import prodos
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module

@@ -232,9 +232,12 @@ body { -webkit-tap-highlight-color:transparent; padding-left:env(safe-area-inset
 }
 
 /* iPad (portrait and landscape) and narrow windows */
-@media (max-width:1180px) {
+/* when the tabs and the buttons do not fit on one line: the tabs get their own row */
+@media (max-width:1700px) {
   #menubar nav { order:5; width:100%; overflow-x:auto; flex-wrap:nowrap; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
   #menubar nav::-webkit-scrollbar { display:none; }
+}
+@media (max-width:1180px) {
   .tree { width:230px; }
   #list th:nth-child(9), #list td:nth-child(9) { display:none; }
 }
@@ -309,3 +312,13 @@ body.tgs #cNote { border:2px solid #000; }
 #ver { align-self:center; font-size:16px; line-height:20px; padding:0 10px 0 0; white-space:nowrap; opacity:.75; }
 body.t8 #ver { color:#000; }
 body.tgs #ver { color:#000; }
+
+/* compact right side of the menu bar on computers, full words in the phone menu */
+#menubar .mb .short { display:none; }
+@media (min-width:641px) {
+  #menubar .mb .long { display:none; }
+  #menubar .mb .short { display:inline; }
+  #menubar nav button, #menubar .mb { padding-left:7px; padding-right:7px; }
+}
+body.t8 #menubar .mb.on#tipsBtn { background:#000; color:var(--fg); }
+body.tgs #menubar .mb.on#tipsBtn { background:#000; color:#fff; }

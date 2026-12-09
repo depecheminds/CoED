@@ -117,7 +117,8 @@ function paintChrome() {
   const gs = localStorage.coedTheme === "gs";
   paintLogo();
   $("#logo").title = T("Changer de style", "Switch look");
-  $("#themeBtn").textContent = gs ? T("Style 8-bit", "8-bit look") : T("STYLE IIGS", "IIGS LOOK");
+  const two = (long, short) => `<span class="long">${long}</span><span class="short">${short}</span>`;
+  $("#themeBtn").innerHTML = gs ? two(T("Style 8-bit", "8-bit look"), "//e") : two(T("STYLE IIGS", "IIGS LOOK"), "IIGS");
   $("#themeBtn").title = T("Écran vert d'Apple //e ou Finder du IIGS", "Apple //e green screen or IIGS Finder");
   const p = localStorage.coedPhos || "green";
   $("#phosBtn").textContent = {green: T("VERT","GREEN"), amber: T("AMBRE","AMBER"), white: T("BLANC","WHITE")}[p];
@@ -126,9 +127,11 @@ function paintChrome() {
   $("#langBtn").textContent = LANG === "fr" ? "EN" : "FR";
   $("#langBtn").title = LANG === "fr" ? "Switch to English" : "Passer en français";
   const tips = localStorage.coedTips !== "0";
-  $("#tipsBtn").textContent = tips ? T("? AIDE ON", "? TIPS ON") : T("? AIDE OFF", "? TIPS OFF");
+  $("#tipsBtn").innerHTML = two(tips ? T("? AIDE ON", "? TIPS ON") : T("? AIDE OFF", "? TIPS OFF"), "?");
+  $("#tipsBtn").classList.toggle("on", tips);
   $("#tipsBtn").title = T("Afficher ou masquer les explications", "Show or hide the explanations");
-  $("#userBtn").textContent = ME.user ? ME.user + " · " + T("Déconnexion", "Log out") : "";
+  $("#userBtn").innerHTML = ME.user ? two(esc(ME.user) + " · " + T("Déconnexion", "Log out"), esc(ME.user) + " ⏏") : "";
+  $("#userBtn").title = T("Se déconnecter", "Log out");
   $("#userBtn").classList.toggle("hidden", !ME.user);
   $$("[data-t]").forEach(el => el.textContent = {src: T("Source :", "Source:"), sharing: T("Partage :", "Sharing:"), writes: T("Écriture :", "Writes:")}[el.dataset.t]);
   $("#copyUrl").textContent = T("Copier", "Copy");
@@ -145,7 +148,8 @@ document.addEventListener("click", e => {
 });
 $("#tipsBtn").onclick = () => setTips(localStorage.coedTips === "0");
 $("#userBtn").onclick = async () => { await api("/api/logout", {}); location.reload(); };
-setInterval(() => { $("#clock").textContent = new Date().toLocaleTimeString(loc(), {hour:"2-digit", minute:"2-digit"}); }, 1000);
+const tick = () => { $("#clock").textContent = new Date().toLocaleTimeString(loc(), {hour:"2-digit", minute:"2-digit"}); };
+setInterval(tick, 1000); setTimeout(tick, 50);
 
 /* ------------------------------------------------------------ tabs */
 function tabs() {
