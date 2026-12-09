@@ -182,7 +182,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.9.0: control panel on http://192.168.x.x:8272/
+CoED 1.9.1: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -307,7 +307,7 @@ On the Apple II, start the compilation: ProDOS 2.4 opens Bitsy Bye on a list of 
 
 <p align="center"><img src="docs/screenshots/en-gs-guide.png" width="80%" alt="The first start guide, ticked live"></p>
 
-The day the card arrives, open the **CoGS card** tab (or click *Card on its way? First start guide* under the counters). Six steps take you from the box to the first game: install the card, Wi-Fi (2.4 GHz only), this NAS as the source, the first game, the firmware, backups. **The ticks appear by themselves**: CoED sees the card's first request (with its firmware version), then its first disk read, and compares the firmware with the latest on a2cogs.com. The page refreshes every 5 seconds, so you can leave it open on a laptop next to the Apple II. The key names come from the card's own screens; the a2cogs.com manual stays the reference.
+The day the card arrives, open the **CoGS card** tab (or click *Card on its way? First start guide* under the counters). Seven steps take you from the box to the first game: install the card (slot 7, Ethernet jack toward the keyboard), set the IIGS slot to Your Card, join the network (2.4 GHz Wi-Fi or Ethernet), this NAS as the source, the first game, the firmware, backups. They follow the CoGS owner's manual. **The ticks appear by themselves**: CoED sees the card's first request (with its firmware version), then its first disk read, and compares the firmware with the latest on a2cogs.com. The page refreshes every 5 seconds, so you can leave it open on a laptop next to the Apple II.
 
 ### 5.8 Automatic backup (1.9)
 

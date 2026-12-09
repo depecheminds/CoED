@@ -182,7 +182,7 @@ DSM **construit l'image** (une à trois minutes la première fois : Python, ffmp
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.9.0: control panel on http://192.168.x.x:8272/
+CoED 1.9.1: control panel on http://192.168.x.x:8272/
 ```
 
 Ouvrez **`http://IP-du-NAS:8272/`** dans un navigateur. CoED est là. 🎉
@@ -307,7 +307,7 @@ Sur l'Apple II, démarrez la compilation : ProDOS 2.4 ouvre Bitsy Bye sur une li
 
 <p align="center"><img src="docs/screenshots/fr-gs-guide.png" width="80%" alt="Le guide de premier démarrage, coché en direct"></p>
 
-Le jour où la carte arrive, ouvrez l'onglet **Carte CoGS** (ou cliquez *La carte arrive ? Guide de premier démarrage* sous les compteurs). Six étapes mènent du carton au premier jeu : installer la carte, le Wi-Fi (2,4 GHz seulement), ce NAS comme source, le premier jeu, le firmware, les sauvegardes. **Les coches se mettent toutes seules** : CoED voit la première requête de la carte (avec sa version de firmware), puis sa première lecture de disque, et compare le firmware avec le dernier publié sur a2cogs.com. La page se rafraîchit toutes les 5 secondes : laissez-la ouverte sur un portable à côté de l'Apple II. Les noms de touches viennent des écrans de la carte ; le manuel d'a2cogs.com reste la référence.
+Le jour où la carte arrive, ouvrez l'onglet **Carte CoGS** (ou cliquez *La carte arrive ? Guide de premier démarrage* sous les compteurs). Sept étapes mènent du carton au premier jeu : installer la carte (slot 7, prise Ethernet vers le clavier), régler le slot du IIGS sur Your Card, rejoindre le réseau (Wi-Fi 2,4 GHz ou Ethernet), ce NAS comme source, le premier jeu, le firmware, les sauvegardes. Elles suivent le manuel de la carte CoGS. **Les coches se mettent toutes seules** : CoED voit la première requête de la carte (avec sa version de firmware), puis sa première lecture de disque, et compare le firmware avec le dernier publié sur a2cogs.com. La page se rafraîchit toutes les 5 secondes : laissez-la ouverte sur un portable à côté de l'Apple II.
 
 ### 5.8 Sauvegarde automatique (1.9)
 
