@@ -126,7 +126,7 @@ On this GitHub page: green **Code** button > **Download ZIP**. Unzip it on your 
 
 ### 4.2 Create the folders (File Station)
 
-1. In the shared folder **docker**, create a folder **coed**, and inside it a folder **data**.
+1. In the shared folder **docker**, create a folder **coed**, and inside it a folder **cache**.
 2. Copy into `docker/coed` everything from the ZIP: `Dockerfile`, `docker-compose.yml`, `avahi-publish` (no extension, keep it as is) and the whole **coed** folder.
 3. Create (or choose) the folder that will hold your Apple II files, for example `retro/Disk Images`, and a folder `retro/CoGS Catalog Local` (it can stay empty).
 4. **Find the real paths**: right-click each folder > **Properties**. The *Location* line shows something like `/volume1/retro/Disk Images`. Write these down. **Upper and lower case matter**: `Retro` is not `retro`.
@@ -138,7 +138,7 @@ docker/coed/
 ├── Dockerfile
 ├── docker-compose.yml
 ├── avahi-publish
-├── data/
+├── cache/
 └── coed/
     ├── run.py  coed.py  auth.py  prodos.py
     └── static/
@@ -152,7 +152,7 @@ Open `docker-compose.yml` with a text editor (on your computer before copying, o
     volumes:
       - /volume1/retro/Disk Images:/disks          # ← your library
       - /volume1/retro/CoGS Catalog Local:/local   # ← Catalog Local (may stay empty)
-      - /volume1/docker/coed/data:/cache           # ← CoED data and conversion cache
+      - /volume1/docker/coed/cache:/cache           # ← CoED data and conversion cache
 ```
 
 Spaces in folder names are fine. Also set `TZ=` to your time zone (`Europe/Paris`, `America/New_York`…) and, if you like, `COGS_NAME=` (the name the card shows when it scans).
@@ -180,11 +180,18 @@ Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
 
 ### 4.6 Coming from the ACIM kit
 
-If you already run the earlier `acim` project (same ACIM, without CoED): both use port 8271, so only one may run.
+If the `acim` project is already running (the same ACIM, without CoED): both use port 8271, only one can run.
 
-1. Container Manager > **Project** > `acim` > **Action** > **Stop**, then **Delete** (this deletes the container, not your disk images).
-2. Follow 4.2 to 4.5. In `docker-compose.yml` use the **same** left-hand paths you had in the old one. You can even keep the old cache folder (`/volume1/docker/acim/cache:/cache`), so conversions are not redone.
-3. Your categories and Writable setting live in `.cim-text.cfg` inside your library, so they carry over untouched.
+1. Container Manager > **Project** > `acim` > **Action** > **Stop**, then **Delete**. This deletes the container, not your disk images.
+2. Follow 4.2 to 4.5. In `docker-compose.yml` use the **same** left-hand paths for `/disks` and `/local`. For `/cache`, use the new `/volume1/docker/coed/cache` folder (step 4.2), **not** the old `docker/acim/cache`.
+3. Your categories and the write setting live in `.cim-text.cfg`, inside your library: they are kept as they are.
+
+> ⚠️ **Careful with the `docker/acim` folder.** If you also tick the deletion of its folder when deleting the project (or delete it in File Station), its `cache` subfolder goes with it. Two consequences:
+>
+> * a `docker-compose.yml` that still points at `/volume1/docker/acim/cache` no longer starts. Container Manager shows **"Bind mount failed: '/volume1/docker/acim/cache' does not exist"**. Fix: create `docker/coed/cache`, put `/volume1/docker/coed/cache:/cache` in `docker-compose.yml`, then **Project** > `coed` > **Build**;
+> * if you had already created CoED accounts while using that cache, they were in `docker/acim/cache/coed/users.json` and are gone. Create them again: CoED starts in "no account, LAN only" mode, or use `COED_ADMIN=name:password`. Conversions (sound, pictures) are simply redone by themselves at start.
+>
+> To keep everything, copy `docker/acim/cache` to `docker/coed/cache` **before** deleting the old folder.
 
 ---
 
@@ -207,10 +214,10 @@ If you already run the earlier `acim` project (same ACIM, without CoED): both us
 | **User** | Browse, download, play, view, CATALOG, plus **add**: upload, create a blank disk, snapshot, new folder. Cannot delete or overwrite. |
 | **Guest** | Browse, download, play, view and CATALOG only. |
 
-* Passwords are stored salted and hashed (PBKDF2-SHA256, 200,000 rounds) in `data/coed/users.json`, never in clear.
+* Passwords are stored salted and hashed (PBKDF2-SHA256, 200,000 rounds) in `cache/coed/users.json`, never in clear.
 * Sessions last 30 days. Changing a password logs out that account everywhere.
 * After 8 wrong passwords from one address, logins from it pause for 5 minutes.
-* Forgot the only admin password? Stop the project, delete `data/coed/users.json`, start again: CoED is back to "no account, LAN only".
+* Forgot the only admin password? Stop the project, delete `cache/coed/users.json`, start again: CoED is back to "no account, LAN only".
 * `COED_ADMIN=name:password` in `docker-compose.yml` creates a first admin automatically when there is no account yet.
 
 ![Accounts](docs/screenshots/en-gs-users.png)
@@ -283,7 +290,7 @@ Each screen opens with a short explanation (the `? TIPS` button hides them once 
 ## 9. Troubleshooting
 
 **"Bind mount failed: … does not exist" when creating the project**
-The left part of a `volumes:` line does not match a real folder. Check it with File Station > right-click > Properties > *Location*, copy it exactly (case matters, `/volume1/Retro` ≠ `/volume1/retro`), create the folder if it does not exist, then Project > `coed` > **Build** again.
+The left part of a `volumes:` line does not match a real folder. Check it with File Station > right-click > Properties > *Location*, copy it exactly (case matters, `/volume1/Retro` ≠ `/volume1/retro`), create the folder if it does not exist, then Project > `coed` > **Build** again. If the missing folder is `/volume1/docker/acim/cache`, you deleted the old ACIM project folder: see the warning in [4.6](#46-coming-from-the-acim-kit).
 
 **"port is already allocated" / CoED log says "cannot listen on port"**
 Another container (often the old `acim` project) or a DSM service already uses 8271 or 8272. Stop the old project, or change `COGS_PORT` / `COED_PORT`.
@@ -313,7 +320,7 @@ They convert one at a time in the background; the status bar shows *Converting:*
 
 ## 10. Updating, other machines, settings reference
 
-**Update CoED and ACIM**: download the new ZIP, replace the files in `docker/coed` (keep `data/` and your `docker-compose.yml`), then Container Manager > **Project** > `coed` > **Action** > **Stop**, **Image** > delete `coed:local`, **Project** > `coed` > **Build**.
+**Update CoED and ACIM**: download the new ZIP, replace the files in `docker/coed` (keep `cache/` and your `docker-compose.yml`), then Container Manager > **Project** > `coed` > **Action** > **Stop**, **Image** > delete `coed:local`, **Project** > `coed` > **Build**.
 
 **Which ACIM do I get? A pinned one.** The Dockerfile does not take "whatever is on GitHub today". It names one exact version of ACIM (a *commit*, the long code after `ACIM_REF=`) and the SHA-256 fingerprint of each file. Why:
 

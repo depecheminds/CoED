@@ -23,4 +23,4 @@ services:
     volumes:
       - /volume1/retro/Disk Images:/disks          # your .po / .2mg / .hdv, music, pictures
       - /volume1/retro/CoGS Catalog Local:/local   # CoGS Catalog Local R/W (can stay empty)
-      - /volume1/docker/coed/data:/cache           # conversions cache, CoED accounts
+      - /volume1/docker/coed/cache:/cache           # conversions cache, CoED accounts
