@@ -204,6 +204,21 @@ If the `acim` project is already running (the same ACIM, without CoED): both use
 
 ![New ProDOS disk](docs/screenshots/en-gs-newdisk.png)
 
+### 5.1 On iPhone and iPad
+
+CoED also has a layout made for touch screens. Nothing to install and nothing to set: open the same address (`http://NAS-IP:8272/`, or your Tailscale / HTTPS address from section 7) in Safari, and the page adapts by itself. The computer layout is unchanged.
+
+<p align="center">
+<img src="docs/screenshots/m-en-iphone-8-lib.png" width="24%" alt="iPhone, 8-bit look"> <img src="docs/screenshots/m-en-iphone-gs-newdisk.png" width="24%" alt="iPhone, IIGS look, new disk"> <img src="docs/screenshots/m-en-iphone-8-menu.png" width="24%" alt="iPhone, the ≡ menu">
+</p>
+<p align="center"><img src="docs/screenshots/m-en-ipad-gs-lib.png" width="60%" alt="iPad, IIGS look"></p>
+
+* **iPhone**: the tabs scroll sideways under the logo; the **≡** button holds tips, language, phosphor color, look and log out. Tap a disk: its actions (Catalog, Download, Snapshot…) appear in a bar at the bottom of the screen. Tips fold to three lines: tap one to read it all.
+* **iPad**: same layout as on a computer, with bigger touch targets and fewer columns in portrait.
+* **Upload from the iPhone or iPad**: **Upload…** opens the iOS menu: *Photo Library* (pictures become Super Hi-Res for the IIGS), *Take Photo*, or *Choose File* for the Files app (disk images, music, AirDrop downloads…). Drag and drop is not needed.
+* **Put CoED on the Home Screen**: in Safari, **Share** button > **Add to Home Screen**. You get the ED icon, and CoED opens full screen like an app, without Safari's bars.
+* Double-click does not exist on a touch screen: tap, then use the bottom bar.
+
 ---
 
 ## 6. Accounts and roles

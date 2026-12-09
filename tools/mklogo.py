@@ -229,6 +229,10 @@ def main():
         open(os.path.join(a.out, fn + ".svg"), "w").write(svg(ic, iw, ih, theme, pad=0, unit=4, title=name, rounded=True))
         png(ic, iw, ih, theme, os.path.join(a.out, fn + "-512.png"), pad=0, unit=16, rounded=True)
     png(ic, iw, ih, "dark", os.path.join(a.out, "favicon-32.png"), pad=0, unit=1)
+    # home-screen icons (iPhone/iPad, Android): square, the system rounds them
+    png(ic, iw, ih, "dark", os.path.join(a.out, "apple-touch-icon.png"), pad=2, unit=5)
+    png(ic, iw, ih, "dark", os.path.join(a.out, "icon-192.png"), pad=0, unit=6)
+    png(ic, iw, ih, "dark", os.path.join(a.out, "icon-square-512.png"), pad=0, unit=16)
     open(os.path.join(a.out, "favicon.svg"), "w").write(svg(ic, iw, ih, "dark", pad=0, unit=1, title=name))
     # signed variants, and the README banner (signed, on black)
     sc, sw, sh = signed(glyphs, cells, w, h)

@@ -204,6 +204,21 @@ Si le projet `acim` tourne déjà (le même ACIM, sans CoED) : les deux utilisen
 
 ![Nouvelle image ProDOS](docs/screenshots/fr-gs-newdisk.png)
 
+### 5.1 Sur iPhone et iPad
+
+CoED a aussi une mise en page faite pour les écrans tactiles. Rien à installer, rien à régler : ouvrez la même adresse (`http://IP-du-NAS:8272/`, ou votre adresse Tailscale / HTTPS de la section 7) dans Safari, et la page s'adapte toute seule. L'affichage sur ordinateur ne change pas.
+
+<p align="center">
+<img src="docs/screenshots/m-fr-iphone-8-lib.png" width="24%" alt="iPhone, style 8-bit"> <img src="docs/screenshots/m-fr-iphone-gs-newdisk.png" width="24%" alt="iPhone, style IIGS, nouveau disque"> <img src="docs/screenshots/m-fr-iphone-8-menu.png" width="24%" alt="iPhone, le menu ≡">
+</p>
+<p align="center"><img src="docs/screenshots/m-fr-ipad-gs-lib.png" width="60%" alt="iPad, style IIGS"></p>
+
+* **iPhone** : les onglets défilent de côté sous le logo ; le bouton **≡** regroupe l'aide, la langue, la couleur du phosphore, le style et la déconnexion. Touchez un disque : ses actions (Catalog, Télécharger, Instantané…) apparaissent dans une barre en bas de l'écran. Les explications se replient sur trois lignes : touchez-en une pour la lire en entier.
+* **iPad** : la même mise en page que sur ordinateur, avec des zones à toucher plus grandes et moins de colonnes en portrait.
+* **Envoyer depuis l'iPhone ou l'iPad** : **Importer…** ouvre le menu d'iOS : *Photothèque* (les photos deviennent des images Super Hi-Res pour le IIGS), *Prendre une photo*, ou *Choisir un fichier* pour l'app Fichiers (images disque, musique, téléchargements AirDrop…). Pas besoin de glisser-déposer.
+* **Mettre CoED sur l'écran d'accueil** : dans Safari, bouton **Partager** > **Sur l'écran d'accueil**. Vous obtenez l'icône ED, et CoED s'ouvre en plein écran comme une app, sans les barres de Safari.
+* Le double-clic n'existe pas sur un écran tactile : touchez, puis utilisez la barre du bas.
+
 ---
 
 ## 6. Comptes et rôles

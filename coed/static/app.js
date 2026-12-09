@@ -134,6 +134,11 @@ $("#themeBtn").onclick = () => setTheme(localStorage.coedTheme === "gs" ? "8" : 
 $("#logo").onclick = () => setTheme(localStorage.coedTheme === "gs" ? "8" : "gs");
 $("#phosBtn").onclick = () => setPhos(PHOS[(PHOS.indexOf(localStorage.coedPhos || "green") + 1) % 3]);
 $("#langBtn").onclick = () => setLang(LANG === "fr" ? "en" : "fr");
+$("#moreBtn").onclick = e => { e.stopPropagation(); $("#menubar").classList.toggle("open"); };
+document.addEventListener("click", e => {
+  if (!e.target.closest("#moreBtn")) $("#menubar").classList.remove("open");
+  const t = e.target.closest(".tip"); if (t && !e.target.closest("button, a, input")) t.classList.toggle("open");   // phone: tap a tip to read it all
+});
 $("#tipsBtn").onclick = () => setTips(localStorage.coedTips === "0");
 $("#userBtn").onclick = async () => { await api("/api/logout", {}); location.reload(); };
 setInterval(() => { $("#clock").textContent = new Date().toLocaleTimeString(loc(), {hour:"2-digit", minute:"2-digit"}); }, 1000);
@@ -273,8 +278,8 @@ const under = (f, cur) => !cur || f === cur || f.startsWith(cur + "/");
 async function showLib() {
   if (!LIB) await loadLib();
   $("#main").innerHTML = win("w-lib", T("Bibliothèque", "Library") + "  ·  " + (S.root || ""), `
-    ${tip(`Voici le dossier que la carte CoGS voit sur ce NAS. Chaque <b>image disque</b> (.po, .2mg, .hdv, en ordre ProDOS, 32 Mo maximum) apparaît sur l'Apple II dans Browse Disks, touche ${kbd("Y")}. Un <b>B</b> veut dire qu'elle démarre toute seule. Double-cliquez une image pour lire son <b>CATALOG</b>. Glissez des fichiers depuis votre ordinateur sur la liste ou sur un dossier pour les envoyer.`,
-          `This is the folder the CoGS card sees on this NAS. Every <b>disk image</b> (.po, .2mg, .hdv, ProDOS order, 32 MB max) shows up on the Apple II in Browse Disks, key ${kbd("Y")}. A <b>B</b> means it boots by itself. Double-click an image to read its <b>CATALOG</b>. Drag files from your computer onto the list or onto a folder to upload them.`)}
+    ${tip(`Voici le dossier que la carte CoGS voit sur ce NAS. Chaque <b>image disque</b> (.po, .2mg, .hdv, en ordre ProDOS, 32 Mo maximum) apparaît sur l'Apple II dans Browse Disks, touche ${kbd("Y")}. Un <b>B</b> veut dire qu'elle démarre toute seule. <span class="mouse-only">Double-cliquez une image pour lire son <b>CATALOG</b>. Glissez des fichiers depuis votre ordinateur sur la liste ou sur un dossier pour les envoyer.</span><span class="touch-only">Touchez une image, puis <b>Catalog</b> dans la barre du bas pour lire ses fichiers. <b>Importer…</b> ouvre Photos ou Fichiers pour envoyer depuis l'iPhone ou l'iPad.</span>`,
+          `This is the folder the CoGS card sees on this NAS. Every <b>disk image</b> (.po, .2mg, .hdv, ProDOS order, 32 MB max) shows up on the Apple II in Browse Disks, key ${kbd("Y")}. A <b>B</b> means it boots by itself. <span class="mouse-only">Double-click an image to read its <b>CATALOG</b>. Drag files from your computer onto the list or onto a folder to upload them.</span><span class="touch-only">Tap an image, then <b>Catalog</b> in the bottom bar to read its files. <b>Upload…</b> opens Photos or Files to send from the iPhone or iPad.</span>`)}
     <div class="toolbar">
       <button class="btn needs-user" id="bNew" title="${T("Créer un disque ProDOS vierge et formaté", "Create a blank, formatted ProDOS disk")}">${T("Nouvelle image ProDOS", "New ProDOS disk")}</button>
       <button class="btn needs-user" id="bUp" title="${T("Envoyer des fichiers depuis cet ordinateur", "Upload files from this computer")}">${T("Importer…", "Upload…")}</button>

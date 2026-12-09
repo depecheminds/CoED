@@ -29,7 +29,7 @@ import prodos
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.1"
+VERSION = "1.2"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -999,6 +999,8 @@ class Web(BaseHTTPRequestHandler):
         ctype = mimetypes.guess_type(p)[0] or "application/octet-stream"
         if p.endswith(".ttf"):
             ctype = "font/ttf"
+        elif p.endswith(".webmanifest"):
+            ctype = "application/manifest+json"
         with open(p, "rb") as f:
             data = f.read()
         if ctype.startswith("text/"):
