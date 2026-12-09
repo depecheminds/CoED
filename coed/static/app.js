@@ -231,6 +231,9 @@ function paintUpdates() {
   if (W.fw_old) bits.push(T(`firmware ${W.fw_latest} pour la carte`, `card firmware ${W.fw_latest}`));
   if (lc.checked && !lc.error && !lc.uptodate && !lc.stale) bits.push(T("nouveautés sur a2cogs", "new on a2cogs"));
   el.textContent = bits.length && can("admin") ? "★ " + bits.join(" · ") : "";
+  const g = $("#sGuide");
+  if (g) { g.innerHTML = (W.cards || []).length ? "" : `☞ <a href="#" id="sGuideA">${T("La carte arrive ? Guide de premier démarrage", "Card on its way? First start guide")}</a>`;
+           if ($("#sGuideA")) $("#sGuideA").onclick = e => { e.preventDefault(); go("card"); }; }
   el.title = T("Rien n'est installé automatiquement. Voir « Mettre à jour » dans le README : reconstruire l'image Docker.",
                "Nothing is installed automatically. See \"Updating\" in the README: rebuild the Docker image.");
   el.onclick = () => window.open(LANG === "fr" ? "https://github.com/depecheminds/CoED/blob/main/LISEZMOI.md#10-mise-%C3%A0-jour-autres-machines-r%C3%A9glages"
@@ -311,6 +314,7 @@ async function showLib() {
       <select id="kind" title="${T("Filtrer par type", "Filter by kind")}">${[["all",T("Tout","All")],["fav",T("★ Favoris","★ Favorites")],["plays",T("▶ Les plus joués","▶ Most played")],["recent",T("⏱ Derniers lancés","⏱ Last played")],["disk",T("Disques","Disks")],["audio",T("Sons","Sound")],["picture",T("Images","Pictures")],["other",T("Ignorés","Skipped")]].map(([k,l]) => `<option value="${k}" ${k===KIND?"selected":""}>${l}</option>`).join("")}</select>
       <button class="btn" id="bMos" title="${T("Afficher les disques en mosaïque de jaquettes, ou en liste", "Show the disks as a wall of box covers, or as a list")}">${MOSAIC ? "☰ " + T("Liste", "List") : "▦ " + T("Mosaïque", "Mosaic")}</button>
       <button class="btn" id="bScan" title="${T("Relire le dossier maintenant (ACIM le fait seul toutes les 3 s)", "Read the folder again now (ACIM does it by itself every 3 s)")}">${T("Rescanner", "Rescan")}</button>
+      <button class="btn needs-admin" id="bBak" title="${T("Copier automatiquement les disques modifiés par la carte vers un dossier de sauvegarde", "Copy the disks the card changes into a backup folder, automatically")}">${T("Sauvegarde…", "Backup…")}</button>
       <button class="btn needs-admin" id="bTrash" title="${T("Ce que vous avez supprimé, récupérable", "What you deleted, still recoverable")}">${T("Corbeille", "Trash")}${S.trash ? " (" + S.trash + ")" : ""}</button>
     </div>
     <div id="jobs"></div>
@@ -323,7 +327,7 @@ async function showLib() {
       `The <span class="chip on">][</span> chip marks the folders the card shows as <b>categories</b> (Categories tab). Light <span class="led r"></span> green: the card is reading that disk; <span class="led w"></span> amber: it is writing to it.`)}</p>`);
   $("#bNew").onclick = newDisk; $("#bUp").onclick = () => pickUpload(CUR); $("#bDir").onclick = newFolder; $("#bWeb").onclick = webImport; $("#bMos").onclick = () => { MOSAIC = !MOSAIC; localStorage.coedMosaic = MOSAIC ? 1 : ""; showLib(); }; $("#bAsi").onclick = asimov; $("#bTidy").onclick = tidyUp; $("#bComp").onclick = compileDisk;
   $("#bScan").onclick = async () => { await act("rescan").catch(() => {}); LIB = null; await showLib(); refreshStatus(); };
-  $("#bTrash").onclick = showTrash;
+  $("#bTrash").onclick = showTrash; $("#bBak").onclick = backupDialog;
   $("#q").oninput = e => { Q = e.target.value; paintList(); };
   $("#kind").onchange = e => { KIND = e.target.value; paintList(); };
   paintTree(); paintList(); paintSel(); paintNow(); paintJobs();
@@ -1294,7 +1298,8 @@ function localChkHtml() {
 }
 function bindLocChk() { if ($("#locChkB")) $("#locChkB").onclick = e => watchCheck(e.target); }
 function showCard() {
-  $("#main").innerHTML = win("w-card", T("Brancher la carte CoGS sur ce partage", "Point the CoGS card at this share"), `<div class="help">
+  $("#main").innerHTML = win("w-guide", T("Premier démarrage de la carte CoGS", "First start of the CoGS card"), `<div class="help" id="guide">${guideHtml()}</div>`) +
+    win("w-card", T("Brancher la carte CoGS sur ce partage", "Point the CoGS card at this share"), `<div class="help">
     <div id="fwBox">${fwHtml()}</div>
     <p><b>${T("▶ En ce moment sur le IIGS", "▶ Now on the IIGS")}</b></p><p id="nowFull"></p>
     <p>${T("Adresse à donner à la carte :", "Address for the card:")} <b>${esc(S.url || "")}</b> · Bonjour : <b>${esc(S.name || "")}</b> (${esc(S.bonjour || "")})</p>
@@ -1319,6 +1324,95 @@ function showCard() {
   </div>`);
   bindFw();
   paintNow();
+  bindGuide();
+  clearInterval(GUIDE_T);
+  GUIDE_T = setInterval(async () => {
+    if (TAB !== "card" || !$("#guide")) return clearInterval(GUIDE_T);
+    if (dlgResolve) return;
+    try { S = await api("/api/status"); } catch (e) { return; }
+    const open = $$("#guide details[open]").map(d => d.dataset.s);
+    $("#guide").innerHTML = guideHtml(open); bindGuide(); paintUpdates();
+  }, 5000);
+}
+
+/* ============================================================ FIRST START GUIDE */
+/* Six steps from the box to the first game, each ticked by what CoED sees:
+   the card's first request, its first disk read, its firmware. */
+let GUIDE_T = null;
+function guideSteps() {
+  const W = S.watch || {}, cards = W.cards || [], c = cards[0], B = S.backup || {};
+  const lr = S.lastread, name = esc(S.name || "CoGS NAS");
+  const link = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+  const manual = link("https://a2cogs.com", "a2cogs.com");
+  return [
+    {k: "install", done: !!c, title: T("Installer la carte", "Install the card"),
+     body: T(`Apple II <b>éteint et débranché</b>. Touchez une partie métallique pour décharger l'électricité statique, puis enfoncez la carte bien droite dans un slot libre, composants vers la droite comme les autres cartes. Le manuel sur ${manual} indique le slot conseillé selon votre machine. Rebranchez et allumez.`,
+             `Apple II <b>off and unplugged</b>. Touch something metal to discharge static, then push the card straight into a free slot, parts facing the same way as the other cards. The manual on ${manual} gives the recommended slot for your machine. Plug back in and power on.`)},
+    {k: "wifi", done: !!c, title: T("Wi-Fi", "Wi-Fi"),
+     body: T(`Allumez en tenant ${kbd("M")} pour ouvrir <b>CoGS Config</b> (sur le IIGS aussi : Tableau de bord, ou ${kbd("Ctrl")}-${kbd("⌘")}-${kbd("Esc")} puis Config Console). Lancez le <b>scan</b>, choisissez votre réseau, tapez le mot de passe, faites le test de connexion. La carte n'a que le Wi-Fi <b>2,4 GHz</b> : si votre box a deux réseaux, prenez celui en 2,4 GHz. Elle doit être sur le <b>même réseau</b> que le NAS. Réglez aussi le fuseau horaire.`,
+             `Power on holding ${kbd("M")} to open <b>CoGS Config</b> (on the IIGS also: Control Panel, or ${kbd("Ctrl")}-${kbd("⌘")}-${kbd("Esc")} then Config Console). Run the <b>scan</b>, pick your network, type the password, run the connection test. The card only does <b>2.4 GHz</b> Wi-Fi: if your router has two networks, pick the 2.4 GHz one. It must be on the <b>same network</b> as the NAS. Set the time zone too.`)},
+    {k: "source", done: !!c, title: T("Ce NAS comme source", "This NAS as the source"),
+     live: c ? T(`✓ Carte vue : ${esc(c.id || c.ip)}, firmware ${esc(c.fw || "?")}, le ${dt(c.seen)}`, `✓ Card seen: ${esc(c.id || c.ip)}, firmware ${esc(c.fw || "?")}, on ${dt(c.seen)}`)
+               : (S.sharing ? T("En attente de la carte… (cette page se met à jour toute seule)", "Waiting for the card… (this page updates by itself)")
+                            : `<span class="warnc">${T("Le partage est ARRÊTÉ : allumez-le en haut de la page.", "Sharing is OFF: turn it on at the top of the page.")}</span>`),
+     body: T(`Dans CoGS Config, ${kbd("7")} <b>Image/Audio Source</b>, puis ${kbd("S")} : choisissez « ${name} ». Puis ${kbd("T")} (disques, sons, images et Catalogue Local) ou ${kbd("B")}. Si ${kbd("S")} ne trouve rien, tapez <b>${esc(S.url || "")}</b> avec ${kbd("D")}.`,
+             `In CoGS Config, ${kbd("7")} <b>Image/Audio Source</b>, then ${kbd("S")}: pick “${name}”. Then ${kbd("T")} (disks, audio, pictures and Catalog Local) or ${kbd("B")}. If ${kbd("S")} finds nothing, type <b>${esc(S.url || "")}</b> with ${kbd("D")}.`)},
+    {k: "boot", done: !!lr || S.played > 0, title: T("Premier jeu", "First game"),
+     live: lr ? T(`✓ La carte a lu « ${esc(lr.rel)} » le ${dt(lr.at)}`, `✓ The card read “${esc(lr.rel)}” on ${dt(lr.at)}`) : "",
+     body: T(`<b>Browse Disks</b>, puis ${kbd("Y")} : vos catégories (ou ${kbd("A")} : tout de A à Z). Choisissez un disque marqué B (il démarre tout seul) et lancez-le. ${S.bootable ? `Vous en avez ${S.bootable}.` : `<span class="warnc">Aucun disque démarrable pour l'instant : importez-en un (onglet Disques, Asimov…).</span>`}`,
+             `<b>Browse Disks</b>, then ${kbd("Y")}: your categories (or ${kbd("A")}: everything A to Z). Pick a disk marked B (it boots by itself) and start it. ${S.bootable ? `You have ${S.bootable}.` : `<span class="warnc">No bootable disk yet: import one (Disks tab, Asimov…).</span>`}`)},
+    {k: "fw", done: !!c && !W.fw_old, title: T("Firmware à jour", "Firmware up to date"),
+     live: c ? (W.fw_old ? `<span class="warnc">★ ${T(`${esc(c.fw)} sur la carte, ${esc(W.fw_latest)} disponible`, `${esc(c.fw)} on the card, ${esc(W.fw_latest)} available`)}</span>` : T(`✓ ${esc(c.fw)}, la dernière version connue (${esc(W.fw_latest || "?")})`, `✓ ${esc(c.fw)}, the latest known (${esc(W.fw_latest || "?")})`)) : "",
+     body: T(`CoED compare la version de la carte avec la dernière publiée sur a2cogs.com. Pour mettre à jour : CoGS Config, ${kbd("0")} <b>About / Update</b>, ${kbd("U")}, choisissez la version, ${kbd("Return")}. Ne coupez pas le courant pendant la mise à jour.`,
+             `CoED compares the card's version with the latest published on a2cogs.com. To update: CoGS Config, ${kbd("0")} <b>About / Update</b>, ${kbd("U")}, pick the version, ${kbd("Return")}. Do not cut the power during the update.`)},
+    {k: "backup", done: !!B.on, title: T("Sauvegardes automatiques", "Automatic backups"),
+     live: B.on ? T(`✓ Activées vers ${esc(B.dir)}`, `✓ On, into ${esc(B.dir)}`) : "",
+     body: T(`Vos parties sauvegardées et vos scores vivent dans les images disque. Activez la sauvegarde : CoED copie chaque disque modifié par la carte dans un dossier que Hyper Backup peut garder. <button class="btn needs-admin" data-gb>Sauvegarde…</button>`,
+             `Your saved games and high scores live in the disk images. Turn on backups: CoED copies each disk the card changes into a folder Hyper Backup can keep. <button class="btn needs-admin" data-gb>Backup…</button>`)},
+  ];
+}
+function guideHtml(open) {
+  const st = guideSteps();
+  const next = st.findIndex(x => !x.done);
+  const n = st.filter(x => x.done).length;
+  return `<p>${n === st.length ? `<b>${T("Tout est prêt. Bon jeu !", "All set. Have fun!")}</b>` : T(`<b>${n} / ${st.length}</b> étapes faites. Les coches se mettent toutes seules quand CoED voit la carte.`, `<b>${n} / ${st.length}</b> steps done. The ticks appear by themselves when CoED sees the card.`)}</p>` +
+    st.map((x, i) => `<details class="gstep${x.done ? " done" : ""}" data-s="${x.k}" ${(open ? open.includes(x.k) : i === next) ? "open" : ""}>
+      <summary>${x.done ? "✓" : i + 1 + "."} <b>${x.title}</b>${x.live ? ` <span class="${x.done ? "mute" : ""}">· ${x.live}</span>` : ""}</summary><p>${x.body}</p></details>`).join("");
+}
+function bindGuide() { $$("#guide [data-gb]").forEach(b => b.onclick = backupDialog); }
+
+/* ============================================================ BACKUP */
+async function backupDialog() {
+  let B = S.backup || {};
+  const r = dialog(T("Sauvegarde automatique", "Automatic backup"), `
+    ${tip(`Toutes les 10 minutes, CoED copie dans le dossier choisi chaque disque que la carte a <b>modifié</b> (sauvegarde, score), quand elle n'y a plus écrit depuis 5 minutes. Le dossier reprend les mêmes sous-dossiers et noms que la bibliothèque : des fichiers simples. Dans DSM, ajoutez ce dossier à une tâche <b>Hyper Backup</b> : elle gardera l'historique (versions, autre disque, cloud). Par défaut : <b>coed-backup</b> dans le dossier cache de CoED (sur le NAS : <code>docker/coed/cache/coed-backup</code>). Pour un autre dossier du NAS, montez-le sur <code>/backup</code> dans docker-compose.yml.`,
+          `Every 10 minutes, CoED copies into the chosen folder each disk the card has <b>changed</b> (a save, a high score), once it has not written to it for 5 minutes. The folder keeps the library's subfolders and names: plain files. In DSM, add this folder to a <b>Hyper Backup</b> task: it keeps the history (versions, another drive, the cloud). Default: <b>coed-backup</b> in CoED's cache folder (on the NAS: <code>docker/coed/cache/coed-backup</code>). For another NAS folder, mount it on <code>/backup</code> in docker-compose.yml.`)}
+    <div class="form">
+      <label>${T("Sauvegarde", "Backup")}</label><select id="bkOn"><option value="1" ${B.on ? "selected" : ""}>${T("Activée", "On")}</option><option value="" ${B.on ? "" : "selected"}>${T("Arrêtée", "Off")}</option></select>
+      <label>${T("Quoi", "What")}</label><select id="bkSc"><option value="written" ${B.scope !== "all" ? "selected" : ""}>${T("Les disques modifiés par la carte", "The disks the card changed")}</option><option value="all" ${B.scope === "all" ? "selected" : ""}>${T("Toute la bibliothèque (disques)", "The whole library (disks)")}</option></select>
+      <label>${T("Dossier", "Folder")}</label><select id="bkDir">${(B.choices || []).map(d => `<option ${d === B.dir ? "selected" : ""}>${esc(d)}</option>`).join("")}</select>
+    </div>
+    <p class="mute" id="bkSt"></p>`,
+    [{label: T("Fermer", "Close"), value: null}, {label: T("Sauvegarder maintenant", "Back up now"), value: "now"},
+     {label: T("Enregistrer", "Save"), primary: true, collect: () => ({on: !!$("#bkOn").value, scope: $("#bkSc").value, dir: $("#bkDir").value})}]);
+  const paint = () => {
+    const el = $("#bkSt"); if (!el) return;
+    const rows = (B.copied || []).slice().reverse().map(([rel, t]) => `${esc(rel)} <span class="mute">(${dt(t)})</span>`);
+    el.innerHTML = (B.error ? `<span class="warnc">${esc(B.error)}</span><br>` : "") +
+      (B.last ? T(`Dernier passage : ${dt(B.last)}. `, `Last pass: ${dt(B.last)}. `) : T("Pas encore de passage. ", "No pass yet. ")) +
+      T(`${B.watched || 0} disque(s) modifié(s) par la carte connus.`, `${B.watched || 0} disk(s) known to be changed by the card.`) +
+      (B.free ? " " + T("Libre : ", "Free: ") + mb(B.free) + "." : "") +
+      (rows.length ? "<br>" + T("Dernières copies : ", "Last copies: ") + rows.join(" · ") : "");
+  };
+  paint();
+  const v = await r;
+  if (!v) return;
+  if (v === "now") {
+    B = await act("backup/run", {}, T("Sauvegarde lancée.", "Backup started."));
+    S.backup = B; return;
+  }
+  S.backup = await act("backup/config", v, v.on ? T("Sauvegarde activée.", "Backup on.") : T("Sauvegarde arrêtée.", "Backup off."));
+  if ($("#guide")) { $("#guide").innerHTML = guideHtml(); bindGuide(); }
 }
 
 /* ============================================================ ACCOUNTS */

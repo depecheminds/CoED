@@ -408,3 +408,9 @@ body.tgs .mosaic .tile .noart { border:1px solid #000; background:#eee; }
   #w-asi col.c-m { width:7em; } #w-asi col.c-f { width:30%; } #w-asi col.c-s { width:7em; }
   #w-asi col.c-c { width:4.5em; } #w-asi col.c-i { width:9em; }
 }
+
+/* first start guide */
+details.gstep { margin:4px 0; }
+details.gstep > summary { cursor:pointer; padding:3px 0; }
+details.gstep > p { margin:4px 0 10px 1.6em; }
+details.gstep.done > summary b { text-decoration:none; }

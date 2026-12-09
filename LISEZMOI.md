@@ -182,7 +182,7 @@ DSM **construit l'image** (une à trois minutes la première fois : Python, ffmp
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.8.1: control panel on http://192.168.x.x:8272/
+CoED 1.9.0: control panel on http://192.168.x.x:8272/
 ```
 
 Ouvrez **`http://IP-du-NAS:8272/`** dans un navigateur. CoED est là. 🎉
@@ -302,6 +302,20 @@ Le catalogue a2cogs.com donne à beaucoup de jeux une **jaquette** : la vraie bo
 Sur l'Apple II, démarrez la compilation : ProDOS 2.4 ouvre Bitsy Bye sur une liste de dossiers, un par jeu. Entrez dans l'un avec **Return**, choisissez le programme `.SYSTEM`, et le jeu démarre. Quittez le jeu (ou Ctrl-Reset) pour revenir au menu.
 
 **Ce qui marche, honnêtement :** la plupart des jeux ProDOS 8, qui chargent leurs fichiers depuis leur propre dossier. **Ce qui ne marche pas :** les jeux GS/OS (ils veulent être le disque de démarrage), les disques protégés ou qui démarrent sans fichiers, et le jeu occasionnel qui exige son propre nom de volume. CoED écrit lui-même le volume ProDOS, bloc par bloc, d'après le ProDOS 8 Technical Reference ; tout a été vérifié en relisant chaque fichier octet par octet, mais pas encore sur un vrai IIGS.
+
+### 5.7 Guide de premier démarrage (1.9)
+
+<p align="center"><img src="docs/screenshots/fr-gs-guide.png" width="80%" alt="Le guide de premier démarrage, coché en direct"></p>
+
+Le jour où la carte arrive, ouvrez l'onglet **Carte CoGS** (ou cliquez *La carte arrive ? Guide de premier démarrage* sous les compteurs). Six étapes mènent du carton au premier jeu : installer la carte, le Wi-Fi (2,4 GHz seulement), ce NAS comme source, le premier jeu, le firmware, les sauvegardes. **Les coches se mettent toutes seules** : CoED voit la première requête de la carte (avec sa version de firmware), puis sa première lecture de disque, et compare le firmware avec le dernier publié sur a2cogs.com. La page se rafraîchit toutes les 5 secondes : laissez-la ouverte sur un portable à côté de l'Apple II. Les noms de touches viennent des écrans de la carte ; le manuel d'a2cogs.com reste la référence.
+
+### 5.8 Sauvegarde automatique (1.9)
+
+Vos parties sauvegardées et vos scores vivent dans les images disque. **Sauvegarde…** (onglet Disques, admin) active une copie de chaque disque **modifié par la carte**, toutes les 10 minutes, quand elle n'y a plus écrit depuis 5 minutes (ou de toute la bibliothèque, si vous préférez). Le dossier de sauvegarde reprend la bibliothèque en fichiers simples : **Hyper Backup** de Synology peut en garder l'historique (versions, autre disque, cloud). Ajoutez ce dossier à une tâche Hyper Backup.
+
+* Dossier par défaut : `coed-backup` dans le dossier cache de CoED, soit `docker/coed/cache/coed-backup` sur le NAS. Rien à changer dans docker-compose.yml.
+* Un autre dossier du NAS : ajoutez sous `volumes:` une ligne comme `- /volume1/Backup/coed:/backup`, reconstruisez, puis choisissez `/backup` dans la fenêtre.
+* **Sauvegarder maintenant** lance un passage tout de suite. Le dossier ne peut pas être dans la bibliothèque (la carte verrait les copies).
 
 ---
 

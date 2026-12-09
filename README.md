@@ -182,7 +182,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.8.1: control panel on http://192.168.x.x:8272/
+CoED 1.9.0: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -302,6 +302,20 @@ The a2cogs.com catalog gives many games a **cover**: the real box, already turne
 On the Apple II, start the compilation: ProDOS 2.4 opens Bitsy Bye on a list of folders, one per game. Step into one with **Return**, pick the `.SYSTEM` program, and the game starts. Quit the game (or Ctrl-Reset) to get back to the menu.
 
 **What works, honestly:** most ProDOS 8 games, which load their files from their own folder. **What does not:** GS/OS games (they want to be the start-up disk), copy-protected or self-booting disks with no files, and the odd game that insists on its own volume name. CoED writes the ProDOS volume itself, block by block, following the ProDOS 8 Technical Reference; it was checked by reading every file back byte for byte, but not yet on a real IIGS.
+
+### 5.7 First start guide (1.9)
+
+<p align="center"><img src="docs/screenshots/en-gs-guide.png" width="80%" alt="The first start guide, ticked live"></p>
+
+The day the card arrives, open the **CoGS card** tab (or click *Card on its way? First start guide* under the counters). Six steps take you from the box to the first game: install the card, Wi-Fi (2.4 GHz only), this NAS as the source, the first game, the firmware, backups. **The ticks appear by themselves**: CoED sees the card's first request (with its firmware version), then its first disk read, and compares the firmware with the latest on a2cogs.com. The page refreshes every 5 seconds, so you can leave it open on a laptop next to the Apple II. The key names come from the card's own screens; the a2cogs.com manual stays the reference.
+
+### 5.8 Automatic backup (1.9)
+
+Your saved games and high scores live inside the disk images. **Backup…** (Disks tab, admin) turns on a copy of every disk **the card changed**, every 10 minutes, once the card has left it alone for 5 minutes (or of the whole library, if you prefer). The backup folder mirrors the library with plain files, so **Synology Hyper Backup** can keep its history (versions, another drive, the cloud): add that folder to a Hyper Backup task.
+
+* Default folder: `coed-backup` in CoED's cache folder, i.e. `docker/coed/cache/coed-backup` on the NAS. Nothing to change in docker-compose.yml.
+* Another NAS folder: add a line under `volumes:` such as `- /volume1/Backup/coed:/backup`, rebuild, then pick `/backup` in the window.
+* **Back up now** runs a pass right away. The folder cannot be inside the library (the card would see the copies).
 
 ---
 
