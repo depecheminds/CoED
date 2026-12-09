@@ -151,6 +151,10 @@ def convert(path):
     os.replace(tmp, dest)
     C.own(dest)
     C.to_trash(path)
+    try:
+        moved(C.rel_of(path), C.rel_of(dest))
+    except Exception:
+        pass
     C.weblog("converted %s -> %s (/%s, %s order -> ProDOS order; original in the trash)"
              % (C.rel_of(path), os.path.basename(dest), v["volume"], v["order"].upper()))
     return dest
@@ -358,6 +362,8 @@ def _run_import(job, folder):
         for p in out:
             C.own(p)
         job["files"] = [C.rel_of(p) for p in out]
+        for r in job["files"]:
+            set_src(r, job["url"])
         C.weblog("imported %s from %s%s" % (", ".join(job["files"]), urllib.parse.urlparse(job["url"]).hostname,
                                             job["user"] and " (by %s)" % job["user"] or ""))
         auto_convert_pass()
@@ -541,7 +547,8 @@ def card(rel, user):
     m = META.get(rel, {})
     fav = m.get("fav", [])
     return {"note": m.get("note", ""), "note_by": m.get("note_by", ""), "fav": (user or "*") in fav,
-            "favs": len(fav), "shot": bool(m.get("shot"))}
+            "favs": len(fav), "shot": bool(m.get("shot")),
+            "plays": m.get("plays", 0), "played": m.get("played", 0), "src": m.get("src", "")}
 
 
 def flags(rel, user):
@@ -733,9 +740,80 @@ def moved(old, new):
 
 # ================================================================ housekeeping
 
+SESS = {}            # rel -> last read time seen by count_plays
+
+
+def count_plays():
+    L = C.lib()
+    if L is None:
+        return
+    changed = False
+    for k, v in list(L.last_read.items()):
+        if k.startswith("files/"):
+            continue
+        prev = SESS.get(k)
+        if prev is None or v - prev > 1800:
+            with _mlock:
+                m = META.setdefault(k, {})
+                m["plays"] = int(m.get("plays", 0)) + 1
+                m["played"] = int(v)
+            changed = True
+        SESS[k] = v
+    if changed:
+        with _mlock:
+            _save_meta()
+
+
+def stats_view(rels):
+    """{rel: [plays, last played]} for the library list."""
+    out = {}
+    for r in rels:
+        m = META.get(r)
+        if m and m.get("plays"):
+            out[r] = [m["plays"], m.get("played", 0)]
+    return out
+
+
+# ------------------------------------------------------------ categories
+
+CATS = [   # folder name FR, folder name EN, words in the Asimov path or the disk name
+    ("Jeux", "Games", r"/games?/|/jeux/|adventure|arcade|aventure|\bgame|\bjeu"),
+    ("IIGS", "IIGS", r"/gs/|/iigs/|\bgs\b|iigs"),
+    ("Utilitaires", "Utilities", r"/utilit|/util/|/system/|/prodos|/dos/|copy|disk.?tool|util"),
+    ("Éducatif", "Education", r"/educat|/edu/|learn|math|spell|typing|educ"),
+    ("Démos", "Demos", r"/demos?/|demo"),
+    ("Musique", "Music", r"/music/|/musique/|/sound/|music|musique|sound"),
+    ("Graphisme", "Graphics", r"/graphic|/paint|/art/|paint|graphic|draw|dessin"),
+    ("Productivité", "Productivity", r"/productivity|/business|/word|appleworks|write|calc"),
+]
+
+
+def guess_category(rel, en=False):
+    """A folder for a disk, from the Asimov path it was imported from (best)
+    or from its name. None when nothing fits."""
+    m = META.get(rel, {})
+    for hay in (urllib.parse.unquote(m.get("src", "")).lower(), "/" + rel.lower()):
+        if not hay.strip("/"):
+            continue
+        for fr, eng, rx in CATS:
+            if re.search(rx, hay):
+                return eng if en else fr
+    return None
+
+
+def set_src(rel, url):
+    with _mlock:
+        META.setdefault(rel, {})["src"] = str(url)[:500]
+        _save_meta()
+
+
 def loop():
     time.sleep(8)
     while True:
+        try:
+            count_plays()
+        except Exception:
+            pass
         try:
             auto_convert_pass()
         except Exception as e:

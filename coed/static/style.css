@@ -328,3 +328,22 @@ body.tgs #menubar .mb.on#tipsBtn { background:#000; color:#fff; }
 .picklist a { display:block; padding:2px 0; text-decoration:none; }
 .row.skip td { opacity:.55; }
 @media (pointer:coarse) { .picklist .pick, .picklist a { padding:8px 0; } }
+
+/* 1.4: one scroll only on computers. The page scrolls with the wheel; the
+   folder tree follows; long explanations wrap instead of pushing the
+   Size / Folder / Date columns off to the right. */
+table.list td.why { white-space:normal; min-width:12em; max-width:26em; }
+table.list { width:100%; }
+@media (min-width: 901px) {
+  .listwrap { max-height:none !important; overflow:visible; }
+  .tree { position:sticky; top:calc(var(--mbh, 26px) + 8px); align-self:flex-start; max-height:calc(100vh - var(--mbh, 26px) - 16px); }
+  table.list th { top:var(--mbh, 26px); }
+}
+@media (min-width: 901px) and (max-width: 1400px) {
+  .tree { width:220px; }
+  table.list td.nowrap.mute { white-space:normal; }
+}
+@media (min-width: 1401px) {
+  .win { max-width:1600px; }
+  .tree { width:260px; }
+}

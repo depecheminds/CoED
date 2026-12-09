@@ -298,9 +298,11 @@ async function showLib() {
       <button class="btn needs-user" id="bUp" title="${T("Envoyer des fichiers depuis cet ordinateur", "Upload files from this computer")}">${T("Importer…", "Upload…")}</button>
       <button class="btn needs-user" id="bDir">${T("Nouveau dossier", "New folder")}</button>
       <button class="btn needs-user" id="bWeb" title="${T("Coller l'adresse d'une image disque (Asimov, Internet Archive…)", "Paste the address of a disk image (Asimov, Internet Archive…)")}">${T("Depuis le web…", "From the web…")}</button>
+      <button class="btn needs-user" id="bAsi" title="${T("Parcourir les dossiers d'Asimov, la grande bibliothèque Apple II, et importer d'un clic", "Browse the folders of Asimov, the big Apple II library, and import with a click")}">Asimov…</button>
+      <button class="btn needs-user" id="bTidy" title="${T("Proposer un dossier (Jeux, Utilitaires, IIGS…) pour chaque disque de ce dossier", "Suggest a folder (Games, Utilities, IIGS…) for each disk in this folder")}">${T("Ranger…", "Tidy up…")}</button>
       <span class="spacer"></span>
       <input type="text" id="q" placeholder="${T("Rechercher", "Search")}" value="${esc(Q)}" style="width:170px">
-      <select id="kind" title="${T("Filtrer par type", "Filter by kind")}">${[["all",T("Tout","All")],["fav",T("★ Favoris","★ Favorites")],["disk",T("Disques","Disks")],["audio",T("Sons","Sound")],["picture",T("Images","Pictures")],["other",T("Ignorés","Skipped")]].map(([k,l]) => `<option value="${k}" ${k===KIND?"selected":""}>${l}</option>`).join("")}</select>
+      <select id="kind" title="${T("Filtrer par type", "Filter by kind")}">${[["all",T("Tout","All")],["fav",T("★ Favoris","★ Favorites")],["plays",T("▶ Les plus joués","▶ Most played")],["recent",T("⏱ Derniers lancés","⏱ Last played")],["disk",T("Disques","Disks")],["audio",T("Sons","Sound")],["picture",T("Images","Pictures")],["other",T("Ignorés","Skipped")]].map(([k,l]) => `<option value="${k}" ${k===KIND?"selected":""}>${l}</option>`).join("")}</select>
       <button class="btn" id="bScan" title="${T("Relire le dossier maintenant (ACIM le fait seul toutes les 3 s)", "Read the folder again now (ACIM does it by itself every 3 s)")}">${T("Rescanner", "Rescan")}</button>
       <button class="btn needs-admin" id="bTrash" title="${T("Ce que vous avez supprimé, récupérable", "What you deleted, still recoverable")}">${T("Corbeille", "Trash")}${S.trash ? " (" + S.trash + ")" : ""}</button>
     </div>
@@ -312,7 +314,7 @@ async function showLib() {
     </div>
     <p class="mute" style="margin:8px 0 0">${T(`Le chip <span class="chip on">][</span> marque les dossiers que la carte montre comme <b>catégories</b> (onglet Catégories). Voyant <span class="led r"></span> vert : la carte lit ce disque ; <span class="led w"></span> ambre : elle y écrit.`,
       `The <span class="chip on">][</span> chip marks the folders the card shows as <b>categories</b> (Categories tab). Light <span class="led r"></span> green: the card is reading that disk; <span class="led w"></span> amber: it is writing to it.`)}</p>`);
-  $("#bNew").onclick = newDisk; $("#bUp").onclick = () => pickUpload(CUR); $("#bDir").onclick = newFolder; $("#bWeb").onclick = webImport;
+  $("#bNew").onclick = newDisk; $("#bUp").onclick = () => pickUpload(CUR); $("#bDir").onclick = newFolder; $("#bWeb").onclick = webImport; $("#bAsi").onclick = asimov; $("#bTidy").onclick = tidyUp;
   $("#bScan").onclick = async () => { await act("rescan").catch(() => {}); LIB = null; await showLib(); refreshStatus(); };
   $("#bTrash").onclick = showTrash;
   $("#q").oninput = e => { Q = e.target.value; paintList(); };
@@ -345,10 +347,12 @@ function paintTree() {
 }
 function filtered() {
   const q = Q.trim().toLowerCase();
-  let it = libItems().filter(x => under(x.folder, CUR) && (KIND === "all" ? (x.kind !== "other" || x.code) : KIND === "fav" ? (x.flags & 1) : x.kind === KIND));
+  let it = libItems().filter(x => under(x.folder, CUR) && (KIND === "all" ? (x.kind !== "other" || x.code) : KIND === "fav" ? (x.flags & 1) : KIND === "plays" || KIND === "recent" ? x.plays > 0 : x.kind === KIND));
   if (q) it = it.filter(x => (x.name + " " + x.file + " " + (x.volume||"") + " " + x.folder).toLowerCase().includes(q));
   const key = {name: x => x.name.toLowerCase(), size: x => -x.bytes, date: x => -(x.mtime||0), folder: x => (x.folder + "/" + x.name).toLowerCase()}[SORT];
   it.sort((a, b) => { const A = key(a), B = key(b); return A < B ? -1 : A > B ? 1 : 0; });
+  if (KIND === "plays") it.sort((a, b) => b.plays - a.plays || b.played - a.played);
+  if (KIND === "recent") it.sort((a, b) => b.played - a.played);
   return it;
 }
 function paintList() {
@@ -359,7 +363,7 @@ function paintList() {
     const led = x.kind === "disk" ? `<span class="led" data-led="${esc(x.rel)}"></span>` : "";
     const extra = x.kind === "audio" ? mmss(x.secs) : x.kind === "picture" ? "SHR" : x.kind === "other" ? `<span class="warnc">${esc(whyText(x))}</span>` : (x.volume ? "/" + esc(x.volume) : "");
     h += `<tr class="row ${SEL && SEL.rel === x.rel && SEL.kind === x.kind ? "sel" : ""}${x.kind === "other" && x.code ? " skip" : ""}" data-i="${i}"><td>${led}</td><td>${iconFor(x)}</td><td>${x.boot ? "B" : ""}</td>
-      <td class="name" title="${esc(x.file)}">${x.flags & 1 ? '<span class="star">★</span> ' : ""}${esc(x.name)}${x.flags & 2 ? ' <span class="mute" title="' + T("Fiche avec des notes", "Has notes") + '">✎</span>' : ""}</td><td class="nowrap">${extra}</td><td class="num">${mb(x.bytes)}</td><td class="num">${x.blocks || ""}</td>
+      <td class="name" title="${esc(x.file)}">${x.flags & 1 ? '<span class="star">★</span> ' : ""}${esc(x.name)}${x.flags & 2 ? ' <span class="mute" title="' + T("Fiche avec des notes", "Has notes") + '">✎</span>' : ""}${(KIND === "plays" || KIND === "recent") && x.plays ? ` <span class="mute">▶${x.plays} · ${dt(x.played)}</span>` : ""}</td><td class="${x.kind === "other" ? "why" : "nowrap"}">${extra}</td><td class="num">${mb(x.bytes)}</td><td class="num">${x.blocks || ""}</td>
       <td class="mute">${esc(x.folder)}</td><td class="nowrap mute">${dt(x.mtime)}</td></tr>`;
   });
   if (!it.length) h += `<tr><td colspan="9" class="mute" style="padding:14px">${LIB.disks.length ? T("Rien ici.", "Nothing here.") : T("Aucune image disque. Créez-en une, ou déposez vos .po / .2mg / .hdv.", "No disk images yet. Create one, or drop your .po / .2mg / .hdv files here.")}</td></tr>`;
@@ -405,14 +409,17 @@ function paintSel() {
   if (x.kind === "other") {
     b.innerHTML = `<b>${esc(x.name)}</b> <span class="warnc">${esc(whyText(x))}.</span> ${x.code && WHYMORE[x.code] ? `<span class="mute">${esc(WHYMORE[x.code]())}</span>` : ""}
       ${x.code === "prodos" ? `<button class="btn needs-user" id="sConv">${T("Convertir maintenant", "Convert now")}</button>` : ""}
+      ${canTry(x) ? `<button class="btn" id="sTry" title="${T("Lancer ce disque dans un Apple //e émulé, dans le navigateur", "Run this disk on an emulated Apple //e, in the browser")}">▶ ${T("Essayer", "Try")}</button>` : ""}
       <button class="btn" id="sDl">${T("Télécharger","Download")}</button> <button class="btn needs-admin" id="sDel">${T("Corbeille","Trash")}</button>`;
     if ($("#sConv")) $("#sConv").onclick = async () => { const r = await act("convert", {rel: x.rel}, T("Converti en .po.", "Converted to .po.")); LIB = null; await showLib(); selectRel(r.rel); };
     $("#sDl").onclick = () => location.href = "/dl/" + encPath(x.rel);
     $("#sDel").onclick = () => deleteItem(x);
+    if ($("#sTry")) $("#sTry").onclick = () => tryDisk(x);
     return;
   }
   b.innerHTML = `<b>${esc(x.name)}</b>
     ${isDisk ? `<button class="btn" id="sCard" title="${T("Écran titre, notes, favori, versions", "Title screen, notes, favorite, versions")}">${T("Fiche", "Card")}</button>` : ""}
+    ${isDisk && canTry(x) ? `<button class="btn" id="sTry" title="${T("Lancer ce disque dans un Apple //e émulé, dans le navigateur", "Run this disk on an emulated Apple //e, in the browser")}">▶ ${T("Essayer", "Try")}</button>` : ""}
     ${isDisk ? `<button class="btn" id="sCat" title="${T("Lister les fichiers de ce disque, comme CATALOG sous ProDOS", "List the files on this disk, like CATALOG in ProDOS")}">Catalog</button>` : ""}
     ${x.kind === "audio" ? `<button class="btn" id="sPlay">${T("Écouter","Play")}</button>` : ""}
     ${x.kind === "picture" ? `<button class="btn" id="sView">${T("Voir","View")}</button>` : ""}
@@ -421,6 +428,7 @@ function paintSel() {
     <button class="btn needs-admin" id="sRen">${T("Renommer","Rename")}</button>
     <button class="btn needs-admin" id="sMove">${T("Déplacer","Move")}</button>
     <button class="btn needs-admin" id="sDel">${T("Corbeille","Trash")}</button>`;
+  if ($("#sTry")) $("#sTry").onclick = () => tryDisk(x);
   if (isDisk) { $("#sCat").onclick = () => catalog(x.rel, ""); $("#sSnap").onclick = () => snapshot(x); $("#sCard").onclick = () => diskCard(x); }
   if ($("#sPlay")) $("#sPlay").onclick = () => playTrack(x);
   if ($("#sView")) $("#sView").onclick = () => viewPicture(x);
@@ -428,6 +436,17 @@ function paintSel() {
   $("#sRen").onclick = () => renameItem(x);
   $("#sMove").onclick = () => moveItem(x);
   $("#sDel").onclick = () => deleteItem(x);
+}
+/* ▶ Try: apple2js (Apple //e emulator, MIT) built into the Docker image.
+   The disk is loaded into the browser's memory: nothing is written back. */
+const canTry = x => ME.emu && /^(po|2mg|hdv|dsk|do|nib|woz)$/.test(x.ext || (x.file || "").split(".").pop().toLowerCase());
+function tryDisk(x) {
+  const url = location.origin + "/dl/emu/" + encPath(x.rel);
+  window.open("/emu/apple2jse.html#" + encodeURIComponent(url), "_blank");
+  if (!localStorage.coedEmuTip) {
+    localStorage.coedEmuTip = 1;
+    toast(T("Apple //e émulé : le disque est chargé dans le navigateur, rien n'est écrit sur le NAS.", "Emulated Apple //e: the disk is loaded in the browser, nothing is written to the NAS."));
+  }
 }
 function openItem(x) { if (x.kind === "disk") diskCard(x); else if (x.kind === "audio") playTrack(x); else if (x.kind === "picture") viewPicture(x); }
 const inUse = x => x.kind === "disk" && (x.read < 60 || x.write < 60);
@@ -949,10 +968,22 @@ async function webImport() {
   const res = await act("import", r, T("Téléchargement lancé : suivez-le au-dessus de la liste.", "Download started: follow it above the list."));
   JOBS = [res.job].concat(JOBS); paintJobs();
 }
+/* Asimov: start the folder picker on its disk images, with shortcuts. */
+const ASIMOV = "https://mirrors.apple2.org.za/ftp.apple.asimov.net/images/";
+const ASI_MARKS = [["", () => T("Tout", "All")], ["games/", () => T("Jeux", "Games")], ["gs/", () => "IIGS"], ["educational/", () => T("Éducatif", "Education")], ["utility/", () => T("Utilitaires", "Utilities")], ["non-english/french/", () => T("En français", "In French")]];
+async function asimov(start) {
+  const url = typeof start === "string" ? start : (localStorage.coedAsimov || ASIMOV);
+  let pk;
+  try { pk = (await act("import/peek", {url})).peek; } catch (e) { if (url !== ASIMOV) { localStorage.coedAsimov = ""; return asimov(ASIMOV); } return; }
+  if (pk.kind === "dir") return webPick(pk, CUR || ME.home || "", true);
+}
 /* A web folder (Asimov, archive.org): pick the files, or open a sub-folder. */
-async function webPick(pk, folder) {
+async function webPick(pk, folder, asi) {
   const up = pk.url.replace(/[^/]+\/?$/, "");
-  const h = `<p class="mute" style="word-break:break-all">${esc(pk.url)}</p>
+  asi = asi || pk.url.startsWith(ASIMOV);
+  if (asi) localStorage.coedAsimov = pk.url;
+  const marks = asi ? `<div class="toolbar">${ASI_MARKS.map(([m, l]) => `<button class="btn" data-dir="${esc(ASIMOV + m)}">${esc(l())}</button>`).join(" ")}</div>` : "";
+  const h = `${marks}<p class="mute" style="word-break:break-all">${esc(pk.url)}</p>
     <div class="picklist">
       ${up && up !== pk.url && /^https?:\/\/[^/]+\//.test(up) ? `<div><a href="#" data-dir="${esc(up)}">▲ ..</a></div>` : ""}
       ${pk.dirs.map(d => `<div><a href="#" data-dir="${esc(d.url)}">▸ ${esc(d.name)}/</a></div>`).join("")}
@@ -964,12 +995,31 @@ async function webPick(pk, folder) {
     {label:T("Importer la sélection", "Import the selection"), primary:true, collect: () => $$("#dlgB input[data-i]:checked").map(c => pk.files[+c.dataset.i])}]);
   $$("#dlgB [data-dir]").forEach(a => a.onclick = async e => {
     e.preventDefault(); closeDialog(null);
-    try { const n = (await act("import/peek", {url: a.dataset.dir})).peek; if (n.kind === "dir") webPick(n, folder); } catch (er) {}
+    try { const n = (await act("import/peek", {url: a.dataset.dir})).peek; if (n.kind === "dir") webPick(n, folder, asi); } catch (er) {}
   });
   const sel = await p;
   if (!sel || !sel.length) return;
   for (const f of sel) { const res = await act("import", {url: f.url, folder}); JOBS = [res.job].concat(JOBS); }
   paintJobs(); toast(T(`${sel.length} téléchargement(s) lancé(s).`, `${sel.length} download(s) started.`));
+}
+
+/* Tidy up: suggest a folder for each disk of the current folder, from the
+   Asimov path it came from or from its name. Nothing moves until you say so. */
+async function tidyUp() {
+  const plan = await act("tidy/plan", {folder: CUR});
+  if (!plan.items.length) return toast(T("Aucun disque dans ce dossier.", "No disk in this folder."));
+  const opts = sel => `<option value="">${T("(laisser ici)", "(leave here)")}</option>` + plan.folders.map(f => `<option ${f === sel ? "selected" : ""}>${esc(f)}</option>`).join("");
+  const rows = plan.items.map((it, i) => `<tr><td>${esc(it.name)}</td><td><select data-t="${i}">${opts(it.guess)}</select></td></tr>`).join("");
+  const r = await dialog(T("Ranger les disques", "Tidy up the disks"), `
+    ${tip("CoED propose un dossier pour chaque disque de <b>" + esc(CUR || "(racine)") + "</b> : d'après le dossier Asimov d'où il vient, sinon d'après son nom. Changez ce qui ne va pas, ou laissez « (laisser ici) ». Les dossiers manquants sont créés. Notes, favoris et versions suivent le disque. Un disque déplacé ne se remonte plus depuis Récents sur l'Apple II : reprenez-le dans Your source.",
+          "CoED suggests a folder for each disk in <b>" + esc(CUR || "(top level)") + "</b>: from the Asimov folder it came from, else from its name. Change what is wrong, or leave “(leave here)”. Missing folders are made. Notes, favorites and versions follow the disk. A moved disk no longer mounts from Recent on the Apple II: pick it again in Your source.")}
+    <div class="picklist"><table class="list">${rows}</table></div>`,
+    [{label: T("Annuler", "Cancel"), value: null}, {label: T("Ranger", "Tidy up"), primary: true, collect: () =>
+      $$("#dlgB select[data-t]").map(sel => ({rel: plan.items[+sel.dataset.t].rel, folder: sel.value})).filter(m => m.folder)}]);
+  if (!r || !r.length) return;
+  const res = await act("tidy", {moves: r});
+  toast(T(`${res.moved} disque(s) rangé(s).`, `${res.moved} disk(s) moved.`) + (res.errors.length ? " " + res.errors.join(" ; ") : ""));
+  LIB = null; await showLib();
 }
 
 /* ============================================================ DISK CARD */
@@ -999,7 +1049,7 @@ async function diskCard(x) {
         <div class="toolbar" style="margin-top:6px"><button class="btn needs-user" id="cAddShot">${T("Capture…", "Screenshot…")}</button>${c.shot ? `<button class="btn needs-user" id="cDelShot">${T("Retirer", "Remove")}</button>` : ""}</div></div>
       <div>
         <p><button class="btn" id="cFav">${c.fav ? "★ " + T("Favori", "Favorite") : "☆ " + T("Ajouter aux favoris", "Add to favorites")}</button> ${c.favs > (c.fav ? 1 : 0) ? `<span class="mute">${T("aussi favori de ", "also a favorite of ")}${c.favs - (c.fav ? 1 : 0)}</span>` : ""}</p>
-        <p>${c.volume ? `<b>/${esc(c.volume)}</b> · ` : ""}${mb(x.bytes)}${c.total ? ` · ${c.total - c.free} / ${c.total} ${T("blocs utilisés", "blocks used")}` : ""}${x.boot ? " · " + T("démarre tout seul", "boots by itself") : ""}<br><span class="mute">${esc(x.folder || T("(racine)", "(top level)"))} · ${dt(x.mtime)}</span></p>
+        <p>${c.volume ? `<b>/${esc(c.volume)}</b> · ` : ""}${mb(x.bytes)}${c.total ? ` · ${c.total - c.free} / ${c.total} ${T("blocs utilisés", "blocks used")}` : ""}${x.boot ? " · " + T("démarre tout seul", "boots by itself") : ""}<br>${c.plays ? `<span>${T(`Lancé ${c.plays} fois par la carte, la dernière le ${dt(c.played)}`, `Started ${c.plays} time${c.plays > 1 ? "s" : ""} by the card, last on ${dt(c.played)}`)}</span><br>` : ""}${c.src ? `<span class="mute" style="word-break:break-all">${T("Venu de ", "From ")}${esc(decodeURIComponent(c.src.replace(/^https?:\/\//, "")))}</span><br>` : ""}<span class="mute">${esc(x.folder || T("(racine)", "(top level)"))} · ${dt(x.mtime)}</span></p>
         <label for="cNote"><b>${T("Notes", "Notes")}</b> <span class="mute">${c.note_by ? T("(par ", "(by ") + esc(c.note_by) + ")" : ""}</span></label>
         <textarea id="cNote" rows="5" ${ro ? "readonly" : ""} placeholder="${T("Mot de passe du jeu, touches, où on en est…", "Game password, keys, where you got to…")}">${esc(c.note)}</textarea>
         ${ro ? "" : `<div class="toolbar"><button class="btn" id="cSave">${T("Enregistrer les notes", "Save notes")}</button><span id="cMsg" class="mute"></span></div>`}
@@ -1009,7 +1059,7 @@ async function diskCard(x) {
              `Before the card's <b>first write of the day</b> to this disk (a save, a high score), CoED keeps a copy of the disk as it was. The last ${c.keep} stay. <b>Restore</b> puts the disk back in that state (the current state is kept first, just in case). Eject the disk on the Apple II first.`)}
       ${vers ? `<table class="list" id="cVers"><tr><th>${T("Date","Date")}</th><th class="num">${T("Taille","Size")}</th><th></th></tr>${vers}</table>` : `<p class="mute">${T("Pas encore de version : la carte n'a pas encore écrit sur ce disque.", "No version yet: the card has not written to this disk yet.")}</p>`}
       <div class="toolbar" style="margin-top:6px"><button class="btn needs-user" id="cKeep">${T("Garder une version maintenant", "Keep a version now")}</button></div>
-    </fieldset>`, [{label: "Catalog", value: "cat"}, {label:T("Fermer","Close"), primary:true, value:null}]);
+    </fieldset>`, (canTry(x) ? [{label: "▶ " + T("Essayer", "Try"), value: "try"}] : []).concat([{label: "Catalog", value: "cat"}, {label:T("Fermer","Close"), primary:true, value:null}]));
   if (c.title && !c.shot) {
     let ti = Math.max(0, c.titles.findIndex(t => t.file === c.title.file));
     const show = save => {
@@ -1043,7 +1093,7 @@ async function diskCard(x) {
     await act("version/restore", {rel: c.rel, id: b.dataset.vr}, T("Version restaurée.", "Version restored."));
     diskCard(x);
   });
-  if (await p === "cat") catalog(c.rel, "");
+  const pv = await p; if (pv === "cat") catalog(c.rel, ""); else if (pv === "try") tryDisk(x);
 }
 
 /* ============================================================ CARD */
@@ -1162,3 +1212,11 @@ async function boot() {
   if (!timers) { timers = true; setInterval(pollLive, 1500); setInterval(() => ME.ok && refreshStatus(), 6000); }
 }
 boot();
+
+/* The menu bar sticks to the top and can wrap to two rows: sticky table
+   headers and the folder tree sit just below it. */
+(function () {
+  const mb = document.getElementById("menubar");
+  if (!mb || !window.ResizeObserver) return;
+  new ResizeObserver(() => document.documentElement.style.setProperty("--mbh", mb.offsetHeight + "px")).observe(mb);
+})();

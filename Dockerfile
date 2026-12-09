@@ -1,4 +1,21 @@
 # CoED = ACIM (CoGS Image Manager, text edition) + its web console.
+
+# ---- Stage 1: the Apple //e emulator for "▶ Try" (apple2js, MIT,
+# https://github.com/whscullin/apple2js), built from one pinned commit.
+# If this stage fails (no network, npm trouble), CoED still builds: the
+# "Try" button simply does not show. COED_EMU=0 skips it.
+FROM node:22-slim AS emu
+ARG COED_EMU=1
+ARG EMU_REF=ee0aed25f73c69d0245e86a2a5fccb3324c3056c
+RUN mkdir -p /out && if [ "$COED_EMU" = "1" ]; then ( set -e \
+ && apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+ && git clone -q https://github.com/whscullin/apple2js /src && cd /src \
+ && git checkout -q "$EMU_REF" && git submodule update -q --init \
+ && npm ci --no-audit --no-fund && npx webpack --mode=production \
+ && cp -r dist css img json apple2jse.html apple2js.html LICENSE /out/ \
+ ) || (echo "emulator build failed: CoED goes on without it" && rm -rf /out && mkdir -p /out); fi
+
+# ---- Stage 2: CoED
 FROM python:3.12-slim
 
 # ffmpeg: audio (MP3, FLAC...) -> PCM for the IIGS player
@@ -29,6 +46,9 @@ ENV ACIM_REF=${ACIM_REF} \
 # a small python-zeroconf stand-in.
 COPY avahi-publish /usr/local/bin/avahi-publish
 RUN chmod 755 /usr/local/bin/avahi-publish
+
+# The emulator (may be empty, see stage 1)
+COPY --from=emu /out /opt/emu
 
 # CoED itself
 COPY coed /opt/coed

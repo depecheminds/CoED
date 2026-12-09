@@ -81,6 +81,10 @@ Trois morceaux s'emboîtent. Si vous ne retenez qu'une phrase : **la carte lit l
 * **Fiche de disque** (double-clic sur un disque) : l'**écran titre** trouvé sur le disque lui-même (une image Super Hi-Res ou Hi-Res) ou une photo que vous ajoutez (depuis l'iPhone par exemple), des **notes** (mots de passe, touches, où on en est), un **★ favori** par compte, et les **versions** ci-dessous.
 * **Versions** : avant la première écriture de la journée par la carte sur un disque, CoED garde une copie du disque tel qu'il était. Les 7 dernières restent ; **Restaurer** en un clic.
 * **▶ En ce moment sur le IIGS** : une barre au-dessus de la bibliothèque montre quels disques la carte lit ou écrit, en direct, et ce qu'elle a touché dans le dernier quart d'heure.
+* **▶ Essayer un disque dans le navigateur** : un Apple //e émulé (apple2js) s'ouvre dans un nouvel onglet avec le disque inséré. Pratique avant de recevoir la carte, et il fait même tourner les vrais disques DOS 3.3 que la carte ne peut pas lire. Rien n'est réécrit sur le NAS.
+* **Asimov…** : parcourez les dossiers d'Asimov, la grande archive Apple II, directement dans CoED, cochez des disques et importez-les d'un clic. Un lien de dossier collé dans *Depuis le web…* ouvre le même sélecteur.
+* **Ranger…** : CoED propose un dossier pour chaque disque (Jeux, Utilitaires, IIGS, Éducatif, Démos…) d'après le dossier Asimov d'où il vient ou d'après son nom ; vous vérifiez, puis il les déplace.
+* **Les plus joués / Derniers lancés** : CoED compte chaque fois que la carte démarre un disque ; deux filtres trient la bibliothèque ainsi, et la fiche dit combien de fois et quand.
 * **Un dossier par ami** : donnez à un compte un dossier perso (ex. `Amis/Carlos`) ; cet ami n'ajoute des fichiers que là, et la bibliothèque s'ouvre dessus.
 
 **Catégories ][**
@@ -178,7 +182,7 @@ DSM **construit l'image** (une à trois minutes la première fois : Python, ffmp
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.3.3: control panel on http://192.168.x.x:8272/
+CoED 1.4.0: control panel on http://192.168.x.x:8272/
 ```
 
 Ouvrez **`http://IP-du-NAS:8272/`** dans un navigateur. CoED est là. 🎉
@@ -228,13 +232,13 @@ CoED a aussi une mise en page faite pour les écrans tactiles. Rien à installer
 
 <p align="center"><img src="docs/screenshots/fr-gs-diskcard.png" width="80%" alt="Fiche de disque : écran titre, notes, favori, versions"></p>
 
-**La fiche de disque.** Double-cliquez un disque (sur téléphone : touchez-le, puis **Fiche**). À gauche, son **écran titre** : CoED cherche dans le disque une image Super Hi-Res (type `$C1`, 32 Ko) ou une page Hi-Res (8 Ko), préfère les noms comme `TITLE` ou `LOGO`, et l'affiche comme l'Apple la montre. Pas d'image sur le disque ? **Capture…** permet d'en ajouter une : une photo de votre moniteur prise avec l'iPhone convient très bien. À droite : **★ Favori** (chaque compte a les siens ; le filtre *★ Favoris* de la liste les montre), des informations sur le volume, et des **notes** que tout le monde peut lire et que les utilisateurs peuvent modifier.
+**La fiche de disque.** Double-cliquez un disque (sur téléphone : touchez-le, puis **Fiche**). À gauche, son **écran titre** : CoED cherche dans le disque une image Super Hi-Res (type `$C1`, 32 Ko) ou une page Hi-Res (8 Ko), d'abord celle que charge le programme de démarrage (voir 5.3), et l'affiche comme l'Apple la montre. Pas d'image sur le disque ? **Capture…** permet d'en ajouter une : une photo de votre moniteur prise avec l'iPhone convient très bien. À droite : **★ Favori** (chaque compte a les siens ; le filtre *★ Favoris* de la liste les montre), des informations sur le volume, et des **notes** que tout le monde peut lire et que les utilisateurs peuvent modifier.
 
 **Les versions, le filet de sécurité.** La première fois de la journée que la carte écrit sur un disque (une sauvegarde de jeu, un score, un document), CoED copie d'abord le disque *tel qu'il était* dans un dossier caché `.coed-versions` de votre bibliothèque. Les 7 dernières copies de chaque disque restent (`COED_VERSIONS` change ce nombre, `0` coupe). Dans la fiche : **Télécharger** une ancienne version, ou la **Restaurer** (admins) : l'état actuel est gardé comme version avant, donc une restauration se défait aussi. **Éjectez le disque sur l'Apple II avant de restaurer** : la carte garde en cache les blocs lus récemment. **Garder une version maintenant** en fait une à la main, avant un essai.
 
 <p align="center"><img src="docs/screenshots/fr-gs-webimport.png" width="49%" alt="Importer depuis le web"> <img src="docs/screenshots/fr-8-dos33.png" width="49%" alt="Un disque DOS 3.3, expliqué"></p>
 
-**Importer depuis le web.** **Depuis le web…** dans l'onglet Disques : collez le lien direct d'un `.po`, `.2mg`, `.hdv`, `.dsk`, `.do`, ou d'un `.zip` / `.gz` qui contient des images disque, et choisissez un dossier. Le NAS le télécharge lui-même (suivez la progression au-dessus de la liste). Pour avoir un lien sur Asimov (mirrors.apple2.org.za) ou Internet Archive (archive.org > *DOWNLOAD OPTIONS*) : clic droit sur le fichier > *Copier le lien*. Par sécurité, les adresses de votre propre réseau sont refusées, et un fichier est limité à 200 Mo (`COED_IMPORT_MAX_MB`).
+**Importer depuis le web.** **Depuis le web…** dans l'onglet Disques : collez le lien direct d'un `.po`, `.2mg`, `.hdv`, `.dsk`, `.do`, ou d'un `.zip` / `.gz` qui contient des images disque, et choisissez un dossier. Le NAS le télécharge lui-même (suivez la progression au-dessus de la liste). Pour avoir un lien sur Asimov (mirrors.apple2.org.za) ou Internet Archive (archive.org > *DOWNLOAD OPTIONS*) : clic droit sur le fichier > *Copier le lien*. Un lien de **dossier** ouvre la liste de ses fichiers à cocher (voir *Asimov…* en 5.3). Un disque que la carte ne peut pas utiliser (un vrai disque DOS 3.3, par exemple) apparaît quand même dans la liste, grisé, avec la raison. Par sécurité, les adresses de votre propre réseau sont refusées, et un fichier est limité à 200 Mo (`COED_IMPORT_MAX_MB`).
 
 **`.dsk` et `.do`.** Une image « 5,25" » de 140 Ko peut contenir deux choses très différentes. Si c'est un **disque ProDOS rangé en ordre de secteurs DOS** (très courant), CoED le réécrit en ordre ProDOS dans un `.po`, garde l'original dans la corbeille, et la carte peut le monter : cela se fait tout seul dans les 20 secondes après l'arrivée du fichier, que vous l'ayez envoyé, importé ou copié sur le NAS autrement (`COED_AUTO_CONVERT=0` coupe ; un bouton **Convertir maintenant** reste). Si c'est un vrai **disque DOS 3.3**, aucune conversion n'aide : la carte est un lecteur de blocs ProDOS et DOS 3.3 ne sait pas démarrer dessus. CoED le dit, et propose de copier les fichiers sur un disque ProDOS avec CiderPress II. Même chose pour les `.nib` et `.woz` (copies de la piste magnétique brute, souvent protégées).
 
@@ -245,6 +249,22 @@ CoED a aussi une mise en page faite pour les écrans tactiles. Rien à installer
 **Un dossier par ami.** Dans **Comptes**, donnez à un compte **Utilisateur** un *Dossier perso*, par exemple `Amis/Carlos`. CoED le crée, la bibliothèque s'ouvre dessus quand Carlos se connecte (marqué *à vous*), et tout ce que Carlos ajoute (envois, disques vierges, instantanés, imports web) doit aller là. Lire et télécharger restent ouverts sur toute la bibliothèque.
 
 <p align="center"><img src="docs/screenshots/m-fr-iphone-gs-diskcard.png" width="30%" alt="Fiche sur iPhone"> <img src="docs/screenshots/m-fr-iphone-gs-now.png" width="30%" alt="En ce moment sur le IIGS, sur iPhone"></p>
+
+### 5.3 Essayer, Asimov, ranger, statistiques (1.4)
+
+<p align="center"><img src="docs/screenshots/fr-8-asimov.png" width="49%" alt="Parcourir Asimov"> <img src="docs/screenshots/fr-gs-tidy.png" width="49%" alt="Ranger"></p>
+<p align="center"><img src="docs/screenshots/fr-gs-plays.png" width="80%" alt="Les plus joués"></p>
+
+**▶ Essayer.** Sur un disque (ou un `.dsk` que la carte ne peut pas lire), **▶ Essayer** ouvre un nouvel onglet avec **apple2js**, un émulateur d'Apple //e écrit en JavaScript par Will Scullin (licence MIT), le disque dans le lecteur 1 (disques de 140 Ko) ou sur le port disque dur (800 Ko et plus). Il est construit dans l'image Docker à partir d'une version épinglée, donc il marche sans internet une fois construit. Le disque est copié dans la mémoire du navigateur : ce que vous sauvegardez dans l'émulateur reste dans l'onglet et ne touche jamais le NAS. Si l'émulateur n'a pas pu être construit (pas de réseau pendant la construction), CoED marche normalement et le bouton n'apparaît simplement pas. Pour construire sans l'émulateur : argument de construction `COED_EMU=0`.
+
+**Asimov….** Ouvre Asimov (mirrors.apple2.org.za), la plus grande archive Apple II, dans CoED : raccourcis en haut (*Tout*, *Jeux*, *IIGS*, *Éducatif*, *Utilitaires*, *En français*), ▸ pour ouvrir un dossier, ▲ pour remonter, cochez des fichiers, **Importer la sélection**. CoED se souvient d'où vous étiez. Les fichiers inutilisables par la carte (`.shk`, `.nib`, texte…) sont grisés. Coller n'importe quel lien de dossier (Asimov, archive.org, un simple dossier web) dans **Depuis le web…** ouvre le même sélecteur.
+
+**Ranger….** Pour les disques du dossier où vous êtes, CoED propose une destination : le dossier Asimov d'où chacun vient (`/images/games/` donne *Jeux*), sinon des mots de son nom. Les dossiers que vous avez déjà passent avant (*Games* plutôt qu'un nouveau *Jeux*). Changez une ligne, ou laissez *(laisser ici)* ; **Ranger** crée les dossiers manquants et déplace les disques, avec leurs notes, favoris et versions. Sur l'Apple II, un disque déplacé se reprend dans *Your source* (Récents garde l'ancien chemin).
+
+**Les plus joués, Derniers lancés.** Chaque fois que la carte se met à lire un disque après une demi-heure de silence compte pour une partie. Deux entrées du menu de filtre, **▶ Les plus joués** et **⏱ Derniers lancés**, trient la bibliothèque ainsi, et la fiche affiche *Lancé 12 fois par la carte, la dernière le…*. La fiche dit aussi d'où vient un disque importé.
+
+**Écran titre.** L'image montrée d'abord est celle que le programme de démarrage du disque charge par son nom (CoED lit le premier fichier `.SYSTEM` et le programme `STARTUP`), puis les images à la racine du disque, puis les noms comme `TITLE`. Ce n'est pas la bonne ? **Autre image ▸** passe en revue toutes les images trouvées sur le disque ; CoED retient votre choix.
+
 
 ---
 
@@ -413,6 +433,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_AUTO_CONVERT` | `1` | `0` : ne pas convertir tout seul en `.po` les `.dsk` / `.do` en ordre DOS qui contiennent du ProDOS. |
 | `COED_VERSIONS` | `7` | Versions gardées par disque avant la première écriture du jour par la carte. `0` : aucune. |
 | `COED_IMPORT_MAX_MB` | `200` | Taille maximale d'un fichier *Depuis le web*. |
+| `COED_EMU` (argument de construction) | `1` | `0` : construire l'image sans l'émulateur ▶ Essayer. |
 | `COED_IMPORT_LAN` | | `1` : autoriser aussi les imports depuis des adresses de votre propre réseau. |
 | `COED_OWNER` | | `uid:gid` donné aux fichiers créés par CoED. |
 | `TZ` | | Fuseau horaire du journal. |
@@ -424,7 +445,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * `coed/run.py` importe le `cim.py` officiel, **sans le modifier**, démarre le serveur web de CoED dans un fil, puis passe la main au `main()` d'ACIM. Un seul processus, une seule bibliothèque, un seul fichier de réglages, un seul journal.
 * Chaque action passe par les objets d'ACIM lui-même (`Library.set_writable`, `HubConfig`, `LocalCatalog.start/stop/remove`, `rescan`…) : CoED ne peut pas être en désaccord avec ACIM.
 * CoED ajoute ce qu'ACIM n'a pas : un lecteur et formateur ProDOS (`coed/prodos.py`), les envois, la corbeille, les instantanés, les comptes (`coed/auth.py`) et une API JSON utilisée par la page.
-* La page est du HTML, CSS et JavaScript simples, sans aucune ressource externe : elle marche sans accès Internet. Les images Super Hi-Res et le son PCM sont décodés dans le navigateur.
+* La page est du HTML, CSS et JavaScript simples, sans aucune ressource externe : elle marche sans accès Internet. (La page de l'émulateur ▶ Essayer va chercher ses icônes de boutons sur un site de polices ; sans Internet, elles manquent simplement.) Les images Super Hi-Res et le son PCM sont décodés dans le navigateur.
 * `coed/extras.py` contient ce qui est arrivé en 1.3 : détection et conversion de l'ordre DOS, imports depuis le web, versions (branchées juste avant qu'ACIM traite une écriture PUT de la carte), la liste *En ce moment sur le IIGS*, et les fiches (notes, favoris et captures dans `cache/coed/disks.json` et `cache/coed/shots/`).
 * La police pixel est fabriquée par `tools/mkfont.py` à partir des glyphes 5×7 classiques d'Adafruit GFX, avec les accents français.
 
@@ -437,6 +458,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * **CoED** : licence MIT, voir [LICENSE](LICENSE).
 * **ACIM** (`cim.py`, `img2shr.py`) de Rob Perissi, licence MIT, [github.com/rperissi/acim](https://github.com/rperissi/acim). Il n'est pas inclus dans ce dépôt : le Dockerfile le télécharge à la construction.
 * **CoGS** et a2cogs.com appartiennent au projet CoGS, voir [a2cogs.com](https://a2cogs.com/). CoED est un compagnon non officiel, sans lien avec lui. Les questions sur la carte elle-même vont au projet CoGS, pas ici.
+* **apple2js** (l'émulateur de ▶ Essayer) de Will Scullin et ses contributeurs, licence MIT, [github.com/whscullin/apple2js](https://github.com/whscullin/apple2js). Il n'est pas inclus dans ce dépôt : le Dockerfile le construit à partir d'un commit épinglé.
 * **Police** : glyphes de la police 5×7 classique de la bibliothèque Adafruit GFX, © 2012 Adafruit Industries, licence BSD.
 * Apple II, IIGS, ProDOS et GS/OS sont des marques d'Apple Inc. Ce projet n'est pas affilié à Apple.
 

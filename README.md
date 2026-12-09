@@ -81,6 +81,10 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 * **Disk card** (double-click a disk): the **title screen** found on the disk itself (a Super Hi-Res or Hi-Res picture) or a photo you add (from the iPhone, for example), **notes** (passwords, keys, where you got to), a **★ favorite** per account, and the **versions** below.
 * **Versions**: before the card's first write of the day to a disk, CoED keeps a copy of the disk as it was. The last 7 stay; **Restore** in one click.
 * **▶ Now on the IIGS**: a bar above the library shows which disks the card is reading or writing, live, and what it touched in the last quarter hour.
+* **▶ Try a disk in the browser**: an emulated Apple //e (apple2js) opens in a new tab with the disk inserted. Handy before the card arrives, and it even runs real DOS 3.3 disks the card cannot use. Nothing is written back to the NAS.
+* **Asimov…**: browse the folders of Asimov, the big Apple II archive, right from CoED, tick disks and import them in one click. A folder link pasted in *From the web…* opens the same picker.
+* **Tidy up…**: CoED suggests a folder for each disk (Games, Utilities, IIGS, Education, Demos…) from the Asimov folder it came from or from its name; you check, then it moves them.
+* **Most played / Last played**: CoED counts each time the card starts a disk; two filters sort the library by it, and the disk card says how many times and when.
 * **A folder per friend**: give an account a personal folder (e.g. `Friends/Carlos`); that friend adds files only there, and the library opens on it.
 
 **Categories ][**
@@ -178,7 +182,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.3.3: control panel on http://192.168.x.x:8272/
+CoED 1.4.0: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -228,13 +232,13 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 
 <p align="center"><img src="docs/screenshots/en-gs-diskcard.png" width="80%" alt="Disk card: title screen, notes, favorite, versions"></p>
 
-**The disk card.** Double-click a disk (on a phone: tap it, then **Card**). On the left, its **title screen**: CoED looks inside the disk for a Super Hi-Res picture (type `$C1`, 32 KB) or a Hi-Res page (8 KB), prefers names like `TITLE` or `LOGO`, and draws it the way the Apple shows it. No picture on the disk? **Screenshot…** lets you add one: a photo of your monitor taken with the iPhone works fine. On the right: **★ Favorite** (each account has its own; the *★ Favorites* filter in the list shows them), facts about the volume, and **notes** that everyone can read and users can edit.
+**The disk card.** Double-click a disk (on a phone: tap it, then **Card**). On the left, its **title screen**: CoED looks inside the disk for a Super Hi-Res picture (type `$C1`, 32 KB) or a Hi-Res page (8 KB), first the one the start-up program loads (see 5.3), and draws it the way the Apple shows it. No picture on the disk? **Screenshot…** lets you add one: a photo of your monitor taken with the iPhone works fine. On the right: **★ Favorite** (each account has its own; the *★ Favorites* filter in the list shows them), facts about the volume, and **notes** that everyone can read and users can edit.
 
 **Versions, the safety net.** The first time each day the card writes to a disk (a game save, a high score, a document), CoED first copies the disk *as it was* into a hidden `.coed-versions` folder of your library. The last 7 copies of each disk stay (`COED_VERSIONS` changes that, `0` turns it off). In the disk card: **Download** an old version, or **Restore** it (admins): the current state is kept as a version first, so a restore can itself be undone. **Eject the disk on the Apple II before restoring**: the card keeps recently read blocks in its cache. **Keep a version now** makes one by hand, before you try something.
 
 <p align="center"><img src="docs/screenshots/en-gs-webimport.png" width="49%" alt="Import from the web"> <img src="docs/screenshots/en-8-dos33.png" width="49%" alt="A DOS 3.3 disk, explained"></p>
 
-**Import from the web.** **From the web…** in the Disks tab: paste a direct link to a `.po`, `.2mg`, `.hdv`, `.dsk`, `.do`, or a `.zip` / `.gz` holding disk images, and pick a folder. The NAS downloads it itself (follow the progress above the list). To get a link on Asimov (mirrors.apple2.org.za) or the Internet Archive (archive.org > *DOWNLOAD OPTIONS*): right-click the file > *Copy link*. For safety, addresses on your own network are refused, and a file is limited to 200 MB (`COED_IMPORT_MAX_MB`).
+**Import from the web.** **From the web…** in the Disks tab: paste a direct link to a `.po`, `.2mg`, `.hdv`, `.dsk`, `.do`, or a `.zip` / `.gz` holding disk images, and pick a folder. The NAS downloads it itself (follow the progress above the list). To get a link on Asimov (mirrors.apple2.org.za) or the Internet Archive (archive.org > *DOWNLOAD OPTIONS*): right-click the file > *Copy link*. A **folder** link opens a list of its files to tick (see *Asimov…* in 5.3). A disk the card cannot use (a real DOS 3.3 disk, for example) still shows in the list, greyed, with the reason. For safety, addresses on your own network are refused, and a file is limited to 200 MB (`COED_IMPORT_MAX_MB`).
 
 **`.dsk` and `.do`.** A 140K "5.25" image" can hold two very different things. If it is a **ProDOS disk stored in DOS sector order** (very common), CoED rewrites it in ProDOS order as a `.po`, keeps the original in the trash, and the card can mount it: this happens by itself within 20 seconds of the file appearing, whether you uploaded it, imported it, or copied it to the NAS another way (`COED_AUTO_CONVERT=0` turns it off; a **Convert now** button stays). If it is a real **DOS 3.3 disk**, no conversion can help: the card is a ProDOS block drive and DOS 3.3 cannot start from one. CoED says so, and suggests copying the files onto a ProDOS disk with CiderPress II. Same for `.nib` and `.woz` (copies of the raw magnetic track, often copy-protected).
 
@@ -245,6 +249,22 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 **A folder per friend.** In **Accounts**, give a **User** account a *Personal folder* such as `Friends/Carlos`. CoED creates it, the library opens on it when Carlos logs in (tagged *yours*), and everything Carlos adds (uploads, new disks, snapshots, web imports) has to go there. Reading and downloading stay open to the whole library.
 
 <p align="center"><img src="docs/screenshots/m-en-iphone-gs-diskcard.png" width="30%" alt="Disk card on iPhone"> <img src="docs/screenshots/m-en-iphone-gs-now.png" width="30%" alt="Now on the IIGS on iPhone"></p>
+
+### 5.3 Try, browse Asimov, tidy up, statistics (1.4)
+
+<p align="center"><img src="docs/screenshots/en-8-asimov.png" width="49%" alt="Browsing Asimov"> <img src="docs/screenshots/en-gs-tidy.png" width="49%" alt="Tidy up"></p>
+<p align="center"><img src="docs/screenshots/en-gs-plays.png" width="80%" alt="Most played"></p>
+
+**▶ Try.** On a disk (or a `.dsk` the card cannot use), **▶ Try** opens a new tab with **apple2js**, an Apple //e emulator written in JavaScript by Will Scullin (MIT license), with the disk in drive 1 (140K disks) or on the hard-disk slot (800K and more). It is built into the Docker image from one pinned version, so it works without internet once built. The disk is copied into the browser's memory: saves made in the emulator stay in the tab and never touch the NAS. If the emulator could not be built (no network during the build), CoED works normally and the button simply does not show. Build it without the emulator: `COED_EMU=0` as a build argument.
+
+**Asimov….** Opens Asimov (mirrors.apple2.org.za), the largest Apple II archive, inside CoED: shortcuts at the top (*All*, *Games*, *IIGS*, *Education*, *Utilities*, *In French*), ▸ to open a folder, ▲ to go up, tick files, **Import the selection**. CoED remembers where you were. Files the card cannot use (`.shk`, `.nib`, text…) are greyed out. Pasting any folder link (Asimov, archive.org, a plain web folder) into **From the web…** opens the same picker.
+
+**Tidy up….** For the disks of the folder you are in, CoED suggests a destination: the Asimov folder each one came from (`/images/games/` gives *Games*), or else words in its name. Folders you already have win (*Games* rather than a new *Jeux*). Change any line, or leave *(leave here)*; **Tidy up** creates missing folders and moves the disks, with their notes, favorites and versions. On the Apple II a moved disk must be picked again in *Your source* (Recent remembers the old path).
+
+**Most played, Last played.** Each time the card starts reading a disk after half an hour of silence counts as one play. Two entries of the filter menu, **▶ Most played** and **⏱ Last played**, sort the library that way, and the disk card shows *Started 12 times by the card, last on…*. The disk card also says where an imported disk came from.
+
+**Title screen.** The picture shown first is the one the disk's start-up program loads by name (CoED reads the first `.SYSTEM` file and the `STARTUP` program), then pictures at the top of the disk, then names like `TITLE`. Not the right one? **Other picture ▸** goes through every picture found on the disk; CoED remembers your choice.
+
 
 ---
 
@@ -416,6 +436,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_AUTO_CONVERT` | `1` | `0`: do not turn DOS-order `.dsk` / `.do` holding ProDOS into `.po` by themselves. |
 | `COED_VERSIONS` | `7` | Versions kept per disk before the card's first write of the day. `0`: none. |
 | `COED_IMPORT_MAX_MB` | `200` | Largest file *From the web* accepts. |
+| `COED_EMU` (build argument) | `1` | `0`: build the image without the ▶ Try emulator. |
 | `COED_IMPORT_LAN` | | `1`: also allow imports from addresses on your own network. |
 | `COED_OWNER` | | `uid:gid` given to files CoED creates. |
 | `TZ` | | Time zone for the log. |
@@ -427,7 +448,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * `coed/run.py` imports the official, **unmodified** `cim.py`, starts the CoED web server in a thread, then hands over to ACIM's own `main()`. One process, one library, one settings file, one log.
 * Every action goes through ACIM's own objects: `Library.set_writable`, `HubConfig`, `LocalCatalog.start/stop/remove`, `rescan`… so CoED can never disagree with ACIM.
 * CoED adds what ACIM does not have: a ProDOS reader and formatter (`coed/prodos.py`), uploads, trash, snapshots, accounts (`coed/auth.py`), and a JSON API used by the page.
-* The page is plain HTML, CSS and JavaScript with no external resource: it works with no internet access. Super Hi-Res pictures and PCM audio are decoded in the browser.
+* The page is plain HTML, CSS and JavaScript with no external resource: it works with no internet access. (The ▶ Try emulator page fetches its button icons from a font site; without internet they are just missing.) Super Hi-Res pictures and PCM audio are decoded in the browser.
 * `coed/extras.py` holds what came in 1.3: DOS-order detection and conversion, imports from the web, versions (hooked just before ACIM handles a card's PUT), the *Now on the IIGS* list, and disk cards (notes, favorites and screenshots in `cache/coed/disks.json` and `cache/coed/shots/`).
 * The pixel font is built by `tools/mkfont.py` from the Adafruit GFX classic 5×7 glyphs, with French accents.
 * Standard library only on the Python side (ACIM's converters need ffmpeg, Pillow and numpy, installed by the Dockerfile).
@@ -441,6 +462,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * **CoED**: MIT License, see [LICENSE](LICENSE).
 * **ACIM** (`cim.py`, `img2shr.py`) by Rob Perissi, MIT License, [github.com/rperissi/acim](https://github.com/rperissi/acim). Not included in this repository: the Dockerfile downloads it at build time.
 * **CoGS** and a2cogs.com belong to the CoGS project, see [a2cogs.com](https://a2cogs.com/). CoED is an unofficial companion and is not endorsed by it. Questions about the card itself go to the CoGS project, not here.
+* **apple2js** (the ▶ Try emulator) by Will Scullin and contributors, MIT License, [github.com/whscullin/apple2js](https://github.com/whscullin/apple2js). Not included in this repository: the Dockerfile builds it from a pinned commit.
 * **Font**: glyphs from the Adafruit GFX Library classic 5×7 font, © 2012 Adafruit Industries, BSD License.
 * Apple II, IIGS, ProDOS and GS/OS are trademarks of Apple Inc. This project is not affiliated with Apple.
 

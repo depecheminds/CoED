@@ -29,8 +29,10 @@ import prodos
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
+EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
+                if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.3.3"
+VERSION = "1.4.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -377,7 +379,9 @@ def library_view():
                           "volume": i.volume or volume_name(i.path, mt), "mtime": mt,
                           "ext": os.path.splitext(i.file_name)[1][1:].lower(),
                           "read": now - L.last_read.get(rel, 0), "write": now - L.last_write.get(rel, 0),
-                          "flags": extras.flags(rel, REQ.user)})
+                          "flags": extras.flags(rel, REQ.user),
+                          "plays": extras.META.get(rel, {}).get("plays", 0),
+                          "played": extras.META.get(rel, {}).get("played", 0)})
         tracks = []
         for kind, cat in (("audio", L.audio), ("picture", L.pictures)):
             for t in cat.tracks:
@@ -945,6 +949,50 @@ def act_title(a):
     return {"picked": f}
 
 
+def act_tidy_plan(a):
+    """Disks at the top level (or in a given folder) with a suggested folder."""
+    L = lib()
+    src = str(a.get("folder") or "")
+    en = REQ.lang == "en"
+    out = []
+    with L.lock:
+        imgs = [(i.rel_path(), i.display, i.folder) for i in L.disks.images]
+    have = {d for d in os.listdir(L.root) if os.path.isdir(os.path.join(L.root, d)) and not d.startswith(".")}
+    low = {d.lower(): d for d in have}
+    alias = {}                      # "Jeux" -> "Games" when a Games folder is already there
+    for fr, eng, _rx in extras.CATS:
+        found = low.get(fr.lower()) or low.get(eng.lower())
+        alias[fr] = alias[eng] = found or (eng if en else fr)
+    for rel, name, folder in imgs:
+        if (folder or "") != src:
+            continue
+        g = extras.guess_category(rel, en)
+        g = alias.get(g, g) if g else ""
+        if g == src:
+            g = ""
+        out.append({"rel": rel, "name": name, "guess": g})
+    folders = sorted({f for _r, _n, f in imgs if f} | have | set(alias.values()), key=str.lower)
+    return {"items": out, "folders": folders}
+
+
+def act_tidy(a):
+    """Move disks into folders (made when missing): [{rel, folder}]."""
+    done, errs = 0, []
+    for it in (a.get("moves") or [])[:500]:
+        try:
+            f = str(it.get("folder") or "").strip().strip("/")
+            if not f or ".." in f.split("/"):
+                continue
+            d = os.path.join(lib().root, f)
+            home_check(d)
+            os.makedirs(d, exist_ok=True)
+            act_move({"rel": it.get("rel"), "folder": f})
+            done += 1
+        except Exception as e:
+            errs.append("%s: %s" % (it.get("rel"), e.args[0] if isinstance(e, Bad) else e))
+    return {"moved": done, "errors": errs}
+
+
 def act_shot_clear(a):
     p, rel = disk_rel(a)
     extras.clear_shot(rel)
@@ -993,7 +1041,7 @@ def card_view(rel_in):
 
 ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
 ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user", "convert": "user", "import": "user", "import/peek": "user",
-               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "version/keep": "user"}   # everything else: admin
+               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "tidy/plan": "user", "tidy": "user", "version/keep": "user"}   # everything else: admin
 
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
@@ -1004,7 +1052,7 @@ ACTIONS = {
     "categories/reset": act_categories_reset, "reconvert": act_reconvert,
     "local": act_local, "files/delete": act_files_delete,
     "convert": act_convert, "import": act_import, "import/peek": act_import_peek, "note": act_note, "fav": act_fav,
-    "shot/clear": act_shot_clear, "title": act_title, "version/keep": act_version_keep, "version/restore": act_version_restore,
+    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "version/keep": act_version_keep, "version/restore": act_version_restore,
 }
 
 
@@ -1137,6 +1185,21 @@ class Web(BaseHTTPRequestHandler):
             ctype += "; charset=utf-8"
         self.send(200, data, ctype)
 
+    def emu(self, name):
+        """The Apple //e emulator (apple2js, MIT), built into the Docker image."""
+        name = urllib.parse.unquote(name) or "apple2jse.html"
+        parts = name.split("/")
+        if any(x in ("", ".", "..") or x.startswith(".") for x in parts) or not EMU_DIR:
+            return self.send(404, {"error": "?"})
+        p = os.path.join(EMU_DIR, *parts)
+        if not os.path.isfile(p):
+            return self.send(404, {"error": "?"})
+        ctype = mimetypes.guess_type(p)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype.endswith("javascript"):
+            ctype += "; charset=utf-8"
+        with open(p, "rb") as f:
+            self.send(200, f.read(), ctype)
+
     # -- verbs
     def do_HEAD(self):
         self.do_GET()
@@ -1150,7 +1213,9 @@ class Web(BaseHTTPRequestHandler):
             if path == "/api/whoami":
                 return self.send(200, {"user": REQ.user, "role": REQ.role, "accounts": ACCOUNTS.enabled,
                                        "app": APP_NAME, "lang": REQ.lang, "home": getattr(REQ, "home", ""),
-                                       "version": VERSION})
+                                       "version": VERSION, "emu": bool(EMU_DIR)})
+            if path.startswith("/emu/"):
+                return self.emu(path[len("/emu/"):])
             if not path.startswith("/api/") and not path.startswith("/dl/"):
                 return self.static(path)
             if path == "/api/users":
@@ -1183,6 +1248,11 @@ class Web(BaseHTTPRequestHandler):
                 p = lib_path(q.get("rel", ""))
                 with open(extras.shot_file(rel_of(p)), "rb") as f:
                     return self.send(200, f.read(), "image/png")
+            if path.startswith("/dl/emu/"):
+                p = lib_path(urllib.parse.unquote(path[len("/dl/emu/"):]))
+                if not os.path.isfile(p):
+                    raise Bad("introuvable")
+                return self.send_file(p, os.path.basename(p))
             if path == "/dl/version":
                 p = lib_path(q.get("rel", ""))
                 vp = extras.version_file(rel_of(p), q.get("id", ""))
