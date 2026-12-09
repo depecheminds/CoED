@@ -233,6 +233,8 @@ function paintUpdates() {
   el.textContent = bits.length && can("admin") ? "★ " + bits.join(" · ") : "";
   const g = $("#sGuide");
   if (g) { g.innerHTML = (W.cards || []).length ? "" : `☞ <a href="#" id="sGuideA">${T("La carte arrive ? Guide de premier démarrage", "Card on its way? First start guide")}</a>`;
+           if (S.wishes) g.innerHTML += ` <a href="#" id="sWishA" class="warnc">★ ${T(`${S.wishes} souhait${S.wishes > 1 ? "s" : ""} trouvé${S.wishes > 1 ? "s" : ""}`, `${S.wishes} wish${S.wishes > 1 ? "es" : ""} found`)}</a>`;
+           if ($("#sWishA")) $("#sWishA").onclick = e => { e.preventDefault(); wishDialog(); };
            if ($("#sGuideA")) $("#sGuideA").onclick = e => { e.preventDefault(); go("card"); }; }
   el.title = T("Rien n'est installé automatiquement. Voir « Mettre à jour » dans le README : reconstruire l'image Docker.",
                "Nothing is installed automatically. See \"Updating\" in the README: rebuild the Docker image.");
@@ -308,10 +310,12 @@ async function showLib() {
       <button class="btn needs-user" id="bWeb" title="${T("Coller l'adresse d'une image disque (Asimov, Internet Archive…)", "Paste the address of a disk image (Asimov, Internet Archive…)")}">${T("Depuis le web…", "From the web…")}</button>
       <button class="btn needs-user" id="bAsi" title="${T("Parcourir les dossiers d'Asimov, la grande bibliothèque Apple II, et importer d'un clic", "Browse the folders of Asimov, the big Apple II library, and import with a click")}">Asimov…</button>
       <button class="btn needs-user" id="bComp" title="${T("Réunir des jeux ProDOS sur un seul disque dur .hdv de 32 Mo au plus, qui démarre sur un menu", "Gather ProDOS games on one .hdv hard disk of 32 MB at most, which starts on a menu")}">${T("Compilation…", "Compilation…")}</button>
+      <button class="btn" id="bDup" title="${T("Trouver les disques en double, et ceux que le catalogue a2cogs ou Asimov ont déjà", "Find duplicate disks, and the ones the a2cogs catalog or Asimov already have")}">${T("Doublons…", "Duplicates…")}</button>
       <button class="btn needs-user" id="bTidy" title="${T("Proposer un dossier (Jeux, Utilitaires, IIGS…) pour chaque disque de ce dossier", "Suggest a folder (Games, Utilities, IIGS…) for each disk in this folder")}">${T("Ranger…", "Tidy up…")}</button>
       <span class="spacer"></span>
       <input type="text" id="q" placeholder="${T("Rechercher", "Search")}" value="${esc(Q)}" style="width:170px">
       <select id="kind" title="${T("Filtrer par type", "Filter by kind")}">${[["all",T("Tout","All")],["fav",T("★ Favoris","★ Favorites")],["plays",T("▶ Les plus joués","▶ Most played")],["recent",T("⏱ Derniers lancés","⏱ Last played")],["disk",T("Disques","Disks")],["audio",T("Sons","Sound")],["picture",T("Images","Pictures")],["other",T("Ignorés","Skipped")]].map(([k,l]) => `<option value="${k}" ${k===KIND?"selected":""}>${l}</option>`).join("")}</select>
+      <button class="btn" id="bParty" title="${T("Plein écran pour la télé : ce que joue le IIGS en ce moment, en grand, avec sa boîte", "Full screen for the TV: what the IIGS is playing right now, big, with its box")}">📺 ${T("Soirée", "Party")}</button>
       <button class="btn" id="bMos" title="${T("Afficher les disques en mosaïque de jaquettes, ou en liste", "Show the disks as a wall of box covers, or as a list")}">${MOSAIC ? "☰ " + T("Liste", "List") : "▦ " + T("Mosaïque", "Mosaic")}</button>
       <button class="btn" id="bScan" title="${T("Relire le dossier maintenant (ACIM le fait seul toutes les 3 s)", "Read the folder again now (ACIM does it by itself every 3 s)")}">${T("Rescanner", "Rescan")}</button>
       <button class="btn needs-admin" id="bBak" title="${T("Copier automatiquement les disques modifiés par la carte vers un dossier de sauvegarde", "Copy the disks the card changes into a backup folder, automatically")}">${T("Sauvegarde…", "Backup…")}</button>
@@ -325,7 +329,7 @@ async function showLib() {
     </div>
     <p class="mute" style="margin:8px 0 0">${T(`Le chip <span class="chip on">][</span> marque les dossiers que la carte montre comme <b>catégories</b> (onglet Catégories). Voyant <span class="led r"></span> vert : la carte lit ce disque ; <span class="led w"></span> ambre : elle y écrit.`,
       `The <span class="chip on">][</span> chip marks the folders the card shows as <b>categories</b> (Categories tab). Light <span class="led r"></span> green: the card is reading that disk; <span class="led w"></span> amber: it is writing to it.`)}</p>`);
-  $("#bNew").onclick = newDisk; $("#bUp").onclick = () => pickUpload(CUR); $("#bDir").onclick = newFolder; $("#bWeb").onclick = webImport; $("#bMos").onclick = () => { MOSAIC = !MOSAIC; localStorage.coedMosaic = MOSAIC ? 1 : ""; showLib(); }; $("#bAsi").onclick = asimov; $("#bTidy").onclick = tidyUp; $("#bComp").onclick = compileDisk;
+  $("#bNew").onclick = newDisk; $("#bUp").onclick = () => pickUpload(CUR); $("#bDir").onclick = newFolder; $("#bWeb").onclick = webImport; $("#bMos").onclick = () => { MOSAIC = !MOSAIC; localStorage.coedMosaic = MOSAIC ? 1 : ""; showLib(); }; $("#bAsi").onclick = asimov; $("#bTidy").onclick = tidyUp; $("#bComp").onclick = compileDisk; $("#bDup").onclick = dupesDialog; $("#bParty").onclick = partyMode;
   $("#bScan").onclick = async () => { await act("rescan").catch(() => {}); LIB = null; await showLib(); refreshStatus(); };
   $("#bTrash").onclick = showTrash; $("#bBak").onclick = backupDialog;
   $("#q").oninput = e => { Q = e.target.value; paintList(); };
@@ -946,6 +950,7 @@ async function showAsimov() {
       <select id="aC"><option value="">${T("Tous dossiers", "All folders")}</option></select>
       <select id="aF"><option value="">${T("Tous formats", "All formats")}</option>${Object.entries(AFIT()).map(([k, v]) => `<option value="${k}" ${AF === k ? "selected" : ""}>${v[0]} ${esc(v[1].split(/[:(]/)[0])}</option>`).join("")}</select>
       <span class="mute" id="aN"></span>
+      <button class="btn" id="aWish">☆ ${T("Souhaits", "Wish list")}${S.wishes ? ` <b class="warnc">★ ${S.wishes}</b>` : ""}</button>
       <span class="spacer"></span>
       <label class="needs-user">${T("Importer dans", "Import into")} <select id="aD">${folderOptions(ADEST)}</select></label>
     </div>
@@ -956,6 +961,7 @@ async function showAsimov() {
   $("#aC").onchange = e => { AC = e.target.value; APAGE = 0; paintAsimov(); };
   $("#aF").onchange = e => { AF = e.target.value; APAGE = 0; paintAsimov(); };
   $("#aD").onchange = e => { ADEST = e.target.value; };
+  $("#aWish").onclick = wishDialog;
   await paintAsimov();
 }
 /* Progress of the walk: folders done out of folders known so far (or the
@@ -988,8 +994,15 @@ async function paintAsimov() {
   const F = AFIT(), pages = Math.max(1, Math.ceil(A.total / A.per));
   $("#aT").innerHTML = `<colgroup><col><col class="c-m"><col class="c-f"><col class="c-s"><col class="c-c"><col class="c-i"></colgroup><tr><th>${T("Nom", "Name")}</th><th>Machine</th><th>${T("Dossier Asimov", "Asimov folder")}</th><th class="num">${T("Taille", "Size")}</th><th>${T("Carte", "Card")}</th><th></th></tr>` +
     A.rows.map((r, i) => `<tr class="row${r.fit === "no" ? " skip" : ""}"><td>${esc(r.n)}</td><td class="nowrap">${r.m === "gs" ? "IIGS" : "8-bit"}</td><td class="mute apath">${esc(r.f)}</td><td class="num">${r.s ? mb(r.s) : ""}</td>
-      <td title="${esc(F[r.fit][1])}">${F[r.fit][0]}</td><td class="nowrap"><button class="btn needs-user" data-ai="${i}">${T("Importer", "Import")}</button></td></tr>`).join("") +
+      <td title="${esc(F[r.fit][1])}">${F[r.fit][0]}</td><td class="nowrap"><button class="btn needs-user" data-ai="${i}">${T("Importer", "Import")}</button> <button class="btn needs-user" data-aw="${i}" title="${T("Ajouter ce titre à la liste de souhaits : CoED préviendra quand une version que la carte monte telle quelle apparaîtra", "Add this title to the wish list: CoED tells you when a version the card mounts as is turns up")}">☆</button></td></tr>`).join("") +
     (A.count && !A.rows.length ? `<tr><td colspan="6" class="mute">${T("Rien ne correspond.", "Nothing matches.")}</td></tr>` : "");
+  $$("#aT [data-aw]").forEach(b => b.onclick = async () => {
+    const r = A.rows[+b.dataset.aw];
+    const t = await promptBox(T("Liste de souhaits", "Wish list"), T("Titre à guetter (raccourcissez-le pour trouver toutes les versions)", "Title to watch for (shorten it to catch every version)"), wishTitle(r.n), T("Ajouter", "Add"));
+    if (!t || !t.trim()) return;
+    await act("wish/add", {title: t.trim(), src: (r.f ? r.f + "/" : "") + r.n}, T(`« ${t.trim()} » ajouté aux souhaits.`, `“${t.trim()}” added to the wish list.`));
+    b.textContent = "★"; b.disabled = true;
+  });
   $$("#aT [data-ai]").forEach(b => b.onclick = async () => {
     const r = A.rows[+b.dataset.ai];
     const res = await act("import", {url: r.url, folder: ADEST || ""}, T(`Téléchargement de ${r.n} lancé : suivez-le dans l'onglet Disques.`, `Download of ${r.n} started: follow it in the Disks tab.`));
@@ -1128,6 +1141,160 @@ async function tidyUp() {
   const res = await act("tidy", {moves: r});
   toast(T(`${res.moved} disque(s) rangé(s).`, `${res.moved} disk(s) moved.`) + (res.errors.length ? " " + res.errors.join(" ; ") : ""));
   LIB = null; await showLib();
+}
+
+/* ============================================================ PARTY MODE */
+/* A full-screen page for the TV: what the IIGS is playing right now, big,
+   with its box; the most played games and the clock when it is idle.
+   Open it with the Party button, or bookmark /#party on the TV's browser. */
+let PARTY = null;
+async function partyMode() {
+  if (PARTY) return;
+  if (!LIB) await loadLib();
+  const el = document.createElement("div");
+  el.id = "party"; el.className = "party";
+  el.innerHTML = `<div class="ptop"><span class="plogo">${$("#menubar .logo") ? $("#menubar .logo").outerHTML : "CoED"}</span><span id="pClock"></span><button class="btn" id="pX" title="Esc">✕</button></div>
+    <div class="pmain"><div class="pbox" id="pBox"></div><div class="pinfo" id="pInfo"></div></div>
+    <div class="pfoot" id="pFoot"></div>`;
+  document.body.appendChild(el);
+  PARTY = {rel: null, timer: null, wake: null, idle: 0};
+  $("#pX").onclick = partyExit;
+  document.addEventListener("keydown", partyKey);
+  try { if (el.requestFullscreen) await el.requestFullscreen(); } catch (e) {}
+  try { if (navigator.wakeLock) PARTY.wake = await navigator.wakeLock.request("screen"); } catch (e) {}
+  partyPaint();
+  PARTY.timer = setInterval(partyPaint, 2000);
+}
+function partyKey(e) { if (e.key === "Escape") partyExit(); }
+function partyExit() {
+  if (!PARTY) return;
+  clearInterval(PARTY.timer);
+  try { if (PARTY.wake) PARTY.wake.release(); } catch (e) {}
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+  document.removeEventListener("keydown", partyKey);
+  const el = $("#party"); if (el) el.remove();
+  PARTY = null;
+  if (location.hash === "#party") history.replaceState(null, "", location.pathname);
+}
+async function partyArt(box, rel) {
+  box.innerHTML = "";
+  let c = null;
+  try { c = await api("/api/card?rel=" + encodeURIComponent(rel)); } catch (e) {}
+  if (!PARTY || PARTY.rel !== rel) return;
+  if (c && c.cover) {
+    const cv = document.createElement("canvas"); box.appendChild(cv);
+    fetch("/api/cover?rel=" + encodeURIComponent(rel)).then(r => r.arrayBuffer()).then(b => drawSHR(cv, b, b.byteLength >= 32768 ? 32256 : 32200));
+  } else if (c && c.shot) {
+    box.innerHTML = `<img src="/api/shot?rel=${encodeURIComponent(rel)}" alt="">`;
+  } else if (c && c.title) {
+    const cv = document.createElement("canvas"); box.appendChild(cv);
+    fetch("/api/extract?rel=" + encodeURIComponent(rel) + "&file=" + encodeURIComponent(c.title.file)).then(r => r.arrayBuffer()).then(b => c.title.kind === "shr" ? drawSHR(cv, b, 32256) : drawHGR(cv, b));
+  } else {
+    box.innerHTML = `<div class="pnoart">◘</div>`;
+  }
+}
+function partyPaint() {
+  if (!PARTY || !$("#party")) return;
+  const d = new Date();
+  $("#pClock").textContent = d.toLocaleTimeString(LANG === "fr" ? "fr-FR" : "en-US", {hour: "2-digit", minute: "2-digit"});
+  const disks = LIB ? LIB.disks : [];
+  const top = disks.filter(x => x.plays).sort((a, b) => b.plays - a.plays).slice(0, 5);
+  const n = NOW.find(x => (x.read != null && x.read < 1800) || (x.write != null && x.write < 1800));
+  const box = $("#pBox"), info = $("#pInfo");
+  if (n) {
+    const disk = disks.find(x => x.rel === n.rel) || {};
+    if (PARTY.rel !== n.rel) { PARTY.rel = n.rel; partyArt(box, n.rel); }
+    const w = n.write != null && n.write < 3, r = n.read != null && n.read < 3;
+    info.innerHTML = `<div class="pnow">${T("▶ EN CE MOMENT SUR LE IIGS", "▶ NOW ON THE IIGS")}</div>
+      <div class="ptitle">${esc(n.name)}</div>
+      <div class="psub">${esc(disk.folder || "")}</div>
+      <div class="pstate"><span class="led ${w ? "w" : r ? "r" : ""}"></span> ${w ? T("sauvegarde en cours…", "saving…") : r ? T("la carte lit le disque", "the card is reading the disk") : T("en jeu", "playing")}</div>
+      ${disk.plays ? `<div class="psub">${T(`lancé ${disk.plays} fois`, `started ${disk.plays} time${disk.plays > 1 ? "s" : ""}`)}</div>` : ""}`;
+  } else {
+    if (PARTY.rel !== "") { PARTY.rel = ""; box.innerHTML = ""; }
+    // idle: a slow wall of the boxes we have
+    const withArt = disks.filter(x => x.cov);
+    if (withArt.length && (!PARTY.idle || Date.now() - PARTY.idle > 8000)) {
+      PARTY.idle = Date.now();
+      const pick = withArt[Math.floor(Math.random() * withArt.length)];
+      const cv = document.createElement("canvas"); box.innerHTML = ""; box.appendChild(cv);
+      fetch("/api/cover?rel=" + encodeURIComponent(pick.rel)).then(r => r.arrayBuffer()).then(b => drawSHR(cv, b, b.byteLength >= 32768 ? 32256 : 32200));
+      box.dataset.name = pick.name;
+    } else if (!withArt.length && !box.innerHTML) box.innerHTML = `<div class="pnoart">][</div>`;
+    info.innerHTML = `<div class="pnow">${T("L'APPLE II ATTEND", "THE APPLE II IS WAITING")}</div>
+      <div class="ptitle">${T("Qui joue ?", "Who's playing?")}</div>
+      <div class="psub">${box.dataset.name ? esc(box.dataset.name) : ""}</div>
+      <div class="psub">${S.disks || 0} ${T("disques sur le NAS", "disks on the NAS")}</div>`;
+  }
+  $("#pFoot").innerHTML = top.length ? `<b>${T("Les plus joués", "Most played")}</b> ` + top.map((x, i) => `<span class="ptop5">${i + 1}. ${esc(x.name)} <span class="mute">×${x.plays}</span></span>`).join("") : `<span class="mute">${T("Les jeux les plus joués s'afficheront ici.", "The most played games will show here.")}</span>`;
+}
+
+/* ============================================================ WISH LIST */
+const wishTitle = n => n.replace(/\.(po|2mg|hdv|dsk|do|nib|woz|zip|gz|shk|sdk|bxy|bny)$/i, "").replace(/\s*[\(\[].*?[\)\]]/g, "").replace(/[_]+/g, " ")
+  .replace(/^\s*\d+[a-z]?\s*-\s*/i, "").replace(/\s+v?\d+(\.\d+)+.*$/i, "").replace(/\s+(disk|side|disque|face)\s*[0-9a-d]\b.*$/i, "").trim();
+async function wishDialog() {
+  let V = await act("wish/list", {});
+  const body = () => `
+    ${tip(`Notez les jeux que vous cherchez. CoED les guette dans la liste d'<b>Asimov</b> (rafraîchie chaque semaine) et dans le <b>catalogue a2cogs</b>. Une étoile ★ s'allume, ici et sous les compteurs, quand une version que la carte monte telle quelle (.po, .2mg, .hdv) apparaît, ou quand le catalogue a2cogs a le titre (la carte le démarre alors depuis Browse Disks). Ajoutez un titre ici, ou avec ☆ sur une ligne de l'onglet Asimov.`,
+          `Note the games you are looking for. CoED watches for them in the <b>Asimov</b> list (refreshed weekly) and the <b>a2cogs catalog</b>. A star ★ lights up, here and under the counters, when a version the card mounts as is (.po, .2mg, .hdv) turns up, or when the a2cogs catalog has the title (the card then boots it from Browse Disks). Add a title here, or with ☆ on a row of the Asimov tab.`)}
+    <div class="toolbar needs-user"><input type="text" id="wT" placeholder="${T("Titre (ex. : Karateka)", "Title (e.g. Karateka)")}" style="width:260px"><button class="btn" id="wAdd">${T("Ajouter", "Add")}</button></div>
+    ${V.asimov_built ? "" : `<p class="warnc">${T("La liste Asimov n'est pas encore faite : lancez-la dans l'onglet Asimov.", "The Asimov list is not built yet: start it in the Asimov tab.")}</p>`}
+    ${V.items.length ? `<div class="picklist"><table class="list"><tr><th>${T("Titre", "Title")}</th><th>${T("Trouvé", "Found")}</th><th></th></tr>` + V.items.map((w, i) => `<tr><td><b>${esc(w.title)}</b><br><span class="mute">${esc(w.by || "")} · ${dt(w.at)}</span></td><td>
+        ${w.cat_new ? `<span class="warnc">★ ${T("dans le catalogue a2cogs : Browse Disks sur la carte", "in the a2cogs catalog: Browse Disks on the card")}</span><br>` : w.catalog ? `<span class="mute">${T("dans le catalogue a2cogs", "in the a2cogs catalog")}</span><br>` : ""}
+        ${w.found.filter(g => g.fit === "ok").slice(0, 6).map((g, j) => `${g.new ? `<span class="warnc">★ ${T("nouveau", "new")}</span> ` : ""}<span style="word-break:break-all">${esc(g.path)}</span> <button class="btn needs-user" data-wi="${i}:${j}">${T("Importer", "Import")}</button>`).join("<br>")}
+        ${w.found.some(g => g.fit === "ok") || w.catalog ? "" : `<span class="mute">${w.count ? T(`${w.count} fichier(s) sur Asimov, aucun que la carte monte tel quel pour l'instant`, `${w.count} file(s) on Asimov, none the card mounts as is yet`) : T("rien pour l'instant", "nothing yet")}</span>`}
+      </td><td class="nowrap">${w.new || w.cat_new ? `<button class="btn needs-user" data-ws="${i}" title="${T("Éteindre l'étoile : ce qui est là maintenant n'est plus nouveau", "Turn the star off: what is there now is no longer new")}">${T("Vu", "Seen")}</button> ` : ""}<button class="btn needs-user" data-wd="${i}">${T("Retirer", "Remove")}</button></td></tr>`).join("") + `</table></div>` : `<p class="mute">${T("Aucun souhait pour l'instant.", "No wish yet.")}</p>`}`;
+  const p = dialog(T("Liste de souhaits", "Wish list"), body(), [{label: T("Fermer", "Close"), primary: true, value: null}]);
+  const bind = () => {
+    $("#wAdd").onclick = async () => { const t = $("#wT").value.trim(); if (!t) return; await act("wish/add", {title: t}); V = await act("wish/list", {}); repaint(); };
+    $("#wT").onkeydown = e => { if (e.key === "Enter") $("#wAdd").click(); };
+    $$("#dlgB [data-wd]").forEach(b => b.onclick = async () => { V = await act("wish/del", {id: V.items[+b.dataset.wd].id}); repaint(); });
+    $$("#dlgB [data-ws]").forEach(b => b.onclick = async () => { V = await act("wish/seen", {id: V.items[+b.dataset.ws].id}); repaint(); });
+    $$("#dlgB [data-wi]").forEach(b => b.onclick = async () => {
+      const [i, j] = b.dataset.wi.split(":").map(Number), w = V.items[i], g = w.found.filter(x => x.fit === "ok")[j];
+      const dest = ADEST !== null ? ADEST : (ME.home || "");
+      const res = await act("import", {url: g.url, folder: dest}, T(`Téléchargement lancé : suivez-le dans l'onglet Disques.`, `Download started: follow it in the Disks tab.`));
+      JOBS = [res.job].concat(JOBS); b.textContent = "✓"; b.disabled = true;
+    });
+  };
+  const repaint = () => { $("#dlgB").innerHTML = body(); bind(); };
+  bind();
+  await p;
+  refreshStatus();
+}
+
+/* ============================================================ DUPLICATES */
+async function dupesDialog() {
+  toast(T("Recherche des doublons…", "Looking for duplicates…"));
+  const D = await act("dupes", {});
+  const adm = can("admin");
+  const all = [];
+  const row = (d, checked, extra) => { all.push(d); const i = all.length - 1;
+    return `<tr><td>${adm ? `<input type="checkbox" data-d="${i}" ${checked ? "checked" : ""}>` : ""}</td><td>${esc(d.name)}<br><span class="mute">${esc(d.rel)}</span></td><td class="num">${mb(d.bytes)}</td><td class="mute">${dt(d.mtime)}</td><td>${extra || ""}</td></tr>`; };
+  const head = `<tr><th></th><th>${T("Disque", "Disk")}</th><th class="num">${T("Taille", "Size")}</th><th>${T("Modifié", "Changed")}</th><th></th></tr>`;
+  const same = D.same.map(g => g.map((d, j) => row(d, j > 0, j ? T("copie", "copy") : `<b>${T("à garder", "keep")}</b>`)).join("")).join(`<tr><td colspan="5"><hr></td></tr>`);
+  const name = D.name.map(g => g.map((d, j) => row(d, false, j ? "" : T("le plus récent", "newest"))).join("")).join(`<tr><td colspan="5"><hr></td></tr>`);
+  const onl = D.online.map(d => row(d, false, [d.a2cogs ? T("catalogue a2cogs", "a2cogs catalog") : "", d.asimov ? `<span class="mute" title="${esc(d.asimov)}">Asimov</span>` : ""].filter(Boolean).join(" · "))).join("");
+  const sec = (t, help, rows) => `<fieldset><legend>${t}</legend>${help}${rows ? `<div class="picklist"><table class="list">${head}${rows}</table></div>` : `<p class="mute">${T("Rien ici.", "Nothing here.")}</p>`}</fieldset>`;
+  const r = dialog(T("Doublons", "Duplicates"), `
+    <p>${T(`${D.disks} disques examinés. Catalogue a2cogs : ${D.catalog ? D.catalog + " titres" : "pas joint"} · Asimov : ${D.asimov ? D.asimov + " noms" : "liste pas encore faite (onglet Asimov)"}.`,
+           `${D.disks} disks checked. a2cogs catalog: ${D.catalog ? D.catalog + " titles" : "not reached"} · Asimov: ${D.asimov ? D.asimov + " names" : "list not built yet (Asimov tab)"}.`)}</p>
+    ${sec(T(`Copies identiques (${D.same.length})`, `Identical copies (${D.same.length})`),
+          `<p class="mute">${T("Mêmes octets, quel que soit le nom. Les copies en trop sont cochées ; la plus ancienne est gardée.", "Same bytes, whatever the name. The extra copies are ticked; the oldest is kept.")}</p>`, same)}
+    ${sec(T(`Même jeu, contenu différent (${D.name.length})`, `Same game, different content (${D.name.length})`),
+          `<p class="mute">${T("Même nom, mais pas les mêmes octets : une sauvegarde, une autre version, un autre crack. Regardez avant de jeter : rien n'est coché.", "Same name but not the same bytes: a save, another version, another crack. Look before you throw away: nothing is ticked.")}</p>`, name)}
+    ${sec(T(`Aussi en ligne (${D.online.length})`, `Also online (${D.online.length})`),
+          `<p class="mute">${T("Ces noms sont dans le catalogue a2cogs (la carte peut les démarrer depuis Browse Disks sans copie ici) ou sur Asimov. Gardez votre copie si vous y sauvegardez des parties : celles du catalogue a2cogs en ligne sont en lecture seule.", "These names are in the a2cogs catalog (the card can boot them from Browse Disks without a copy here) or on Asimov. Keep your copy if you save games on it: the online a2cogs ones are read-only.")}</p>`, onl)}
+    ${adm ? `<p class="mute">${T("Les disques cochés vont à la <b>corbeille</b> : récupérables tant qu'elle n'est pas vidée.", "Ticked disks go to the <b>trash</b>: recoverable until it is emptied.")}</p>` : ""}`,
+    adm ? [{label: T("Fermer", "Close"), value: null}, {label: T("Mettre à la corbeille", "Move to trash"), primary: true, collect: () => $$("#dlgB input[data-d]:checked").map(c => all[+c.dataset.d].rel)}]
+        : [{label: T("Fermer", "Close"), primary: true, value: null}]);
+  const v = await r;
+  if (!v || !v.length) return;
+  if (!await confirmBox(T("Corbeille", "Trash"), T(`<p>Mettre ${v.length} disque(s) à la corbeille ?</p>`, `<p>Move ${v.length} disk(s) to the trash?</p>`), T("Corbeille", "Trash"))) return;
+  let n = 0;
+  for (const rel of v) { try { await act("delete", {rel}); n++; } catch (e) {} }
+  toast(T(`${n} disque(s) à la corbeille.`, `${n} disk(s) moved to the trash.`));
+  LIB = null; await refreshStatus(); show();
 }
 
 /* ============================================================ COMPILATION */
@@ -1504,6 +1671,7 @@ async function boot() {
   await refreshStatus();
   await pollLive();
   show();
+  if (location.hash === "#party") partyMode();
   if (!timers) { timers = true; setInterval(pollLive, 1500); setInterval(() => ME.ok && refreshStatus(), 6000); }
 }
 boot();

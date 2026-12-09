@@ -31,13 +31,15 @@ import covers
 import prodos
 import compil
 import backup
+import dupes
+import wishes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.9.1"
+VERSION = "1.10.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -118,6 +120,7 @@ def hook_handler():
 # ------------------------------------------------------------------ paths
 
 EN = [
+    ("titre trop court", "title too short"),
     ("le dossier de sauvegarde ne peut pas", "the backup folder cannot be inside the library"),
     ("trop gros pour 32 Mo", "too big for 32 MB: take some games out"), ("trop de jeux", "too many games"),
     ("choisissez au moins un jeu", "pick at least one game"), ("le disque de démarrage n'a pas ProDOS 2.4", "the start-up disk has no ProDOS 2.4"),
@@ -348,6 +351,7 @@ def status():
     with L.lock:
         lr = max(L.last_read.items(), key=lambda kv: kv[1], default=None)
     st["lastread"] = {"rel": lr[0], "at": lr[1]} if lr and not lr[0].startswith("files/") else None
+    st["wishes"] = wishes.view()["alerts"]
     st["played"] = sum(1 for m in extras.META.values() if m.get("plays"))
     return st
 
@@ -1198,11 +1202,37 @@ def act_backup_run(a):
     return backup.view()
 
 
+def act_dupes(a):
+    return dupes.scan()
+
+
+def act_wish_list(a):
+    return wishes.view()
+
+
+def act_wish_add(a):
+    try:
+        w = wishes.add(str(a.get("title") or ""), REQ.user, str(a.get("src") or ""))
+    except ValueError:
+        raise Bad("titre trop court")
+    return {"id": w["id"]}
+
+
+def act_wish_del(a):
+    wishes.remove(str(a.get("id") or ""))
+    return wishes.view()
+
+
+def act_wish_seen(a):
+    wishes.mark_seen(str(a.get("id") or ""))
+    return wishes.view()
+
+
 # ------------------------------------------------------------------ HTTP
 
 ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
 ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user", "convert": "user", "import": "user", "import/peek": "user",
-               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "cover/iigs": "user", "tidy/plan": "user", "tidy": "user", "compile/plan": "user", "compile": "user", "version/keep": "user"}   # everything else: admin
+               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "cover/iigs": "user", "tidy/plan": "user", "tidy": "user", "compile/plan": "user", "dupes": "user", "wish/list": "guest", "wish/add": "user", "wish/del": "user", "wish/seen": "user", "compile": "user", "version/keep": "user"}   # everything else: admin
 
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
@@ -1213,7 +1243,7 @@ ACTIONS = {
     "categories/reset": act_categories_reset, "reconvert": act_reconvert,
     "local": act_local, "files/delete": act_files_delete,
     "convert": act_convert, "import": act_import, "import/peek": act_import_peek, "note": act_note, "fav": act_fav,
-    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "backup/config": act_backup_config, "backup/run": act_backup_run, "compile/plan": act_compile_plan, "compile": act_compile, "watch/check": act_watch_check, "asimov/build": act_asimov_build, "cover/find": act_cover_find, "cover/iigs": act_cover_iigs, "version/keep": act_version_keep, "version/restore": act_version_restore,
+    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "wish/list": act_wish_list, "wish/add": act_wish_add, "wish/del": act_wish_del, "wish/seen": act_wish_seen, "dupes": act_dupes, "backup/config": act_backup_config, "backup/run": act_backup_run, "compile/plan": act_compile_plan, "compile": act_compile, "watch/check": act_watch_check, "asimov/build": act_asimov_build, "cover/find": act_cover_find, "cover/iigs": act_cover_iigs, "version/keep": act_version_keep, "version/restore": act_version_restore,
 }
 
 
@@ -1634,6 +1664,9 @@ def start(module, port, data_dir):
     asimov.init(sys.modules[__name__], extras, data_dir)
     covers.init(sys.modules[__name__], data_dir)
     backup.init(sys.modules[__name__], data_dir)
+    dupes.init(sys.modules[__name__], asimov)
+    wishes.init(sys.modules[__name__], asimov, data_dir)
+    threading.Thread(target=wishes.loop, daemon=True).start()
     threading.Thread(target=backup.loop, daemon=True).start()
     threading.Thread(target=asimov.loop, daemon=True).start()
     threading.Thread(target=watch.loop, daemon=True).start()

@@ -182,7 +182,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.9.1: control panel on http://192.168.x.x:8272/
+CoED 1.10.0: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -316,6 +316,30 @@ Your saved games and high scores live inside the disk images. **Backup…** (Dis
 * Default folder: `coed-backup` in CoED's cache folder, i.e. `docker/coed/cache/coed-backup` on the NAS. Nothing to change in docker-compose.yml.
 * Another NAS folder: add a line under `volumes:` such as `- /volume1/Backup/coed:/backup`, rebuild, then pick `/backup` in the window.
 * **Back up now** runs a pass right away. The folder cannot be inside the library (the card would see the copies).
+
+### 5.9 Duplicates (1.10)
+
+<p align="center"><img src="docs/screenshots/en-gs-dupes.png" width="80%" alt="The duplicates window"></p>
+
+**Duplicates…** (Disks tab) sorts your disks into three lists, from surest to loosest:
+
+* **Identical copies**: the same bytes, whatever the names (CoED compares a SHA-1 of each file, only among files of the same size). The extra copies are ticked; the oldest is kept.
+* **Same game, different content**: same name, other bytes. Often a disk with your saves, another version or another crack, so nothing is ticked. "Disk 1" and "Disk 2" of a set are never mixed up.
+* **Also online**: disks whose name is in the a2cogs catalog (the card can boot them from Browse Disks with no copy here) or on Asimov. Keep your copy if you save games on it: the online a2cogs disks are read-only.
+
+Ticked disks go to the **trash** (admin), so nothing is lost until you empty it.
+
+### 5.10 Wish list (1.10)
+
+<p align="center"><img src="docs/screenshots/en-gs-wishes.png" width="80%" alt="The wish list with two titles found"></p>
+
+Note the games you are looking for: **☆** on a row of the Asimov tab (CoED offers a short title, such as *The Locksmith* for *006a - The Locksmith 5.0.dsk*, so that every version counts), or **☆ Wish list** to type one. CoED watches the Asimov list (weekly) and the a2cogs catalog. A **★** lights up in the wish list and under the counters when a file the card mounts as is (`.po`, `.2mg`, `.hdv`) appears that was not there when you made the wish, or when the a2cogs catalog has the title. **Import** fetches it; **Seen** turns the star off.
+
+### 5.11 Party mode for the TV (1.10)
+
+<p align="center"><img src="docs/screenshots/en-8-party.png" width="49%" alt="Party mode, Apple //e look"> <img src="docs/screenshots/fr-gs-party.png" width="49%" alt="Party mode, IIGS look"></p>
+
+**📺 Party** (Disks tab) fills the screen with what the IIGS is playing right now: the box (or the title screen, or your photo), the name in big letters, whether the card is reading or saving, and how many times it was started. At the bottom, the most played games and the clock. With nothing playing, it shows your boxes one after another. Put a laptop or a smart TV's browser on `http://<NAS>:8272/#party` and it opens straight in that mode; the screen is kept awake where the browser allows it. **Esc** or **✕** goes back.
 
 ---
 

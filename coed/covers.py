@@ -86,12 +86,14 @@ def _load_index():
     else:
         raw, src = _get(os.environ.get("COED_A2COGS_CATALOG") or CATURL, 64 << 20), "a2cogs.com"
     doc = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
-    m = {}
+    m, names = {}, set()
     for v in doc.get("volumes") or []:
         cov = v.get("cover")
+        if v.get("name"):
+            names.add(norm(v["name"]))
         if cov and v.get("name"):
             m.setdefault(norm(v["name"]), cov)
-    INDEX.update(at=time.time(), src=src, map=m)
+    INDEX.update(at=time.time(), src=src, map=m, names=names)
 
 
 def find(rel, names):

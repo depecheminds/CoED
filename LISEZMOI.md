@@ -182,7 +182,7 @@ DSM **construit l'image** (une à trois minutes la première fois : Python, ffmp
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.9.1: control panel on http://192.168.x.x:8272/
+CoED 1.10.0: control panel on http://192.168.x.x:8272/
 ```
 
 Ouvrez **`http://IP-du-NAS:8272/`** dans un navigateur. CoED est là. 🎉
@@ -316,6 +316,30 @@ Vos parties sauvegardées et vos scores vivent dans les images disque. **Sauvega
 * Dossier par défaut : `coed-backup` dans le dossier cache de CoED, soit `docker/coed/cache/coed-backup` sur le NAS. Rien à changer dans docker-compose.yml.
 * Un autre dossier du NAS : ajoutez sous `volumes:` une ligne comme `- /volume1/Backup/coed:/backup`, reconstruisez, puis choisissez `/backup` dans la fenêtre.
 * **Sauvegarder maintenant** lance un passage tout de suite. Le dossier ne peut pas être dans la bibliothèque (la carte verrait les copies).
+
+### 5.9 Doublons (1.10)
+
+<p align="center"><img src="docs/screenshots/fr-gs-dupes.png" width="80%" alt="La fenêtre des doublons"></p>
+
+**Doublons…** (onglet Disques) range vos disques en trois listes, de la plus sûre à la plus large :
+
+* **Copies identiques** : les mêmes octets, quels que soient les noms (CoED compare un SHA-1 de chaque fichier, seulement entre fichiers de même taille). Les copies en trop sont cochées ; la plus ancienne est gardée.
+* **Même jeu, contenu différent** : même nom, autres octets. Souvent un disque avec vos sauvegardes, une autre version ou un autre crack : rien n'est coché. Le « Disk 1 » et le « Disk 2 » d'un jeu ne sont jamais confondus.
+* **Aussi en ligne** : les disques dont le nom est dans le catalogue a2cogs (la carte peut les démarrer depuis Browse Disks sans copie ici) ou sur Asimov. Gardez votre copie si vous y sauvegardez des parties : les disques a2cogs en ligne sont en lecture seule.
+
+Les disques cochés vont à la **corbeille** (admin) : rien n'est perdu tant qu'elle n'est pas vidée.
+
+### 5.10 Liste de souhaits (1.10)
+
+<p align="center"><img src="docs/screenshots/fr-gs-wishes.png" width="80%" alt="La liste de souhaits avec deux titres trouvés"></p>
+
+Notez les jeux que vous cherchez : **☆** sur une ligne de l'onglet Asimov (CoED propose un titre court, comme *The Locksmith* pour *006a - The Locksmith 5.0.dsk*, pour que toutes les versions comptent), ou **☆ Souhaits** pour en taper un. CoED guette la liste d'Asimov (chaque semaine) et le catalogue a2cogs. Une **★** s'allume dans la liste et sous les compteurs quand un fichier que la carte monte tel quel (`.po`, `.2mg`, `.hdv`) apparaît alors qu'il n'y était pas au moment du souhait, ou quand le catalogue a2cogs a le titre. **Importer** le récupère ; **Vu** éteint l'étoile.
+
+### 5.11 Mode soirée pour la télé (1.10)
+
+<p align="center"><img src="docs/screenshots/en-8-party.png" width="49%" alt="Mode soirée, style Apple //e"> <img src="docs/screenshots/fr-gs-party.png" width="49%" alt="Mode soirée, style IIGS"></p>
+
+**📺 Soirée** (onglet Disques) remplit l'écran avec ce que joue le IIGS en ce moment : la boîte (ou l'écran titre, ou votre photo), le nom en grand, si la carte lit ou sauvegarde, et combien de fois le jeu a été lancé. En bas, les jeux les plus joués et l'heure. Quand rien ne tourne, il fait défiler vos boîtes. Mettez un portable ou le navigateur d'une télé connectée sur `http://<NAS>:8272/#party` : il s'ouvre directement dans ce mode, et l'écran reste allumé quand le navigateur le permet. **Esc** ou **✕** pour revenir.
 
 ---
 
