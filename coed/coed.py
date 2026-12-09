@@ -1359,7 +1359,7 @@ def serve(port):
         cim.LIB.log("CoED: cannot listen on port %d: %s" % (port, e))
         return
     srv.daemon_threads = True
-    cim.LIB.log("CoED: control panel on http://%s:%d/" % (cim.lan_ip(), port))
+    cim.LIB.log("CoED %s: control panel on http://%s:%d/" % (VERSION, cim.lan_ip(), port))
     srv.serve_forever()
 
 

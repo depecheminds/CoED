@@ -178,7 +178,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED: control panel on http://192.168.x.x:8272/
+CoED 1.3.1: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -333,6 +333,13 @@ Each screen opens with a short explanation (the `? TIPS` button hides them once 
 
 **"Bind mount failed: … does not exist" when creating the project**
 The left part of a `volumes:` line does not match a real folder. Check it with File Station > right-click > Properties > *Location*, copy it exactly (case matters, `/volume1/Retro` ≠ `/volume1/retro`), create the folder if it does not exist, then Project > `coed` > **Build** again. If the missing folder is `/volume1/docker/acim/cache`, you deleted the old ACIM project folder: see the warning in [4.6](#46-coming-from-the-acim-kit).
+
+**The update does not show (no "v1.x" beside the logo, no "From the web…" button)**
+The container still runs the old image. Check, in this order:
+1. File Station > `docker/coed/coed/`: it must hold `VERSION` (open it: it gives the expected number) and `extras.py`. If there is a `docker/coed/coed/coed/` folder, the ZIP was unpacked one level too deep: move its content back up.
+2. Container Manager > **Project** > `coed` > **Stop**; **Image** > delete `coed:local`; **Project** > `coed` > **Build**.
+3. In the **Log**, the start line must read `CoED 1.x: control panel on …`. With no number, it is a version older than 1.3.1.
+4. In the browser, reload with Ctrl+F5 (Cmd+Shift+R on a Mac).
 
 **"port is already allocated" / CoED log says "cannot listen on port"**
 Another container (often the old `acim` project) or a DSM service already uses 8271 or 8272. Stop the old project, or change `COGS_PORT` / `COED_PORT`.

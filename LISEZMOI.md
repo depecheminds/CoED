@@ -178,7 +178,7 @@ DSM **construit l'image** (une à trois minutes la première fois : Python, ffmp
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED: control panel on http://192.168.x.x:8272/
+CoED 1.3.1: control panel on http://192.168.x.x:8272/
 ```
 
 Ouvrez **`http://IP-du-NAS:8272/`** dans un navigateur. CoED est là. 🎉
@@ -330,6 +330,13 @@ Chaque écran commence par une courte explication (le bouton `? AIDE` les masque
 
 **« Bind mount failed: … does not exist » à la création du projet**
 La partie gauche d'une ligne `volumes:` ne correspond pas à un vrai dossier. Vérifiez-la dans File Station > clic droit > Propriétés > *Emplacement*, recopiez-la exactement (les majuscules comptent : `/volume1/Retro` ≠ `/volume1/retro`), créez le dossier s'il n'existe pas, puis Projet > `coed` > **Construire** à nouveau. Si le dossier manquant est `/volume1/docker/acim/cache`, vous avez supprimé le dossier de l'ancien projet ACIM : voir l'avertissement en [4.6](#46-vous-aviez-déjà-le-kit-acim).
+
+**La mise à jour ne se voit pas (pas de « v1.x » à côté du logo, pas de bouton « Depuis le web… »)**
+Le conteneur tourne encore avec l'ancienne image. Vérifiez dans l'ordre :
+1. File Station > `docker/coed/coed/` : il doit contenir `VERSION` (ouvrez-le : il donne le numéro attendu) et `extras.py`. S'il y a un dossier `docker/coed/coed/coed/`, le ZIP a été décompressé un niveau trop bas : remettez son contenu à sa place.
+2. Container Manager > **Projet** > `coed` > **Arrêter** ; **Image** > supprimez `coed:local` ; **Projet** > `coed` > **Construire**.
+3. Dans le **Journal**, la ligne de démarrage doit dire `CoED 1.x: control panel on …`. Sans numéro, c'est une version antérieure à 1.3.1.
+4. Dans le navigateur, rechargez avec Ctrl+F5 (Cmd+Maj+R sur Mac).
 
 **« port is already allocated » ou « cannot listen on port » dans le journal**
 Un autre conteneur (souvent l'ancien projet `acim`) ou un service DSM utilise déjà 8271 ou 8272. Arrêtez l'ancien projet, ou changez `COGS_PORT` / `COED_PORT`.
