@@ -190,3 +190,20 @@ dl.faq dd { margin:2px 0 0 18px; max-width:1000px; }
 #w-cat .cols > div:first-child { flex:1 1 560px; min-width:0; overflow:auto; }
 #w-cat .cols > div:last-child { flex:none; }
 table.list td, table.list th { padding-left:4px; padding-right:4px; }
+
+/* ============ ED family mark and signature (docs/BRAND.md) ============ */
+#menubar .logo svg { display:block; height:24px; width:auto; flex:none; }
+#menubar .logo:has(svg) { padding:3px 10px; display:flex; align-items:center; }
+body.t8 #menubar .logo svg path { fill:#000; }
+body.tgs #menubar .logo:has(svg) { background:none; color:#000; }
+body.tgs #menubar .logo svg .fg, body.tgs #menubar .logo svg .cur { fill:#000; }
+body.tgs #menubar .logo svg .s0 { fill:#5EBD3E; } body.tgs #menubar .logo svg .s1 { fill:#FFB900; }
+body.tgs #menubar .logo svg .s2 { fill:#F78200; } body.tgs #menubar .logo svg .s3 { fill:#E23838; }
+body.tgs #menubar .logo svg .s4 { fill:#973999; } body.tgs #menubar .logo svg .s5 { fill:#009CDF; }
+#sig { position:fixed; right:8px; bottom:4px; z-index:5; font-size:8px; line-height:8px; opacity:.45; text-decoration:none; color:inherit; letter-spacing:.5px; }
+#sig:hover { opacity:.9; }
+body.t8 #sig { color:var(--dim); text-shadow:none; }
+body.tgs #sig { color:#fff; }
+@media print { #sig { display:none; } }
+#sUpd { cursor:pointer; }
+#sUpd:empty { display:none; }

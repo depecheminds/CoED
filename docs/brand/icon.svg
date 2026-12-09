@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" shape-rendering="crispEdges">
+<title>CoED</title>
+<rect width="128" height="128" fill="#000000" rx="20"/>
+<g>
+<path fill="#009CDF" d="M20 72h40v4h-40zM68 72h32v4h-32zM20 76h40v4h-40zM68 76h32v4h-32z"/>
+<path fill="#33FF33" d="M20 92h40v4h-40zM20 96h40v4h-40zM20 100h40v4h-40zM20 104h40v4h-40z"/>
+<path fill="#5EBD3E" d="M20 24h40v4h-40zM68 24h32v4h-32zM20 28h40v4h-40zM68 28h32v4h-32zM20 32h8v4h-8zM68 32h8v4h-8zM100 32h8v4h-8z"/>
+<path fill="#973999" d="M20 64h8v4h-8zM68 64h8v4h-8zM100 64h8v4h-8zM20 68h8v4h-8zM68 68h8v4h-8zM100 68h8v4h-8z"/>
+<path fill="#E23838" d="M20 52h32v4h-32zM68 52h8v4h-8zM100 52h8v4h-8zM20 56h8v4h-8zM68 56h8v4h-8zM100 56h8v4h-8zM20 60h8v4h-8zM68 60h8v4h-8zM100 60h8v4h-8z"/>
+<path fill="#F78200" d="M20 44h8v4h-8zM68 44h8v4h-8zM100 44h8v4h-8zM20 48h32v4h-32zM68 48h8v4h-8zM100 48h8v4h-8z"/>
+<path fill="#FFB900" d="M20 36h8v4h-8zM68 36h8v4h-8zM100 36h8v4h-8zM20 40h8v4h-8zM68 40h8v4h-8zM100 40h8v4h-8z"/>
+</g>
+</svg>

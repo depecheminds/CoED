@@ -10,11 +10,20 @@ RUN apt-get update \
  && pip install --no-cache-dir pillow numpy zeroconf
 
 # The official ACIM, unchanged (MIT, https://github.com/rperissi/acim)
-ARG ACIM_REF=main
+# Pinned: one exact commit of rperissi/acim, checked by SHA-256. A new ACIM
+# on GitHub changes nothing here until these three lines change
+# (tools/bump-acim.sh does it; see README, "Updating").
+ARG ACIM_REF=ebe96023262c73649b93e97ae5755b6272945894
+ARG ACIM_CIM_SHA256=cac802ad94fa5df7348b250b4a9a4f5da5edf1ba3b81abd750c4d3e613a8a7b8
+ARG ACIM_IMG_SHA256=fb2e8ac5ea3f605dab486e2db17c570264067d58dea4625f6af6442afbefcd38
 WORKDIR /opt/acim
 RUN curl -fsSL -o cim.py     https://raw.githubusercontent.com/rperissi/acim/${ACIM_REF}/cim.py \
  && curl -fsSL -o img2shr.py https://raw.githubusercontent.com/rperissi/acim/${ACIM_REF}/img2shr.py \
+ && echo "${ACIM_CIM_SHA256}  cim.py" | sha256sum -c - \
+ && echo "${ACIM_IMG_SHA256}  img2shr.py" | sha256sum -c - \
  && chmod 755 cim.py img2shr.py
+ENV ACIM_REF=${ACIM_REF} \
+    ACIM_CIM_SHA256=${ACIM_CIM_SHA256}
 
 # cim.py looks for "avahi-publish" on the PATH to announce itself:
 # a small python-zeroconf stand-in.

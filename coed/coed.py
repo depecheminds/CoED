@@ -29,7 +29,7 @@ import prodos
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.0"
+VERSION = "1.1"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -215,6 +215,77 @@ def recent(d, key, secs):
     return bool(t and time.time() - t < secs)
 
 
+# ------------------------------------------------------------ updates
+# Once a day CoED asks GitHub two small questions: is there a newer ACIM than
+# the one pinned in this image (ACIM_REF), and a newer CoED (coed/VERSION on
+# the main branch)? Nothing is downloaded or installed: the console only
+# shows a discreet note to admins. COED_UPDATE_CHECK=0 turns it off.
+ACIM_REPO = "rperissi/acim"
+COED_REPO = "depecheminds/CoED"
+UPDATES = {"checked": 0, "acim_pinned": os.environ.get("ACIM_REF", ""), "acim_latest": "",
+           "acim_changed": False, "acim_latest_version": "", "coed_latest": ""}
+
+
+def _fetch(url, accept=None, limit=4096):
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "CoED/" + VERSION})
+    if accept:
+        req.add_header("Accept", accept)
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return r.read(limit).decode("utf-8", "replace").strip()
+
+
+def check_updates():
+    try:
+        sha = _fetch("https://api.github.com/repos/%s/commits/main" % ACIM_REPO, "application/vnd.github.sha")
+        if re.fullmatch(r"[0-9a-f]{40}", sha):
+            UPDATES["acim_latest"] = sha
+    except Exception:
+        pass
+    # Second opinion that needs no GitHub API: fetch cim.py from main and
+    # compare its fingerprint with the one pinned in the Dockerfile.
+    pinned = os.environ.get("ACIM_CIM_SHA256", "")
+    if pinned:
+        try:
+            import hashlib
+            src = _fetch("https://raw.githubusercontent.com/%s/main/cim.py" % ACIM_REPO, limit=8 << 20)
+            if "VERSION" in src:
+                UPDATES["acim_changed"] = hashlib.sha256((src + "\n").encode()).hexdigest() != pinned and \
+                    hashlib.sha256(src.encode()).hexdigest() != pinned
+                m = re.search(r'^VERSION = "([^"]+)"', src, re.M)
+                UPDATES["acim_latest_version"] = m.group(1) if m else ""
+        except Exception:
+            pass
+    try:
+        v = _fetch("https://raw.githubusercontent.com/%s/main/coed/VERSION" % COED_REPO)
+        if re.fullmatch(r"[0-9][0-9.]{0,15}", v):
+            UPDATES["coed_latest"] = v
+    except Exception:
+        pass
+    UPDATES["checked"] = int(time.time())
+
+
+def _vtuple(v):
+    return tuple(int(x) for x in re.findall(r"[0-9]+", v))
+
+
+def updates_view():
+    u = dict(UPDATES)
+    pin, last = u["acim_pinned"], u["acim_latest"]
+    u["acim_newer"] = bool(pin and last and re.fullmatch(r"[0-9a-f]{7,40}", pin) and not last.startswith(pin)) \
+        or bool(u["acim_changed"])
+    u["coed_current"] = VERSION
+    u["coed_newer"] = bool(u["coed_latest"] and _vtuple(u["coed_latest"]) > _vtuple(VERSION))
+    return u
+
+
+def update_loop():
+    time.sleep(30)
+    while True:
+        check_updates()
+        time.sleep(24 * 3600)
+
+
 def status():
     L = lib()
     loc = L.local
@@ -244,6 +315,7 @@ def status():
     st["local"] = local_summary()
     st["trash"] = len(trash_list())
     st["app"] = APP_NAME
+    st["updates"] = updates_view()
     return st
 
 
@@ -1154,6 +1226,8 @@ def start(module, port, data_dir):
         n, pw = boot.split(":", 1)
         ACCOUNTS.set(n, pw, "admin")
     hook_handler()
+    if os.environ.get("COED_UPDATE_CHECK", "1") != "0":
+        threading.Thread(target=update_loop, daemon=True).start()
     t = threading.Thread(target=serve, args=(port,), daemon=True)
     t.start()
     return t

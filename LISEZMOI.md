@@ -1,6 +1,6 @@
 <div align="center">
 
-# CoED
+<h1><img src="docs/brand/banner.png" width="560" alt="]CoED, by Emmanuel D."></h1>
 
 **Une console web façon Apple II pour votre partage de disques CoGS**
 
@@ -310,14 +310,33 @@ Ils se convertissent un par un en arrière-plan ; la barre d'état affiche *Conv
 
 ## 10. Mise à jour, autres machines, réglages
 
-**Mettre à jour CoED et ACIM** : téléchargez le nouveau ZIP, remplacez les fichiers de `docker/coed` (gardez `data/` et votre `docker-compose.yml`), puis Container Manager > **Projet** > `coed` > **Action** > **Arrêter**, **Image** > supprimez `coed:local`, **Projet** > `coed` > **Construire**. La construction reprend aussi le dernier ACIM officiel.
+**Mettre à jour CoED et ACIM** : téléchargez le nouveau ZIP, remplacez les fichiers de `docker/coed` (gardez `data/` et votre `docker-compose.yml`), puis Container Manager > **Projet** > `coed` > **Action** > **Arrêter**, **Image** > supprimez `coed:local`, **Projet** > `coed` > **Construire**.
+
+**Quel ACIM j'obtiens ? Une version épinglée.** Le Dockerfile ne prend pas « ce qu'il y a sur GitHub aujourd'hui ». Il nomme une version précise d'ACIM (un *commit*, le long code après `ACIM_REF=`) et l'empreinte SHA-256 de chaque fichier. Pourquoi :
+
+* le même ZIP construit toujours la même chose, aujourd'hui ou dans un an ;
+* si ACIM change d'une façon que CoED ne connaît pas encore, rien ne casse dans votre dos ;
+* si un fichier téléchargé n'est pas exactement celui attendu (téléchargement coupé, copie modifiée), la construction s'arrête avec `sha256sum: WARNING` au lieu de le lancer.
+
+Épinglé aujourd'hui : ACIM 0.5, commit `ebe9602`.
+
+**Être prévenu quand il y a du nouveau.** Une fois par jour, CoED demande à GitHub s'il existe un ACIM ou un CoED plus récent. Les admins voient alors une petite note **★** discrète dans la barre d'état (un clic mène ici). Rien n'est téléchargé ni installé tout seul. Pour couper : `COED_UPDATE_CHECK=0`.
+
+**Passer vous-même à un ACIM plus récent** (sur n'importe quel ordinateur avec `git`, `curl` et `sh`) :
+
+```sh
+sh tools/bump-acim.sh          # épingle le dernier ACIM, réécrit les 3 lignes ARG du Dockerfile
+sh tools/bump-acim.sh <sha>    # ou un commit de votre choix
+```
+
+Lisez d'abord ce qui a changé sur [github.com/rperissi/acim/commits](https://github.com/rperissi/acim/commits/main), puis reconstruisez comme ci-dessus. Changer seulement `ACIM_REF` à la main ne suffit pas, exprès : la vérification d'empreinte échouerait. Utilisez le script.
 
 **Autres machines Docker** (Raspberry Pi, Linux, Unraid…) : `docker compose up -d --build` dans le dossier, après avoir modifié les volumes.
 
 **Sans Docker** : Python 3.8 ou plus, puis
 ```sh
-curl -O https://raw.githubusercontent.com/rperissi/acim/main/cim.py
-curl -O https://raw.githubusercontent.com/rperissi/acim/main/img2shr.py
+curl -O https://raw.githubusercontent.com/rperissi/acim/ebe96023262c73649b93e97ae5755b6272945894/cim.py
+curl -O https://raw.githubusercontent.com/rperissi/acim/ebe96023262c73649b93e97ae5755b6272945894/img2shr.py
 ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/chemin/vers/Disk Images"
 ```
 (`ffmpeg`, et `pip install pillow numpy`, pour les conversions.)
@@ -334,6 +353,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_ADMIN` | | `nom:motdepasse` : crée un premier admin s'il n'y a aucun compte. |
 | `COED_NAME` | `CoED` | Nom affiché dans la console. |
 | `COED_DATA` | `/cache/coed` | Comptes et clé de session. |
+| `COED_UPDATE_CHECK` | `1` | `0` : ne jamais interroger GitHub sur les nouvelles versions. |
 | `COED_OWNER` | | `uid:gid` donné aux fichiers créés par CoED. |
 | `TZ` | | Fuseau horaire du journal. |
 
@@ -346,6 +366,8 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * CoED ajoute ce qu'ACIM n'a pas : un lecteur et formateur ProDOS (`coed/prodos.py`), les envois, la corbeille, les instantanés, les comptes (`coed/auth.py`) et une API JSON utilisée par la page.
 * La page est du HTML, CSS et JavaScript simples, sans aucune ressource externe : elle marche sans accès Internet. Les images Super Hi-Res et le son PCM sont décodés dans le navigateur.
 * La police pixel est fabriquée par `tools/mkfont.py` à partir des glyphes 5×7 classiques d'Adafruit GFX, avec les accents français.
+
+* **La famille ED.** CoED partage son allure avec les autres applis de l'auteur : l'invite `]`, le nom en pixels, les deux lettres **ED** aux six bandes de couleur, un curseur plein, et un petit « by Emmanuel D. » dans un coin. ED, ce sont les initiales de l'auteur. Couleurs, police, générateur de logo et squelette de README sont dans **[docs/BRAND.md](docs/BRAND.md)**.
 
 ---
 

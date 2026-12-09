@@ -99,9 +99,19 @@ async function setLang(l) {
   try { await api("/api/lang", {lang: l}); } catch (e) {}
   paintChrome(); renderTabs(); if (ME.ok) { refreshStatus(); show(); } else showLogin();
 }
+/* The ED family mark (docs/brand, tools/mklogo.py). mark.svg has one path
+   per color class, painted by style.css: phosphor in the 8-bit look,
+   stripes in the IIGS look. A custom COED_NAME shows as text instead. */
+let MARK = null;
+function paintLogo() {
+  const name = S.app || ME.app || "CoED";
+  if (name === "CoED" && MARK) { $("#logo").innerHTML = MARK; $("#logo").setAttribute("aria-label", name); }
+  else $("#logo").innerHTML = esc(name) + '<span class="cursor">█</span>';
+}
+fetch("mark.svg").then(r => r.ok ? r.text() : null).then(t => { if (t) { MARK = t; paintLogo(); } }).catch(() => {});
 function paintChrome() {
   const gs = localStorage.coedTheme === "gs";
-  $("#logo").innerHTML = esc(S.app || ME.app || "CoED") + '<span class="cursor">█</span>';
+  paintLogo();
   $("#logo").title = T("Changer de style", "Switch look");
   $("#themeBtn").textContent = gs ? T("Style 8-bit", "8-bit look") : T("STYLE IIGS", "IIGS LOOK");
   $("#themeBtn").title = T("Écran vert d'Apple //e ou Finder du IIGS", "Apple //e green screen or IIGS Finder");
@@ -193,7 +203,19 @@ async function refreshStatus() {
                               `${S.disks} disks (${S.bootable} B) · ${S.tracks} tracks · ${S.pictures} pictures · ${S.files} files`) +
     (S.disk_free != null ? ` · <span class="mute">${T("libre", "free")} ${mb(S.disk_free)}</span>` : "");
   const pend = S.pending_audio + S.pending_pictures;
+  paintUpdates();
   $("#sConv").textContent = S.converting ? T("Conversion : ", "Converting: ") + S.converting + (pend ? " (+" + pend + ")" : "") : "";
+}
+function paintUpdates() {
+  const u = S.updates || {}, el = $("#sUpd");
+  const bits = [];
+  if (u.coed_newer) bits.push(T(`CoED ${u.coed_latest} disponible`, `CoED ${u.coed_latest} available`));
+  if (u.acim_newer) bits.push(T("ACIM plus récent disponible", "newer ACIM available"));
+  el.textContent = bits.length && can("admin") ? "★ " + bits.join(" · ") : "";
+  el.title = T("Rien n'est installé automatiquement. Voir « Mettre à jour » dans le README : reconstruire l'image Docker.",
+               "Nothing is installed automatically. See \"Updating\" in the README: rebuild the Docker image.");
+  el.onclick = () => window.open(LANG === "fr" ? "https://github.com/depecheminds/CoED/blob/main/LISEZMOI.md#10-mise-%C3%A0-jour-autres-machines-r%C3%A9glages"
+                                               : "https://github.com/depecheminds/CoED#10-updating-other-machines-settings-reference", "_blank", "noopener");
 }
 function paintSwitches() {
   const sh = $("#sShare"), wr = $("#sWrite");

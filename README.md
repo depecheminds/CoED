@@ -1,6 +1,6 @@
 <div align="center">
 
-# CoED
+<h1><img src="docs/brand/banner.png" width="560" alt="]CoED, by Emmanuel D."></h1>
 
 **An Apple II-style web console for your CoGS disk share**
 
@@ -313,14 +313,33 @@ They convert one at a time in the background; the status bar shows *Converting:*
 
 ## 10. Updating, other machines, settings reference
 
-**Update CoED and ACIM**: download the new ZIP, replace the files in `docker/coed` (keep `data/` and your `docker-compose.yml`), then Container Manager > **Project** > `coed` > **Action** > **Stop**, **Image** > delete `coed:local`, **Project** > `coed` > **Build**. The build also fetches the latest official ACIM.
+**Update CoED and ACIM**: download the new ZIP, replace the files in `docker/coed` (keep `data/` and your `docker-compose.yml`), then Container Manager > **Project** > `coed` > **Action** > **Stop**, **Image** > delete `coed:local`, **Project** > `coed` > **Build**.
+
+**Which ACIM do I get? A pinned one.** The Dockerfile does not take "whatever is on GitHub today". It names one exact version of ACIM (a *commit*, the long code after `ACIM_REF=`) and the SHA-256 fingerprint of each file. Why:
+
+* the same ZIP always builds the same thing, today or in a year;
+* if ACIM changes in a way CoED does not know yet, nothing breaks behind your back;
+* if a downloaded file is not exactly the expected one (cut download, tampered copy), the build stops with `sha256sum: WARNING` instead of running it.
+
+Pinned today: ACIM 0.5, commit `ebe9602`.
+
+**Being told when there is something new.** Once a day CoED asks GitHub whether a newer ACIM or a newer CoED exists. Admins then see a discreet **★** note in the status bar (click it to come here). Nothing is downloaded or installed by itself. Turn it off with `COED_UPDATE_CHECK=0`.
+
+**Moving to a newer ACIM yourself** (on any computer with `git`, `curl` and `sh`):
+
+```sh
+sh tools/bump-acim.sh          # pins the latest ACIM, rewrites the 3 ARG lines of the Dockerfile
+sh tools/bump-acim.sh <sha>    # or a commit you choose
+```
+
+Read what changed first on [github.com/rperissi/acim/commits](https://github.com/rperissi/acim/commits/main), then rebuild as above. Changing only `ACIM_REF` by hand is not enough, on purpose: the fingerprint check would fail. Use the script.
 
 **Other Docker hosts** (Raspberry Pi, Linux, Unraid…): `docker compose up -d --build` in the folder, after editing the volumes.
 
 **Without Docker**: Python 3.8+, then
 ```sh
-curl -O https://raw.githubusercontent.com/rperissi/acim/main/cim.py
-curl -O https://raw.githubusercontent.com/rperissi/acim/main/img2shr.py
+curl -O https://raw.githubusercontent.com/rperissi/acim/ebe96023262c73649b93e97ae5755b6272945894/cim.py
+curl -O https://raw.githubusercontent.com/rperissi/acim/ebe96023262c73649b93e97ae5755b6272945894/img2shr.py
 ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/path/to/Disk Images"
 ```
 (`ffmpeg`, and `pip install pillow numpy`, for conversions.)
@@ -337,6 +356,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_ADMIN` | | `name:password`: creates a first admin if there is no account. |
 | `COED_NAME` | `CoED` | Name shown in the console. |
 | `COED_DATA` | `/cache/coed` | Accounts and session key. |
+| `COED_UPDATE_CHECK` | `1` | `0`: never ask GitHub about new versions. |
 | `COED_OWNER` | | `uid:gid` given to files CoED creates. |
 | `TZ` | | Time zone for the log. |
 
@@ -350,6 +370,8 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * The page is plain HTML, CSS and JavaScript with no external resource: it works with no internet access. Super Hi-Res pictures and PCM audio are decoded in the browser.
 * The pixel font is built by `tools/mkfont.py` from the Adafruit GFX classic 5×7 glyphs, with French accents.
 * Standard library only on the Python side (ACIM's converters need ffmpeg, Pillow and numpy, installed by the Dockerfile).
+
+* **The ED family.** CoED shares its look with the author's other apps: the `]` prompt, the name in pixels, the two letters **ED** in the six stripes, a block cursor, and a small "by Emmanuel D." in a corner. ED is the author's initials. Colors, font, logo generator and the README skeleton are in **[docs/BRAND.md](docs/BRAND.md)**.
 
 ---
 

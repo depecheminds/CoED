@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" shape-rendering="crispEdges">
+<title>CoED</title>
+<rect width="32" height="32" fill="#000000"/>
+<g>
+<path fill="#009CDF" d="M5 18h10v1h-10zM17 18h8v1h-8zM5 19h10v1h-10zM17 19h8v1h-8z"/>
+<path fill="#33FF33" d="M5 23h10v1h-10zM5 24h10v1h-10zM5 25h10v1h-10zM5 26h10v1h-10z"/>
+<path fill="#5EBD3E" d="M5 6h10v1h-10zM17 6h8v1h-8zM5 7h10v1h-10zM17 7h8v1h-8zM5 8h2v1h-2zM17 8h2v1h-2zM25 8h2v1h-2z"/>
+<path fill="#973999" d="M5 16h2v1h-2zM17 16h2v1h-2zM25 16h2v1h-2zM5 17h2v1h-2zM17 17h2v1h-2zM25 17h2v1h-2z"/>
+<path fill="#E23838" d="M5 13h8v1h-8zM17 13h2v1h-2zM25 13h2v1h-2zM5 14h2v1h-2zM17 14h2v1h-2zM25 14h2v1h-2zM5 15h2v1h-2zM17 15h2v1h-2zM25 15h2v1h-2z"/>
+<path fill="#F78200" d="M5 11h2v1h-2zM17 11h2v1h-2zM25 11h2v1h-2zM5 12h8v1h-8zM17 12h2v1h-2zM25 12h2v1h-2z"/>
+<path fill="#FFB900" d="M5 9h2v1h-2zM17 9h2v1h-2zM25 9h2v1h-2zM5 10h2v1h-2zM17 10h2v1h-2zM25 10h2v1h-2z"/>
+</g>
+</svg>
