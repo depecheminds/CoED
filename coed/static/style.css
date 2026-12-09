@@ -347,3 +347,40 @@ table.list { width:100%; }
   .win { max-width:1600px; }
   .tree { width:260px; }
 }
+
+/* 1.4.1 — iPad and iPhone.
+   Tabs: on a tablet they wrap onto two rows instead of hiding off the right.
+   Tips: folded to three lines on any touch screen up to iPad size (tap = all).
+   Tables: on narrow screens every row becomes a small card (the first cell
+   in full width, the others as "label: value"), nothing goes off screen. */
+@media (min-width:641px) and (max-width:1180px) {
+  #menubar nav { flex-wrap:wrap; overflow-x:visible; }
+}
+@media (max-width:1180px) and (pointer:coarse) {
+  .tip { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; cursor:pointer; }
+  .tip.open { display:block; -webkit-line-clamp:unset; }
+}
+@media (max-width:900px) {
+  table.list.cards, table.list.cards tbody { display:block; width:100%; }
+  table.list.cards tr:has(> th) { display:none; }
+  table.list.cards tr { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; padding:7px 4px; }
+  body.t8 table.list.cards tr { border-bottom:1px solid var(--dim, rgba(51,255,51,.35)); }
+  body.tgs table.list.cards tr { border-bottom:1px solid #000; }
+  table.list.cards td { display:block; padding:0; white-space:normal; min-width:0; max-width:100%; overflow-wrap:anywhere; }
+  table.list.cards td:empty { display:none; }
+  table.list.cards td.c1 { flex:1 1 100%; font-weight:bold; }
+  table.list.cards td[data-cl]:not(.c1)::before { content:attr(data-cl) " "; opacity:.6; }
+  table.list.cards td.act { margin-left:auto; }
+}
+@media (max-width:640px) {
+  .nowitem { white-space:normal; display:inline-block; max-width:100%; }
+  .win select, .win input[type=text] { max-width:100%; }
+  table.list.cards td input, table.list.cards td select { max-width:100%; }
+}
+@media (min-width:1401px) { .nowbar { max-width:1600px; } }
+@media (max-width:900px) {
+  table.list.cards td.c1 { flex:1 1 70%; }
+  table.list.cards td.act:has(input[type=text]) { flex:1 1 100%; margin-left:0; }
+  table.list.cards td.act input[type=text] { width:100%; box-sizing:border-box; }
+}
+@media (max-width:900px) { #w-cat .cols > div:first-child, #w-cat .cols > div:last-child { flex:none; width:100%; max-width:100%; } }

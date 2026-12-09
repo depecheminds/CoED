@@ -1220,3 +1220,32 @@ boot();
   if (!mb || !window.ResizeObserver) return;
   new ResizeObserver(() => document.documentElement.style.setProperty("--mbh", mb.offsetHeight + "px")).observe(mb);
 })();
+
+/* Narrow screens: label every cell of the wide tables so CSS can show each
+   row as a card ("Size 800 KB" ...). The library list keeps its own layout. */
+function cardify(t) {
+  const hdr = t.querySelector("tr");
+  if (!hdr || !hdr.querySelector("th")) return;
+  const labels = [...hdr.children].map(th => th.textContent.trim());
+  t.classList.add("cards");
+  t.querySelectorAll("tr").forEach(tr => {
+    if (tr === hdr || tr.dataset.cd) return;
+    tr.dataset.cd = 1;
+    let first = true;
+    [...tr.children].forEach((td, i) => {
+      if (td.tagName !== "TD") return;
+      const txt = td.textContent.trim();
+      if (td.querySelector("button, input, select")) { td.classList.add("act"); return; }
+      if (first && txt.length > 1) { td.classList.add("c1"); first = false; return; }
+      if (labels[i] && txt && labels[i].length > 1) td.dataset.cl = labels[i];
+    });
+  });
+}
+(function () {
+  const narrow = matchMedia("(max-width:900px)");
+  let queued = false;
+  const run = () => { queued = false; document.querySelectorAll(".win table.list:not(#list), #dlgB table.list").forEach(t => { if (t.rows.length !== +t.dataset.cdn) { t.dataset.cdn = t.rows.length; cardify(t); } }); };
+  new MutationObserver(() => { if (narrow.matches && !queued) { queued = true; requestAnimationFrame(run); } })
+    .observe(document.body, {childList: true, subtree: true});
+  narrow.addEventListener("change", () => narrow.matches && run());
+})();
