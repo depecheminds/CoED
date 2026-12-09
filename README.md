@@ -182,7 +182,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.4.1: control panel on http://192.168.x.x:8272/
+CoED 1.5.0: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -265,6 +265,14 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 
 **Title screen.** The picture shown first is the one the disk's start-up program loads by name (CoED reads the first `.SYSTEM` file and the `STARTUP` program), then pictures at the top of the disk, then names like `TITLE`. Not the right one? **Other picture ▸** goes through every picture found on the disk; CoED remembers your choice.
 
+
+### 5.4 Card firmware and Catalog Local: up to date? (1.5)
+
+<p align="center"><img src="docs/screenshots/en-gs-firmware.png" width="49%" alt="Card firmware"> <img src="docs/screenshots/en-gs-localcheck.png" width="49%" alt="Catalog Local compared with a2cogs.com"></p>
+
+**Card firmware.** Every request the CoGS card makes says which firmware it runs (its *User-Agent*, `CoGS/1.51 … id/…`). CoED notes it for each card (by the card's ID, the same one as on its About page), keeps it across restarts, and compares it with the latest firmware published on a2cogs.com (read once a day from the card's documentation there). The **CoGS card** tab shows each card, its version, and either *up to date* or **★ 1.52 is out**, with how to update: on the Apple II, *CoGS Config > 0 About / Update > U*, pick the version, Return. CoED never updates the card itself. Until a card has read a disk from this share, CoED cannot know its version. Until a2cogs.com has answered once, the latest version shown is the one in the documentation CoED was built with.
+
+**Catalog Local.** Every 6 hours CoED fetches the a2cogs catalog (the same `catalog-all.json` ACIM's sync reads) and compares it with the copy on your NAS: new titles, images to download, titles dropped. The **Catalog Local** tab says *✓ Up to date with a2cogs.com* or **★ New on a2cogs.com: 3 new titles, 4 images to fetch**, with their names; **Sync** brings them. *Check now* does both checks at once. Both also show as the discreet ★ in the status bar, for admins, and `COED_UPDATE_CHECK=0` turns them off.
 
 ---
 
@@ -399,7 +407,7 @@ They convert one at a time in the background; the status bar shows *Converting:*
 
 Pinned today: ACIM 0.5, commit `ebe9602`.
 
-**Being told when there is something new.** Once a day CoED asks GitHub whether a newer ACIM or a newer CoED exists. Admins then see a discreet **★** note in the status bar (click it to come here). Nothing is downloaded or installed by itself. Turn it off with `COED_UPDATE_CHECK=0`.
+**Being told when there is something new.** Once a day CoED asks GitHub whether a newer ACIM or a newer CoED exists, and a2cogs.com whether newer card firmware or catalog titles exist (section 5.4). Admins then see a discreet **★** note in the status bar (click it to come here). Nothing is downloaded or installed by itself. Turn it off with `COED_UPDATE_CHECK=0`.
 
 **Moving to a newer ACIM yourself** (on any computer with `git`, `curl` and `sh`):
 

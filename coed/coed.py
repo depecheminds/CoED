@@ -25,6 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import auth
 import extras
+import watch
 import prodos
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,7 +33,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.4.1"
+VERSION = "1.5.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -92,6 +93,7 @@ def hook_handler():
                     c = CARDS.setdefault(ip, {"ip": ip, "first": time.time(), "requests": 0,
                                               "reads": 0, "writes": 0})
                     c["ua"] = self.headers.get("User-Agent") or ""
+                    watch.card_seen(ip, c["ua"])
                     c["last"] = time.time()
                     c["requests"] += 1
                     c["path"] = urllib.parse.unquote(path)
@@ -332,6 +334,7 @@ def status():
     st["trash"] = len(trash_list())
     st["app"] = APP_NAME
     st["updates"] = updates_view()
+    st["watch"] = watch.view()
     return st
 
 
@@ -993,6 +996,11 @@ def act_tidy(a):
     return {"moved": done, "errors": errs}
 
 
+def act_watch_check(a):
+    watch.check_now()
+    return watch.view()
+
+
 def act_shot_clear(a):
     p, rel = disk_rel(a)
     extras.clear_shot(rel)
@@ -1052,7 +1060,7 @@ ACTIONS = {
     "categories/reset": act_categories_reset, "reconvert": act_reconvert,
     "local": act_local, "files/delete": act_files_delete,
     "convert": act_convert, "import": act_import, "import/peek": act_import_peek, "note": act_note, "fav": act_fav,
-    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "version/keep": act_version_keep, "version/restore": act_version_restore,
+    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "watch/check": act_watch_check, "version/keep": act_version_keep, "version/restore": act_version_restore,
 }
 
 
@@ -1461,6 +1469,8 @@ def start(module, port, data_dir):
     extras.init(sys.modules[__name__])
     extras.load_meta(data_dir)
     threading.Thread(target=extras.loop, daemon=True).start()
+    watch.init(sys.modules[__name__], data_dir)
+    threading.Thread(target=watch.loop, daemon=True).start()
     hook_handler()
     if os.environ.get("COED_UPDATE_CHECK", "1") != "0":
         threading.Thread(target=update_loop, daemon=True).start()

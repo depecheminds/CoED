@@ -226,6 +226,9 @@ function paintUpdates() {
   const bits = [];
   if (u.coed_newer) bits.push(T(`CoED ${u.coed_latest} disponible`, `CoED ${u.coed_latest} available`));
   if (u.acim_newer) bits.push(T("ACIM plus récent disponible", "newer ACIM available"));
+  const W = S.watch || {}, lc = W.local || {};
+  if (W.fw_old) bits.push(T(`firmware ${W.fw_latest} pour la carte`, `card firmware ${W.fw_latest}`));
+  if (lc.checked && !lc.error && !lc.uptodate && !lc.stale) bits.push(T("nouveautés sur a2cogs", "new on a2cogs"));
   el.textContent = bits.length && can("admin") ? "★ " + bits.join(" · ") : "";
   el.title = T("Rien n'est installé automatiquement. Voir « Mettre à jour » dans le README : reconstruire l'image Docker.",
                "Nothing is installed automatically. See \"Updating\" in the README: rebuild the Docker image.");
@@ -818,6 +821,7 @@ async function showLocal() {
           `A <b>copy of the whole a2cogs.com catalog</b> on the NAS: about 2,400 titles in 630 images, a little under 2 GB. The card lists it as its own row in Browse Disks, and every disk in it is <b>writable</b>: saves and high scores stick, unlike the online catalog, which is read-only. On the card: ${kbd("7")} Image/Audio Source, ${kbd("S")}, pick this NAS, then ${kbd("C")} (or ${kbd("T")} for all four rows at once). Firmware 1.42 or later.<br>
       Marks: <b>*</b> Yours (Local), you wrote to it and sync leaves it alone. <b>!</b> a newer version is on a2cogs (yours is kept). <b>+</b> an image you added yourself.`)}
     <div id="locSum"></div>
+    ${localChkHtml()}
     <div class="bar" id="locBar" style="margin:6px 0"><i style="width:0"></i></div>
     <div class="toolbar needs-admin">
       <button class="btn" id="lDl" title="${T("Récupère les titres nouveaux ou changés ; les Yours ne bougent pas", "Fetches new and changed titles; Yours are left alone")}">${on ? T("Synchroniser", "Sync") : T("Télécharger (≈ 2 Go)", "Download (≈ 2 GB)")}</button>
@@ -835,7 +839,7 @@ async function showLocal() {
       <span class="mute" id="lN"></span>
     </div>
     <div class="listwrap"><table class="list" id="lT"></table></div><div class="pager" id="lP"></div>` : ""}`);
-  paintLocalJob(L);
+  paintLocalJob(L); bindLocChk();
   $("#lDl").onclick = async () => { if (!on && !await confirmBox(T("Télécharger le catalogue ?", "Download the catalog?"), T(`<p>Environ 2 Go vont être téléchargés dans <code>${esc(L.dir)}</code>. On peut arrêter et reprendre plus tard.</p>`, `<p>About 2 GB will be downloaded into <code>${esc(L.dir)}</code>. You can stop and pick it up later.</p>`), T("Télécharger", "Download"))) return; await act("local", {what: "sync"}, T("C'est parti.", "Started.")); };
   $("#lStop").onclick = () => act("local", {what: "stop"}, T("Arrêt demandé : les images en cours seront reprises à la prochaine synchro.", "Stopping: images in flight are fetched at the next sync."));
   $("#lAuto").onchange = e => act("local", {what: "autosync", on: e.target.checked});
@@ -1097,8 +1101,45 @@ async function diskCard(x) {
 }
 
 /* ============================================================ CARD */
+/* Firmware: the card says its version in every request (User-Agent
+   "CoGS/1.51 … id/…"); the latest one comes from a2cogs.com's documentation. */
+function fwHtml() {
+  const W = S.watch || {};
+  const when = W.fw_checked ? dt(W.fw_checked) : "";
+  const latest = `<b>${esc(W.fw_latest || "?")}</b>${W.fw_date ? ` (${esc(W.fw_date)})` : ""}`;
+  const src = W.fw_from_web ? T(`vérifié sur a2cogs.com le ${when}`, `checked on a2cogs.com on ${when}`)
+                            : T("d'après la documentation livrée avec CoED (a2cogs.com pas encore joint)", "from the documentation shipped with CoED (a2cogs.com not reached yet)");
+  const cards = (W.cards || []).map(c => `<li>${T("Carte", "Card")} ${c.id ? "<b>" + esc(c.id) + "</b>" : esc(c.ip)} ${c.board ? `<span class="mute">(${esc(c.board)})</span>` : ""}${T(" :", ":")} firmware <b>${esc(c.fw)}</b> ${c.old
+      ? `<span class="warnc">★ ${T(`la ${esc(W.fw_latest)} est sortie. Sur l'Apple II : CoGS Config > 0 About / Update > U, choisissez la version, Return.`, `${esc(W.fw_latest)} is out. On the Apple II: CoGS Config > 0 About / Update > U, pick the version, Return.`)}</span>`
+      : `<span class="mute">${T("à jour", "up to date")}</span>`} <span class="mute">· ${T("vue le", "seen")} ${dt(c.seen)}</span></li>`).join("");
+  return `<p><b>${T("Firmware de la carte", "Card firmware")}</b> · ${T("dernier publié", "latest published")} ${latest} <span class="mute">${src}</span>
+    <button class="btn needs-admin" id="fwChk">${T("Vérifier maintenant", "Check now")}</button></p>
+    ${cards ? `<ul>${cards}</ul>` : `<p class="mute">${T("Aucune carte vue pour l'instant : la version s'affichera dès que la carte aura lu un disque sur ce partage.", "No card seen yet: its version shows as soon as the card reads a disk from this share.")}</p>`}`;
+}
+async function watchCheck(btn) {
+  btn.disabled = true; btn.textContent = T("Vérification…", "Checking…");
+  try { S.watch = await act("watch/check", {}); } catch (e) {}
+  paintUpdates();
+  if ($("#fwBox")) { $("#fwBox").innerHTML = fwHtml(); bindFw(); }
+  if ($("#locChk")) $("#locChk").outerHTML = localChkHtml();
+  bindLocChk();
+}
+function bindFw() { if ($("#fwChk")) $("#fwChk").onclick = e => watchCheck(e.target); }
+/* Catalog Local compared with a2cogs.com's catalog-all.json (every 6 hours). */
+function localChkHtml() {
+  const lc = (S.watch || {}).local || {};
+  let t;
+  if (!lc.checked) t = T("Comparaison avec a2cogs.com : pas encore faite (toutes les 6 heures).", "Compared with a2cogs.com: not done yet (every 6 hours).");
+  else if (lc.error) t = T("a2cogs.com n'a pas répondu : ", "a2cogs.com did not answer: ") + esc(lc.error);
+  else if (lc.stale) t = T("Synchronisé depuis la dernière comparaison : nouvelle comparaison en cours…", "Synced since the last comparison: comparing again…");
+  else if (lc.uptodate) t = `✓ ${T(`À jour avec a2cogs.com : ${lc.remote_titles} titres en ligne, ${lc.local_titles} ici.`, `Up to date with a2cogs.com: ${lc.remote_titles} titles online, ${lc.local_titles} here.`)}`;
+  else t = `<span class="warnc">★ ${T(`a2cogs.com a du nouveau : ${lc.new_titles} titre(s) nouveau(x), ${lc.missing_images} image(s) à télécharger${lc.dropped ? `, ${lc.dropped} retiré(s)` : ""}. Cliquez Synchroniser.`, `New on a2cogs.com: ${lc.new_titles} new title(s), ${lc.missing_images} image(s) to fetch${lc.dropped ? `, ${lc.dropped} dropped` : ""}. Click Sync.`)}</span>${lc.new_names && lc.new_names.length ? `<br><span class="mute">${lc.new_names.map(esc).join(" · ")}${lc.new_titles > lc.new_names.length ? " …" : ""}</span>` : ""}`;
+  return `<p id="locChk">${t} ${lc.checked ? `<span class="mute">(${dt(lc.checked)})</span>` : ""} <button class="btn needs-admin" id="locChkB">${T("Vérifier maintenant", "Check now")}</button></p>`;
+}
+function bindLocChk() { if ($("#locChkB")) $("#locChkB").onclick = e => watchCheck(e.target); }
 function showCard() {
   $("#main").innerHTML = win("w-card", T("Brancher la carte CoGS sur ce partage", "Point the CoGS card at this share"), `<div class="help">
+    <div id="fwBox">${fwHtml()}</div>
     <p><b>${T("▶ En ce moment sur le IIGS", "▶ Now on the IIGS")}</b></p><p id="nowFull"></p>
     <p>${T("Adresse à donner à la carte :", "Address for the card:")} <b>${esc(S.url || "")}</b> · Bonjour : <b>${esc(S.name || "")}</b> (${esc(S.bonjour || "")})</p>
     <ol>
@@ -1120,6 +1161,7 @@ function showCard() {
     </ul>
     <p class="mute">ACIM ${esc(S.version || "")} (cim.py, Rob Perissi, MIT) · CoED ${esc(S.web || "")} · ${esc(S.root || "")}</p>
   </div>`);
+  bindFw();
   paintNow();
 }
 
