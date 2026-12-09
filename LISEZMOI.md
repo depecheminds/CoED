@@ -76,7 +76,12 @@ Trois morceaux s'emboîtent. Si vous ne retenez qu'une phrase : **la carte lit l
 * **Envoi** par glisser-déposer (sur la liste ou sur un dossier), **téléchargement**, **renommer**, **déplacer**, **nouveau dossier**.
 * **Instantané** : une copie datée à côté de l'original, un point de sauvegarde avant un essai risqué.
 * **Corbeille** : ce qu'on supprime part dans un dossier caché et peut être remis en place.
-* Les fichiers que la carte ne sait pas lire (`.dsk`, `.do`, `.woz`, `.nib`…) sont listés dans *Ignorés*, avec la raison.
+* **`.dsk` / `.do` convertis tout seuls** : beaucoup d'images 5,25" sont un disque ProDOS rangé en *ordre DOS*, que la carte ne sait pas monter. CoED les repère et écrit en quelques secondes un `.po` que la carte peut utiliser (l'original part à la corbeille). Les vrais disques DOS 3.3, les `.nib`, les `.woz` et les archives ShrinkIt ne peuvent pas marcher depuis la carte : ils sont listés dans *Ignorés* avec une explication claire et quoi faire à la place.
+* **Importer depuis le web** : collez le lien d'une image disque (Asimov, Internet Archive…), même dans un `.zip` ou un `.gz` ; le NAS la télécharge directement dans le dossier choisi.
+* **Fiche de disque** (double-clic sur un disque) : l'**écran titre** trouvé sur le disque lui-même (une image Super Hi-Res ou Hi-Res) ou une photo que vous ajoutez (depuis l'iPhone par exemple), des **notes** (mots de passe, touches, où on en est), un **★ favori** par compte, et les **versions** ci-dessous.
+* **Versions** : avant la première écriture de la journée par la carte sur un disque, CoED garde une copie du disque tel qu'il était. Les 7 dernières restent ; **Restaurer** en un clic.
+* **▶ En ce moment sur le IIGS** : une barre au-dessus de la bibliothèque montre quels disques la carte lit ou écrit, en direct, et ce qu'elle a touché dans le dernier quart d'heure.
+* **Un dossier par ami** : donnez à un compte un dossier perso (ex. `Amis/Carlos`) ; cet ami n'ajoute des fichiers que là, et la bibliothèque s'ouvre dessus.
 
 **Catégories ][**
 * Un clic sur le chip `][` fait d'un dossier une catégorie Apple II, ou l'enlève.
@@ -218,6 +223,28 @@ CoED a aussi une mise en page faite pour les écrans tactiles. Rien à installer
 * **Envoyer depuis l'iPhone ou l'iPad** : **Importer…** ouvre le menu d'iOS : *Photothèque* (les photos deviennent des images Super Hi-Res pour le IIGS), *Prendre une photo*, ou *Choisir un fichier* pour l'app Fichiers (images disque, musique, téléchargements AirDrop…). Pas besoin de glisser-déposer.
 * **Mettre CoED sur l'écran d'accueil** : dans Safari, bouton **Partager** > **Sur l'écran d'accueil**. Vous obtenez l'icône ED, et CoED s'ouvre en plein écran comme une app, sans les barres de Safari.
 * Le double-clic n'existe pas sur un écran tactile : touchez, puis utilisez la barre du bas.
+
+### 5.2 Fiches, versions, imports
+
+<p align="center"><img src="docs/screenshots/fr-gs-diskcard.png" width="80%" alt="Fiche de disque : écran titre, notes, favori, versions"></p>
+
+**La fiche de disque.** Double-cliquez un disque (sur téléphone : touchez-le, puis **Fiche**). À gauche, son **écran titre** : CoED cherche dans le disque une image Super Hi-Res (type `$C1`, 32 Ko) ou une page Hi-Res (8 Ko), préfère les noms comme `TITLE` ou `LOGO`, et l'affiche comme l'Apple la montre. Pas d'image sur le disque ? **Capture…** permet d'en ajouter une : une photo de votre moniteur prise avec l'iPhone convient très bien. À droite : **★ Favori** (chaque compte a les siens ; le filtre *★ Favoris* de la liste les montre), des informations sur le volume, et des **notes** que tout le monde peut lire et que les utilisateurs peuvent modifier.
+
+**Les versions, le filet de sécurité.** La première fois de la journée que la carte écrit sur un disque (une sauvegarde de jeu, un score, un document), CoED copie d'abord le disque *tel qu'il était* dans un dossier caché `.coed-versions` de votre bibliothèque. Les 7 dernières copies de chaque disque restent (`COED_VERSIONS` change ce nombre, `0` coupe). Dans la fiche : **Télécharger** une ancienne version, ou la **Restaurer** (admins) : l'état actuel est gardé comme version avant, donc une restauration se défait aussi. **Éjectez le disque sur l'Apple II avant de restaurer** : la carte garde en cache les blocs lus récemment. **Garder une version maintenant** en fait une à la main, avant un essai.
+
+<p align="center"><img src="docs/screenshots/fr-gs-webimport.png" width="49%" alt="Importer depuis le web"> <img src="docs/screenshots/fr-8-dos33.png" width="49%" alt="Un disque DOS 3.3, expliqué"></p>
+
+**Importer depuis le web.** **Depuis le web…** dans l'onglet Disques : collez le lien direct d'un `.po`, `.2mg`, `.hdv`, `.dsk`, `.do`, ou d'un `.zip` / `.gz` qui contient des images disque, et choisissez un dossier. Le NAS le télécharge lui-même (suivez la progression au-dessus de la liste). Pour avoir un lien sur Asimov (mirrors.apple2.org.za) ou Internet Archive (archive.org > *DOWNLOAD OPTIONS*) : clic droit sur le fichier > *Copier le lien*. Par sécurité, les adresses de votre propre réseau sont refusées, et un fichier est limité à 200 Mo (`COED_IMPORT_MAX_MB`).
+
+**`.dsk` et `.do`.** Une image « 5,25" » de 140 Ko peut contenir deux choses très différentes. Si c'est un **disque ProDOS rangé en ordre de secteurs DOS** (très courant), CoED le réécrit en ordre ProDOS dans un `.po`, garde l'original dans la corbeille, et la carte peut le monter : cela se fait tout seul dans les 20 secondes après l'arrivée du fichier, que vous l'ayez envoyé, importé ou copié sur le NAS autrement (`COED_AUTO_CONVERT=0` coupe ; un bouton **Convertir maintenant** reste). Si c'est un vrai **disque DOS 3.3**, aucune conversion n'aide : la carte est un lecteur de blocs ProDOS et DOS 3.3 ne sait pas démarrer dessus. CoED le dit, et propose de copier les fichiers sur un disque ProDOS avec CiderPress II. Même chose pour les `.nib` et `.woz` (copies de la piste magnétique brute, souvent protégées).
+
+**▶ En ce moment sur le IIGS.** Au-dessus de la bibliothèque, une barre liste les disques que la carte a lus ou écrits dans le dernier quart d'heure, avec un voyant en direct : vert quand elle lit, ambre quand elle écrit. Touchez un nom pour ouvrir sa fiche. L'onglet **Carte CoGS** montre la même liste en entier.
+
+<p align="center"><img src="docs/screenshots/fr-gs-now.png" width="80%" alt="En ce moment sur le IIGS"></p>
+
+**Un dossier par ami.** Dans **Comptes**, donnez à un compte **Utilisateur** un *Dossier perso*, par exemple `Amis/Carlos`. CoED le crée, la bibliothèque s'ouvre dessus quand Carlos se connecte (marqué *à vous*), et tout ce que Carlos ajoute (envois, disques vierges, instantanés, imports web) doit aller là. Lire et télécharger restent ouverts sur toute la bibliothèque.
+
+<p align="center"><img src="docs/screenshots/m-fr-iphone-gs-diskcard.png" width="30%" alt="Fiche sur iPhone"> <img src="docs/screenshots/m-fr-iphone-gs-now.png" width="30%" alt="En ce moment sur le IIGS, sur iPhone"></p>
 
 ---
 
@@ -376,6 +403,10 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_NAME` | `CoED` | Nom affiché dans la console. |
 | `COED_DATA` | `/cache/coed` | Comptes et clé de session. |
 | `COED_UPDATE_CHECK` | `1` | `0` : ne jamais interroger GitHub sur les nouvelles versions. |
+| `COED_AUTO_CONVERT` | `1` | `0` : ne pas convertir tout seul en `.po` les `.dsk` / `.do` en ordre DOS qui contiennent du ProDOS. |
+| `COED_VERSIONS` | `7` | Versions gardées par disque avant la première écriture du jour par la carte. `0` : aucune. |
+| `COED_IMPORT_MAX_MB` | `200` | Taille maximale d'un fichier *Depuis le web*. |
+| `COED_IMPORT_LAN` | | `1` : autoriser aussi les imports depuis des adresses de votre propre réseau. |
 | `COED_OWNER` | | `uid:gid` donné aux fichiers créés par CoED. |
 | `TZ` | | Fuseau horaire du journal. |
 
@@ -387,6 +418,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * Chaque action passe par les objets d'ACIM lui-même (`Library.set_writable`, `HubConfig`, `LocalCatalog.start/stop/remove`, `rescan`…) : CoED ne peut pas être en désaccord avec ACIM.
 * CoED ajoute ce qu'ACIM n'a pas : un lecteur et formateur ProDOS (`coed/prodos.py`), les envois, la corbeille, les instantanés, les comptes (`coed/auth.py`) et une API JSON utilisée par la page.
 * La page est du HTML, CSS et JavaScript simples, sans aucune ressource externe : elle marche sans accès Internet. Les images Super Hi-Res et le son PCM sont décodés dans le navigateur.
+* `coed/extras.py` contient ce qui est arrivé en 1.3 : détection et conversion de l'ordre DOS, imports depuis le web, versions (branchées juste avant qu'ACIM traite une écriture PUT de la carte), la liste *En ce moment sur le IIGS*, et les fiches (notes, favoris et captures dans `cache/coed/disks.json` et `cache/coed/shots/`).
 * La police pixel est fabriquée par `tools/mkfont.py` à partir des glyphes 5×7 classiques d'Adafruit GFX, avec les accents français.
 
 * **La famille ED.** CoED partage son allure avec les autres applis de l'auteur : l'invite `]`, le nom en pixels, les deux lettres **ED** aux six bandes de couleur, un curseur plein, et un petit « by Emmanuel D. » dans un coin. ED, ce sont les initiales de l'auteur. Couleurs, police, générateur de logo et squelette de README sont dans **[docs/BRAND.md](docs/BRAND.md)**.

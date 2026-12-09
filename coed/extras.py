@@ -1,0 +1,639 @@
+# -*- coding: utf-8 -*-
+"""CoED extras, all outside ACIM:
+
+1. DOS-order 5.25" images (.dsk, .do) holding a ProDOS volume are turned
+   into ProDOS-order .po files the card can mount; DOS 3.3, nibble (.nib)
+   and WOZ images are recognised and explained instead.
+2. Import from a web address (Asimov, Internet Archive...) into the library.
+3. Versions: the first time the card writes to a disk on a given day, a
+   copy of the disk as it was is kept first. The last N copies stay.
+4. "Now on the IIGS": the disks the card read or wrote recently.
+5. Disk cards: notes, favourites, a title screen (uploaded, or found on
+   the disk itself), and personal folders for friends' accounts.
+
+Pure Python 3 standard library (Pillow is used for screenshots if present).
+"""
+import gzip
+import io
+import ipaddress
+import json
+import os
+import re
+import shutil
+import socket
+import threading
+import time
+import urllib.parse
+import urllib.request
+import zipfile
+
+import prodos
+
+C = None            # the coed module, set by init()
+
+
+def init(coed_module):
+    global C
+    C = coed_module
+
+
+# ================================================================ 1. formats
+
+SECTOR = 256
+TRACK = 16 * SECTOR
+SIZE_525 = 35 * TRACK                    # 143360
+DOS_PHYS = [0, 13, 11, 9, 7, 5, 3, 1, 14, 12, 10, 8, 6, 4, 2, 15]      # DOS 3.3 sector -> physical
+PRODOS_PHYS = [0, 2, 4, 6, 8, 10, 12, 14, 1, 3, 5, 7, 9, 11, 13, 15]   # ProDOS sector -> physical
+_DOS_OF_PHYS = {p: d for d, p in enumerate(DOS_PHYS)}
+PRODOS_TO_DOS = [_DOS_OF_PHYS[PRODOS_PHYS[s]] for s in range(16)]       # [0, 14, 13, ... 1, 15]
+
+CONVERTIBLE = ("dsk", "do")
+EXPLAINED = ("dsk", "do", "nib", "woz", "shk", "sdk", "bxy", "bny", "d13")
+
+
+def dos_to_prodos_order(data):
+    out = bytearray(len(data))
+    for t in range(len(data) // TRACK):
+        base = t * TRACK
+        for p in range(16):
+            d = PRODOS_TO_DOS[p]
+            out[base + p * SECTOR:base + (p + 1) * SECTOR] = data[base + d * SECTOR:base + (d + 1) * SECTOR]
+    return bytes(out)
+
+
+def prodos_volume_name(po):
+    """Volume name if block 2 of these ProDOS-order bytes is a volume directory."""
+    if len(po) < 3 * 512:
+        return None
+    b = po[1024:1536]
+    if b[0] or b[1]:
+        return None                                      # no previous block
+    st, n = b[4] >> 4, b[4] & 0x0F
+    if st != 0xF or n == 0 or b[0x23] != 0x27 or b[0x24] != 0x0D:
+        return None
+    name = bytes(b[5:5 + n]).decode("ascii", "replace")
+    return name if prodos.valid_name(name) else None
+
+
+def is_dos33(do):
+    if len(do) < SIZE_525:
+        return False
+    v = do[17 * TRACK:17 * TRACK + SECTOR]
+    return v[1] == 17 and 1 <= v[2] <= 15 and v[3] == 3 and v[0x27] == 122 and v[0x34] == 35 and v[0x35] == 16
+
+
+def analyze(path):
+    """-> {"kind": ..., "volume": ..., "order": "dos"|"prodos"|None}
+
+    kinds: prodos (convertible), dos33, nib, woz, shrinkit, d13, unknown."""
+    ext = os.path.splitext(path)[1][1:].lower()
+    try:
+        size = os.path.getsize(path)
+        with open(path, "rb") as f:
+            head = f.read(4)
+            f.seek(0)
+            data = f.read(SIZE_525 * 2) if size <= 64 * 1024 * 1024 else b""
+    except OSError:
+        return {"kind": "unknown"}
+    if head in (b"WOZ1", b"WOZ2") or ext == "woz":
+        return {"kind": "woz"}
+    if ext == "nib" or size in (232960, 223440):
+        return {"kind": "nib"}
+    if ext in ("shk", "sdk", "bxy", "bny"):
+        return {"kind": "shrinkit"}
+    if ext == "d13" or size == 116480:
+        return {"kind": "d13"}
+    if size % 512 or not data:
+        return {"kind": "unknown"}
+    if ext == "dsk" or size != SIZE_525:
+        vol = prodos_volume_name(data)                     # already ProDOS order?
+        if vol:
+            return {"kind": "prodos", "volume": vol, "order": "prodos"}
+    if size == SIZE_525:
+        vol = prodos_volume_name(dos_to_prodos_order(data))
+        if vol:
+            return {"kind": "prodos", "volume": vol, "order": "dos"}
+        if is_dos33(data):
+            return {"kind": "dos33"}
+    return {"kind": "unknown"}
+
+
+VERDICTS = {}        # path -> (mtime, size, verdict)
+
+
+def verdict(path):
+    try:
+        st = os.stat(path)
+    except OSError:
+        return {"kind": "unknown"}
+    v = VERDICTS.get(path)
+    if v and v[0] == st.st_mtime and v[1] == st.st_size:
+        return v[2]
+    r = analyze(path)
+    VERDICTS[path] = (st.st_mtime, st.st_size, r)
+    return r
+
+
+def convert(path):
+    """Write a .po beside a ProDOS-in-DOS-order (or misnamed) image. The
+    original goes to the trash. Returns the new path, or None."""
+    v = analyze(path)
+    if v["kind"] != "prodos":
+        return None
+    with open(path, "rb") as f:
+        data = f.read()
+    po = dos_to_prodos_order(data) if v["order"] == "dos" else data
+    dest = C.unique(os.path.splitext(path)[0] + ".po")
+    tmp = os.path.join(os.path.dirname(dest), "." + os.path.basename(dest) + ".conv")
+    with open(tmp, "wb") as f:
+        f.write(po)
+    shutil.copystat(path, tmp)
+    os.replace(tmp, dest)
+    C.own(dest)
+    C.to_trash(path)
+    C.weblog("converted %s -> %s (/%s, %s order -> ProDOS order; original in the trash)"
+             % (C.rel_of(path), os.path.basename(dest), v["volume"], v["order"].upper()))
+    return dest
+
+
+def why_code(path, ext):
+    if ext not in EXPLAINED:
+        return None
+    return verdict(path)["kind"]
+
+
+def auto_convert_pass():
+    if os.environ.get("COED_AUTO_CONVERT", "1") == "0":
+        return 0
+    L = C.lib()
+    if L is None:
+        return 0
+    with L.lock:
+        files = [f.path for f in getattr(L, "all_files", []) if f.ext() in CONVERTIBLE]
+    n = 0
+    for p in files:
+        if verdict(p)["kind"] == "prodos":
+            try:
+                if convert(p):
+                    n += 1
+            except Exception as e:
+                C.weblog("could not convert %s: %s" % (C.rel_of(p), e))
+    if n:
+        C.rescan("web: converted %d image(s)" % n)
+    return n
+
+
+# ================================================================ 2. import
+
+JOBS = {}
+JOBS_LOCK = threading.Lock()
+IMPORT_EXT = ("po", "2mg", "hdv", "dsk", "do", "zip", "gz",
+              "mp3", "m4a", "wav", "aif", "aiff", "flac", "ogg",
+              "jpg", "jpeg", "png", "gif", "webp", "bmp")
+ZIP_KEEP = ("po", "2mg", "hdv", "dsk", "do")
+
+
+def _private(host):
+    if os.environ.get("COED_IMPORT_LAN") == "1":
+        return False
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError:
+        return True
+    for i in infos:
+        a = ipaddress.ip_address(i[4][0].split("%")[0])
+        if a.is_private or a.is_loopback or a.is_link_local or a.is_reserved or a.is_multicast:
+            return True
+    return False
+
+
+class _Redirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        u = urllib.parse.urlparse(newurl)
+        if u.scheme not in ("http", "https") or _private(u.hostname or ""):
+            raise C.Bad("redirection refusée")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _name_from(resp, url):
+    cd = resp.headers.get("Content-Disposition") or ""
+    m = re.search(r"filename\*=UTF-8''([^;]+)", cd) or re.search(r'filename="?([^";]+)"?', cd)
+    name = urllib.parse.unquote(m.group(1)) if m else urllib.parse.unquote(urllib.parse.urlparse(resp.geturl()).path.rsplit("/", 1)[-1])
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", name).strip(" .") or "download"
+    return name[:120]
+
+
+def start_import(url, folder, user):
+    u = urllib.parse.urlparse(url.strip())
+    if u.scheme not in ("http", "https") or not u.hostname:
+        raise C.Bad("adresse http:// ou https:// seulement")
+    if _private(u.hostname):
+        raise C.Bad("adresse du réseau local refusée")
+    jid = "%d" % (time.time() * 1000)
+    job = {"id": jid, "url": url.strip(), "folder": C.rel_of(folder) if folder != C.lib().root else "",
+           "state": "run", "got": 0, "total": 0, "name": "", "files": [], "error": "", "user": user or "",
+           "started": time.time()}
+    with JOBS_LOCK:
+        for k in [k for k, j in JOBS.items() if j["state"] != "run" and time.time() - j["started"] > 3600]:
+            del JOBS[k]
+        JOBS[jid] = job
+    threading.Thread(target=_run_import, args=(job, folder), daemon=True).start()
+    return job
+
+
+def _run_import(job, folder):
+    tmp = None
+    try:
+        maxb = int(os.environ.get("COED_IMPORT_MAX_MB") or 200) * 1024 * 1024
+        op = urllib.request.build_opener(_Redirects)
+        req = urllib.request.Request(job["url"], headers={"User-Agent": "CoED/%s (Apple II disk share)" % C.VERSION})
+        with op.open(req, timeout=60) as r:
+            name = _name_from(r, job["url"])
+            ext = os.path.splitext(name)[1][1:].lower()
+            if ext in ("shk", "sdk", "bxy", "bny"):
+                raise C.Bad("archive ShrinkIt : ouvrez-la avec CiderPress II puis importez le .po")
+            if ext not in IMPORT_EXT:
+                raise C.Bad("type de fichier non pris en charge : .%s" % (ext or "?"))
+            job["name"] = name
+            job["total"] = int(r.headers.get("Content-Length") or 0)
+            if job["total"] > maxb:
+                raise C.Bad("fichier trop gros")
+            tmp = os.path.join(folder, ".%s.import" % name)
+            with open(tmp, "wb") as f:
+                while True:
+                    chunk = r.read(256 * 1024)
+                    if not chunk:
+                        break
+                    job["got"] += len(chunk)
+                    if job["got"] > maxb:
+                        raise C.Bad("fichier trop gros")
+                    f.write(chunk)
+        out = []
+        if ext == "gz":
+            inner = name[:-3]
+            if os.path.splitext(inner)[1][1:].lower() not in ZIP_KEEP:
+                raise C.Bad("archive .gz sans image disque")
+            dest = C.unique(os.path.join(folder, inner))
+            part = os.path.join(folder, "." + os.path.basename(dest) + ".part")
+            with gzip.open(tmp, "rb") as g, open(part, "wb") as f:
+                shutil.copyfileobj(g, f)
+            os.replace(part, dest)
+            os.remove(tmp)
+            out.append(dest)
+        elif ext == "zip":
+            with zipfile.ZipFile(tmp) as z:
+                for zi in z.infolist():
+                    base = os.path.basename(zi.filename)
+                    if zi.is_dir() or base.startswith(".") or os.path.splitext(base)[1][1:].lower() not in ZIP_KEEP:
+                        continue
+                    if zi.file_size > maxb:
+                        continue
+                    dest = C.unique(os.path.join(folder, re.sub(r'[\\/:*?"<>|]', "_", base)))
+                    part = os.path.join(folder, "." + os.path.basename(dest) + ".part")
+                    with z.open(zi) as src, open(part, "wb") as f:
+                        shutil.copyfileobj(src, f)
+                    os.replace(part, dest)
+                    out.append(dest)
+            os.remove(tmp)
+            if not out:
+                raise C.Bad("aucune image disque dans ce zip")
+        else:
+            dest = C.unique(os.path.join(folder, name))
+            os.replace(tmp, dest)
+            out.append(dest)
+        tmp = None
+        for p in out:
+            C.own(p)
+        job["files"] = [C.rel_of(p) for p in out]
+        C.weblog("imported %s from %s%s" % (", ".join(job["files"]), urllib.parse.urlparse(job["url"]).hostname,
+                                            job["user"] and " (by %s)" % job["user"] or ""))
+        auto_convert_pass()
+        C.rescan("web: import")
+        job["state"] = "done"
+    except Exception as e:
+        job["state"] = "error"
+        job["error"] = str(e.args[0] if isinstance(e, C.Bad) else e)
+        if tmp and os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
+def jobs_view():
+    with JOBS_LOCK:
+        return [dict(j) for j in sorted(JOBS.values(), key=lambda j: -j["started"])][:10]
+
+
+# ================================================================ 3. versions
+
+VDIR = ".coed-versions"
+_vlock = threading.Lock()
+
+
+def keep_versions():
+    try:
+        return max(0, int(os.environ.get("COED_VERSIONS") or 7))
+    except ValueError:
+        return 7
+
+
+def _vfolder(rel):
+    return os.path.join(C.lib().root, VDIR, *rel.split("/"))
+
+
+def list_versions(rel):
+    d = _vfolder(rel)
+    out = []
+    try:
+        names = sorted(os.listdir(d), reverse=True)
+    except OSError:
+        return out
+    for n in names:
+        if n.startswith("."):
+            continue
+        p = os.path.join(d, n)
+        try:
+            out.append({"id": n, "bytes": os.path.getsize(p), "time": os.path.getmtime(p),
+                        "when": os.path.splitext(n)[0]})
+        except OSError:
+            pass
+    return out
+
+
+def save_version(path, rel, force=False):
+    """Copy the disk as it is now into .coed-versions/<rel>/. Without force,
+    only once per day."""
+    n = keep_versions()
+    if not n or not os.path.isfile(path):
+        return None
+    with _vlock:
+        today = time.strftime("%Y-%m-%d")
+        have = list_versions(rel)
+        if not force and have and have[0]["when"].startswith(today):
+            return None
+        d = _vfolder(rel)
+        os.makedirs(d, exist_ok=True)
+        dest = os.path.join(d, time.strftime("%Y-%m-%d %H.%M.%S") + os.path.splitext(path)[1])
+        if os.path.exists(dest):
+            return None
+        shutil.copy2(path, dest + ".part")
+        os.replace(dest + ".part", dest)
+        for old in list_versions(rel)[n:]:
+            try:
+                os.remove(os.path.join(d, old["id"]))
+            except OSError:
+                pass
+        return dest
+
+
+def before_card_write(handler):
+    """Called from the PUT hook, before ACIM writes: keep today's first copy."""
+    try:
+        L = C.lib()
+        if not L or not L.sharing or not L.writable or not keep_versions():
+            return
+        path = urllib.parse.unquote(handler.path.split("?")[0])
+        if path.startswith("/files/") or path.startswith("/local/"):
+            return
+        p = C.cim.resolve_request_path(L.root, path)
+        if not p or not os.path.isfile(p):
+            return
+        rel = C.rel_of(p)
+        if save_version(p, rel):
+            C.weblog("version kept: %s as it was before today's first write" % rel)
+    except Exception as e:
+        try:
+            C.weblog("version not kept: %s" % e)
+        except Exception:
+            pass
+
+
+def restore_version(rel, vid, path):
+    src = os.path.join(_vfolder(rel), C.clean_segment(vid, "version"))
+    if not os.path.isfile(src):
+        raise C.Bad("version introuvable")
+    save_version(path, rel, force=True)                   # the current state, just in case
+    tmp = os.path.join(os.path.dirname(path), "." + os.path.basename(path) + ".restore")
+    shutil.copy2(src, tmp)
+    os.replace(tmp, path)
+    C.own(path)
+    os.utime(path, None)
+    C.weblog("restored %s to the version of %s" % (rel, os.path.splitext(vid)[0]))
+
+
+def version_file(rel, vid):
+    p = os.path.join(_vfolder(rel), C.clean_segment(vid, "version"))
+    if not os.path.isfile(p):
+        raise C.Bad("version introuvable", 404)
+    return p
+
+
+# ================================================================ 4. now
+
+def now_view(window=900):
+    L = C.lib()
+    t = time.time()
+    names = {}
+    with L.lock:
+        for i in L.disks.images:
+            names[i.rel_path()] = (i.display, i.folder)
+    seen = {}
+    for k, v in list(L.last_read.items()):
+        if t - v < window:
+            seen.setdefault(k, {})["read"] = t - v
+    for k, v in list(L.last_write.items()):
+        if t - v < window:
+            seen.setdefault(k, {})["write"] = t - v
+    out = []
+    for k, d in seen.items():
+        if k.startswith("files/"):
+            continue
+        nm, folder = names.get(k, (k.rsplit("/", 1)[-1], ""))
+        ago = min(d.get("read", 1e9), d.get("write", 1e9))
+        out.append({"rel": k, "name": nm, "folder": folder, "read": d.get("read"), "write": d.get("write"), "ago": ago})
+    out.sort(key=lambda x: x["ago"])
+    return out[:8]
+
+
+# ================================================================ 5. disk cards
+
+_mlock = threading.Lock()
+META = {}
+META_PATH = None
+SHOTS = None
+TITLES = {}          # path -> (mtime, result)
+
+
+def load_meta(data_dir):
+    global META, META_PATH, SHOTS
+    META_PATH = os.path.join(data_dir, "disks.json")
+    SHOTS = os.path.join(data_dir, "shots")
+    os.makedirs(SHOTS, exist_ok=True)
+    try:
+        with open(META_PATH, encoding="utf-8") as f:
+            META = json.load(f)
+    except (OSError, ValueError):
+        META = {}
+
+
+def _save_meta():
+    tmp = META_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(META, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, META_PATH)
+
+
+def card(rel, user):
+    m = META.get(rel, {})
+    fav = m.get("fav", [])
+    return {"note": m.get("note", ""), "note_by": m.get("note_by", ""), "fav": (user or "*") in fav,
+            "favs": len(fav), "shot": bool(m.get("shot"))}
+
+
+def flags(rel, user):
+    m = META.get(rel)
+    if not m:
+        return 0
+    return (1 if (user or "*") in m.get("fav", []) else 0) | (2 if m.get("note") else 0) | (4 if m.get("shot") else 0)
+
+
+def set_note(rel, note, user):
+    with _mlock:
+        m = META.setdefault(rel, {})
+        m["note"] = str(note or "")[:4000]
+        m["note_by"] = user or ""
+        m["updated"] = int(time.time())
+        _save_meta()
+
+
+def toggle_fav(rel, user):
+    who = user or "*"
+    with _mlock:
+        m = META.setdefault(rel, {})
+        f = m.setdefault("fav", [])
+        if who in f:
+            f.remove(who)
+        else:
+            f.append(who)
+        _save_meta()
+        return who in f
+
+
+def set_shot(rel, data):
+    if len(data) > 12 * 1024 * 1024:
+        raise C.Bad("image trop grosse")
+    name = "%s.png" % re.sub(r"[^0-9a-f]", "", "%x" % abs(hash(rel + str(time.time()))))
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(data))
+        im = im.convert("RGB")
+        im.thumbnail((640, 480))
+        im.save(os.path.join(SHOTS, name), optimize=True)
+    except ImportError:
+        if data[:8] != b"\x89PNG\r\n\x1a\n":
+            raise C.Bad("PNG seulement sans Pillow")
+        with open(os.path.join(SHOTS, name), "wb") as f:
+            f.write(data)
+    except Exception:
+        raise C.Bad("image illisible")
+    with _mlock:
+        m = META.setdefault(rel, {})
+        old = m.get("shot")
+        m["shot"] = name
+        _save_meta()
+    if old:
+        try:
+            os.remove(os.path.join(SHOTS, old))
+        except OSError:
+            pass
+
+
+def clear_shot(rel):
+    with _mlock:
+        m = META.get(rel, {})
+        old = m.pop("shot", None)
+        _save_meta()
+    if old:
+        try:
+            os.remove(os.path.join(SHOTS, old))
+        except OSError:
+            pass
+
+
+def shot_file(rel):
+    n = META.get(rel, {}).get("shot")
+    p = n and os.path.join(SHOTS, n)
+    if not p or not os.path.isfile(p):
+        raise C.Bad("pas de capture", 404)
+    return p
+
+
+def find_title(path):
+    """A picture stored on the disk itself: a Super Hi-Res screen ($C1,
+    32 KB) or a Hi-Res page ($08 or BIN of 8 KB). Prefers names with
+    TITLE/LOGO/SPLASH/PIC. -> {"file": "/DIR/NAME", "kind": "shr"|"hgr"} or None."""
+    try:
+        mt = os.path.getmtime(path)
+    except OSError:
+        return None
+    hit = TITLES.get(path)
+    if hit and hit[0] == mt:
+        return hit[1]
+    best = None
+    try:
+        with prodos.Volume(path) as v:
+            todo = [("", 2, 0)]
+            while todo:
+                prefix, key, depth = todo.pop(0)
+                for e in v.entries(key):
+                    full = prefix + "/" + e["name"]
+                    if e["dir"] and depth < 2:
+                        todo.append((full, e["key"], depth + 1))
+                        continue
+                    kind = None
+                    if e["type"] == 0xC1 and e["eof"] == 32768:
+                        kind = "shr"
+                    elif e["type"] in (0x08, 0x06) and 8184 <= e["eof"] <= 8192:
+                        kind = "hgr"
+                    if not kind:
+                        continue
+                    score = (2 if re.search(r"TITLE|LOGO|SPLASH|INTRO|PIC", e["name"].upper()) else 0) + (1 if kind == "shr" else 0)
+                    if best is None or score > best[0]:
+                        best = (score, {"file": full, "kind": kind})
+    except Exception:
+        best = None
+    res = best and best[1]
+    TITLES[path] = (mt, res)
+    return res
+
+
+def moved(old, new):
+    """Keep notes, favourites and versions when a disk or folder moves."""
+    with _mlock:
+        changed = False
+        for k in list(META):
+            if k == old or k.startswith(old + "/"):
+                META[new + k[len(old):]] = META.pop(k)
+                changed = True
+        if changed:
+            _save_meta()
+    a, b = _vfolder(old), _vfolder(new)
+    if os.path.exists(a) and not os.path.exists(b):
+        os.makedirs(os.path.dirname(b), exist_ok=True)
+        shutil.move(a, b)
+
+
+# ================================================================ housekeeping
+
+def loop():
+    time.sleep(8)
+    while True:
+        try:
+            auto_convert_pass()
+        except Exception as e:
+            try:
+                C.weblog("housekeeping: %s" % e)
+            except Exception:
+                pass
+        time.sleep(20)

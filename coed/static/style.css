@@ -282,3 +282,25 @@ body { -webkit-tap-highlight-color:transparent; padding-left:env(safe-area-inset
   #sig { display:none; }
   #splash { font-size:12px; padding:12px; }
 }
+
+/* ============ now on the IIGS, web import, disk card ============ */
+.nowbar { max-width:1400px; margin:0 auto 8px; padding:4px 10px; }
+.nowbar:empty { display:none; }
+.nowbar .nowt { margin-right:8px; }
+.nowitem { cursor:pointer; white-space:nowrap; }
+body.t8 .nowbar { border:1px dashed var(--fg); }
+body.tgs .nowbar { background:#fff; border:2px solid #000; border-radius:6px; }
+.job { margin:2px 0 6px; }
+.star { color:#ffb900; }
+body.t8 .star { color:inherit; }
+.cardgrid { display:grid; grid-template-columns:minmax(280px, 400px) minmax(260px, 1fr); gap:14px; margin-bottom:10px; }
+.titlebox img, .titlebox canvas { width:100%; height:auto; image-rendering:pixelated; display:block; background:#000; }
+.titlebox canvas { aspect-ratio:auto; }
+.notitle { aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; text-align:center; border:2px dashed currentColor; opacity:.6; padding:10px; }
+#cNote { width:100%; font:inherit; margin:4px 0 6px; resize:vertical; }
+body.t8 #cNote { background:#000; color:var(--fg); border:1px solid var(--fg); text-shadow:var(--glow); }
+body.tgs #cNote { border:2px solid #000; }
+@media (max-width:640px) {
+  .cardgrid { grid-template-columns:1fr; }
+  .nowbar { margin:0 0 6px; }
+}

@@ -76,7 +76,12 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 * **Upload** by drag and drop (onto the list or onto a folder), **download**, **rename**, **move**, **new folder**.
 * **Snapshot**: a dated copy next to the original, a save point before you try something risky.
 * **Trash**: deleted items go to a hidden trash folder and can be restored.
-* Files the card cannot use (`.dsk`, `.do`, `.woz`, `.nib`…) are listed under *Skipped* with the reason.
+* **`.dsk` / `.do` converted by themselves**: many 5.25" images are a ProDOS disk stored in *DOS order*, which the card cannot mount. CoED spots them and writes a `.po` the card can use, within seconds (the original goes to the trash). Real DOS 3.3 disks, `.nib`, `.woz` and ShrinkIt archives cannot work from the card: they are listed under *Skipped* with a plain explanation and what to do instead.
+* **Import from the web**: paste the link of a disk image (Asimov, Internet Archive…), even inside a `.zip` or `.gz`; the NAS downloads it straight into the folder you pick.
+* **Disk card** (double-click a disk): the **title screen** found on the disk itself (a Super Hi-Res or Hi-Res picture) or a photo you add (from the iPhone, for example), **notes** (passwords, keys, where you got to), a **★ favorite** per account, and the **versions** below.
+* **Versions**: before the card's first write of the day to a disk, CoED keeps a copy of the disk as it was. The last 7 stay; **Restore** in one click.
+* **▶ Now on the IIGS**: a bar above the library shows which disks the card is reading or writing, live, and what it touched in the last quarter hour.
+* **A folder per friend**: give an account a personal folder (e.g. `Friends/Carlos`); that friend adds files only there, and the library opens on it.
 
 **Categories ][**
 * Turn folders into Apple II categories with one click on the `][` chip.
@@ -218,6 +223,28 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 * **Upload from the iPhone or iPad**: **Upload…** opens the iOS menu: *Photo Library* (pictures become Super Hi-Res for the IIGS), *Take Photo*, or *Choose File* for the Files app (disk images, music, AirDrop downloads…). Drag and drop is not needed.
 * **Put CoED on the Home Screen**: in Safari, **Share** button > **Add to Home Screen**. You get the ED icon, and CoED opens full screen like an app, without Safari's bars.
 * Double-click does not exist on a touch screen: tap, then use the bottom bar.
+
+### 5.2 Disk cards, versions, imports
+
+<p align="center"><img src="docs/screenshots/en-gs-diskcard.png" width="80%" alt="Disk card: title screen, notes, favorite, versions"></p>
+
+**The disk card.** Double-click a disk (on a phone: tap it, then **Card**). On the left, its **title screen**: CoED looks inside the disk for a Super Hi-Res picture (type `$C1`, 32 KB) or a Hi-Res page (8 KB), prefers names like `TITLE` or `LOGO`, and draws it the way the Apple shows it. No picture on the disk? **Screenshot…** lets you add one: a photo of your monitor taken with the iPhone works fine. On the right: **★ Favorite** (each account has its own; the *★ Favorites* filter in the list shows them), facts about the volume, and **notes** that everyone can read and users can edit.
+
+**Versions, the safety net.** The first time each day the card writes to a disk (a game save, a high score, a document), CoED first copies the disk *as it was* into a hidden `.coed-versions` folder of your library. The last 7 copies of each disk stay (`COED_VERSIONS` changes that, `0` turns it off). In the disk card: **Download** an old version, or **Restore** it (admins): the current state is kept as a version first, so a restore can itself be undone. **Eject the disk on the Apple II before restoring**: the card keeps recently read blocks in its cache. **Keep a version now** makes one by hand, before you try something.
+
+<p align="center"><img src="docs/screenshots/en-gs-webimport.png" width="49%" alt="Import from the web"> <img src="docs/screenshots/en-8-dos33.png" width="49%" alt="A DOS 3.3 disk, explained"></p>
+
+**Import from the web.** **From the web…** in the Disks tab: paste a direct link to a `.po`, `.2mg`, `.hdv`, `.dsk`, `.do`, or a `.zip` / `.gz` holding disk images, and pick a folder. The NAS downloads it itself (follow the progress above the list). To get a link on Asimov (mirrors.apple2.org.za) or the Internet Archive (archive.org > *DOWNLOAD OPTIONS*): right-click the file > *Copy link*. For safety, addresses on your own network are refused, and a file is limited to 200 MB (`COED_IMPORT_MAX_MB`).
+
+**`.dsk` and `.do`.** A 140K "5.25" image" can hold two very different things. If it is a **ProDOS disk stored in DOS sector order** (very common), CoED rewrites it in ProDOS order as a `.po`, keeps the original in the trash, and the card can mount it: this happens by itself within 20 seconds of the file appearing, whether you uploaded it, imported it, or copied it to the NAS another way (`COED_AUTO_CONVERT=0` turns it off; a **Convert now** button stays). If it is a real **DOS 3.3 disk**, no conversion can help: the card is a ProDOS block drive and DOS 3.3 cannot start from one. CoED says so, and suggests copying the files onto a ProDOS disk with CiderPress II. Same for `.nib` and `.woz` (copies of the raw magnetic track, often copy-protected).
+
+**▶ Now on the IIGS.** Above the library, a bar lists the disks the card has read or written in the last 15 minutes, with a live light: green while it reads, amber while it writes. Tap a name to open its card. The **CoGS card** tab shows the same list in full.
+
+<p align="center"><img src="docs/screenshots/en-gs-now.png" width="80%" alt="Now on the IIGS"></p>
+
+**A folder per friend.** In **Accounts**, give a **User** account a *Personal folder* such as `Friends/Carlos`. CoED creates it, the library opens on it when Carlos logs in (tagged *yours*), and everything Carlos adds (uploads, new disks, snapshots, web imports) has to go there. Reading and downloading stay open to the whole library.
+
+<p align="center"><img src="docs/screenshots/m-en-iphone-gs-diskcard.png" width="30%" alt="Disk card on iPhone"> <img src="docs/screenshots/m-en-iphone-gs-now.png" width="30%" alt="Now on the IIGS on iPhone"></p>
 
 ---
 
@@ -379,6 +406,10 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_NAME` | `CoED` | Name shown in the console. |
 | `COED_DATA` | `/cache/coed` | Accounts and session key. |
 | `COED_UPDATE_CHECK` | `1` | `0`: never ask GitHub about new versions. |
+| `COED_AUTO_CONVERT` | `1` | `0`: do not turn DOS-order `.dsk` / `.do` holding ProDOS into `.po` by themselves. |
+| `COED_VERSIONS` | `7` | Versions kept per disk before the card's first write of the day. `0`: none. |
+| `COED_IMPORT_MAX_MB` | `200` | Largest file *From the web* accepts. |
+| `COED_IMPORT_LAN` | | `1`: also allow imports from addresses on your own network. |
 | `COED_OWNER` | | `uid:gid` given to files CoED creates. |
 | `TZ` | | Time zone for the log. |
 
@@ -390,6 +421,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * Every action goes through ACIM's own objects: `Library.set_writable`, `HubConfig`, `LocalCatalog.start/stop/remove`, `rescan`… so CoED can never disagree with ACIM.
 * CoED adds what ACIM does not have: a ProDOS reader and formatter (`coed/prodos.py`), uploads, trash, snapshots, accounts (`coed/auth.py`), and a JSON API used by the page.
 * The page is plain HTML, CSS and JavaScript with no external resource: it works with no internet access. Super Hi-Res pictures and PCM audio are decoded in the browser.
+* `coed/extras.py` holds what came in 1.3: DOS-order detection and conversion, imports from the web, versions (hooked just before ACIM handles a card's PUT), the *Now on the IIGS* list, and disk cards (notes, favorites and screenshots in `cache/coed/disks.json` and `cache/coed/shots/`).
 * The pixel font is built by `tools/mkfont.py` from the Adafruit GFX classic 5×7 glyphs, with French accents.
 * Standard library only on the Python side (ACIM's converters need ffmpeg, Pillow and numpy, installed by the Dockerfile).
 

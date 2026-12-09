@@ -24,12 +24,13 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import auth
+import extras
 import prodos
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.2"
+VERSION = "1.3"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -98,6 +99,8 @@ def hook_handler():
                         c["reads"] += 1
             except Exception:
                 pass
+            if name == "do_PUT":
+                extras.before_card_write(self)
             return orig(self)
         setattr(H, name, method)
     wrap("do_GET")
@@ -129,6 +132,15 @@ EN = [
     ("nom de compte", "account name: up to 32 characters, no spaces"), ("mot de passe : 6", "password: 6 characters minimum"),
     ("rôle", "role"), ("dernier admin", "the last admin account cannot be removed or demoted"),
     ("requête refusée", "request refused"), ("ACIM démarre", "ACIM is starting"),
+    ("pas un volume ProDOS : conversion", "not a ProDOS volume: cannot convert"),
+    ("adresse http", "http:// or https:// addresses only"), ("adresse du réseau local", "local network addresses are refused"),
+    ("redirection refusée", "redirect refused"),
+    ("archive ShrinkIt", "ShrinkIt archive: open it with CiderPress II, then import the .po"),
+    ("type de fichier non pris en charge", "file type not supported"), ("fichier trop gros", "file too big"),
+    ("archive .gz sans", "a .gz archive without a disk image"), ("aucune image disque dans ce zip", "no disk image in this zip"),
+    ("version introuvable", "version not found"), ("versions désactivées", "versions are turned off (COED_VERSIONS=0)"),
+    ("hors de votre dossier", "outside your folder"), ("image trop grosse", "picture too big"),
+    ("image illisible", "unreadable picture"), ("PNG seulement", "PNG only"), ("pas de capture", "no screenshot"),
 ]
 
 
@@ -362,7 +374,8 @@ def library_view():
                           "bytes": i.bytes, "blocks": i.blocks, "boot": i.bootable,
                           "volume": i.volume or volume_name(i.path, mt), "mtime": mt,
                           "ext": os.path.splitext(i.file_name)[1][1:].lower(),
-                          "read": now - L.last_read.get(rel, 0), "write": now - L.last_write.get(rel, 0)})
+                          "read": now - L.last_read.get(rel, 0), "write": now - L.last_write.get(rel, 0),
+                          "flags": extras.flags(rel, REQ.user)})
         tracks = []
         for kind, cat in (("audio", L.audio), ("picture", L.pictures)):
             for t in cat.tracks:
@@ -408,7 +421,8 @@ def library_view():
             sz = os.path.getsize(f.path)
         except OSError:
             sz = 0
-        others.append({"rel": rel, "folder": f.folder, "file": f.name, "bytes": sz, "why": why})
+        others.append({"rel": rel, "folder": f.folder, "file": f.name, "bytes": sz, "why": why,
+                       "code": extras.why_code(f.path, ext)})
     # empty folders too (ACIM only lists folders with something in them)
     known = set(x["path"] for x in folders)
     for dirpath, dirnames, filenames in os.walk(L.root):
@@ -444,7 +458,9 @@ def live(since):
     cards.sort(key=lambda c: c["ago"])
     return {"seq": seq, "lines": lines[-400:], "leds": leds, "cards": cards,
             "sharing": L.sharing, "writable": L.writable, "requests": L.requests,
-            "served": L.bytes_served, "converting": L.converting, "local": local_summary()}
+            "served": L.bytes_served, "converting": L.converting, "local": local_summary(),
+            "now": extras.now_view(),
+            "jobs": [dict(j, error=english(j["error"]) if REQ.lang == "en" else j["error"]) for j in extras.jobs_view()]}
 
 
 # ------------------------------------------------------------------ trash
@@ -504,8 +520,19 @@ def unique(path):
     return "%s %d%s" % (base, n, ext)
 
 
+def home_check(path):
+    """An account with a personal folder ("home") writes only inside it."""
+    home = getattr(REQ, "home", "")
+    if not home:
+        return
+    h = lib_path(home, must_exist=False)
+    if not (path == h or path.startswith(h + os.sep)):
+        raise Bad("hors de votre dossier", 403)
+
+
 def act_new_disk(a):
     folder = lib_path(a.get("folder", ""), allow_root=True)
+    home_check(folder)
     if not os.path.isdir(folder):
         raise Bad("dossier introuvable")
     fmt = a.get("format", "po")
@@ -536,6 +563,7 @@ def act_new_disk(a):
 
 def act_mkdir(a):
     parent = lib_path(a.get("folder", ""), allow_root=True)
+    home_check(parent)
     name = clean_segment(a.get("name"), "nom de dossier")
     if not parent.startswith(lib().root) or (parent == lib().root and name == cim.FILES_SUB):
         raise Bad("nom réservé")
@@ -560,6 +588,7 @@ def act_rename(a):
         raise Bad("Un fichier porte déjà ce nom.")
     old = rel_of(p)
     os.rename(p, dest)
+    extras.moved(old, rel_of(dest))
     if os.path.isdir(dest):
         fix_categories(old, rel_of(dest))
     weblog("renamed %s -> %s" % (old, rel_of(dest)))
@@ -579,6 +608,7 @@ def act_move(a):
         raise Bad("Ce dossier contient déjà un fichier de ce nom.")
     old = rel_of(p)
     shutil.move(p, dest)
+    extras.moved(old, rel_of(dest))
     if os.path.isdir(dest):
         fix_categories(old, rel_of(dest))
     weblog("moved %s -> %s" % (old, rel_of(dest)))
@@ -612,6 +642,7 @@ def act_delete(a):
 
 def act_snapshot(a):
     p = lib_path(a.get("rel"))
+    home_check(p)
     if not os.path.isfile(p):
         raise Bad("pas un fichier")
     base, ext = os.path.splitext(os.path.basename(p))
@@ -863,10 +894,89 @@ def prodos_catalog(rel, sub):
             "entries": ents}
 
 
+def act_convert(a):
+    p = lib_path(a.get("rel"))
+    v = extras.analyze(p)
+    if v["kind"] != "prodos":
+        raise Bad("pas un volume ProDOS : conversion impossible")
+    dest = extras.convert(p)
+    rescan("web: convert")
+    return {"rel": rel_of(dest)}
+
+
+def act_import(a):
+    folder = lib_path(a.get("folder", ""), allow_root=True)
+    if not os.path.isdir(folder):
+        raise Bad("dossier introuvable")
+    home_check(folder)
+    return {"job": extras.start_import(str(a.get("url") or ""), folder, REQ.user)}
+
+
+def disk_rel(a):
+    p = lib_path(a.get("rel"))
+    if not os.path.isfile(p):
+        raise Bad("pas un fichier")
+    return p, rel_of(p)
+
+
+def act_note(a):
+    p, rel = disk_rel(a)
+    extras.set_note(rel, a.get("note"), REQ.user)
+    return {"saved": True}
+
+
+def act_fav(a):
+    p, rel = disk_rel(a)
+    return {"fav": extras.toggle_fav(rel, REQ.user)}
+
+
+def act_shot_clear(a):
+    p, rel = disk_rel(a)
+    extras.clear_shot(rel)
+    return {"cleared": True}
+
+
+def act_version_keep(a):
+    p, rel = disk_rel(a)
+    home_check(p)
+    d = extras.save_version(p, rel, force=True)
+    if not d:
+        raise Bad("versions désactivées")
+    weblog("version kept by hand: %s" % rel)
+    return {"versions": extras.list_versions(rel)}
+
+
+def act_version_restore(a):
+    p, rel = disk_rel(a)
+    extras.restore_version(rel, str(a.get("id") or ""), p)
+    rescan("web: restore")
+    return {"versions": extras.list_versions(rel)}
+
+
+def card_view(rel_in):
+    p = lib_path(rel_in)
+    rel = rel_of(p)
+    out = extras.card(rel, REQ.user)
+    out["rel"] = rel
+    out["versions"] = extras.list_versions(rel)
+    out["keep"] = extras.keep_versions()
+    out["title"] = extras.find_title(p) if os.path.splitext(p)[1][1:].lower() in cim.DISK_EXT else None
+    try:
+        with prodos.Volume(p) as v:
+            h = v.header()
+            out["volume"] = h.get("name")
+            out["total"] = h.get("total")
+            out["free"] = v.free_blocks(h)
+    except Exception:
+        pass
+    return out
+
+
 # ------------------------------------------------------------------ HTTP
 
 ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
-ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user"}   # everything else: admin
+ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user", "convert": "user", "import": "user",
+               "note": "user", "fav": "guest", "shot/clear": "user", "version/keep": "user"}   # everything else: admin
 
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
@@ -876,6 +986,8 @@ ACTIONS = {
     "category": act_category_toggle, "categories": act_categories,
     "categories/reset": act_categories_reset, "reconvert": act_reconvert,
     "local": act_local, "files/delete": act_files_delete,
+    "convert": act_convert, "import": act_import, "note": act_note, "fav": act_fav,
+    "shot/clear": act_shot_clear, "version/keep": act_version_keep, "version/restore": act_version_restore,
 }
 
 
@@ -932,7 +1044,7 @@ class Web(BaseHTTPRequestHandler):
             al = (self.headers.get("Accept-Language") or "").lower()
             lang = al.startswith("fr") and "fr" or "en"
         REQ.lang = lang
-        REQ.user, REQ.role = None, None
+        REQ.user, REQ.role, REQ.home = None, None, ""
         ip = self.client_ip()
         lan = cim.is_private_ipv4(ip) or ip == "::1" or ip.startswith("fe80")
         if not ACCOUNTS.enabled:
@@ -944,6 +1056,7 @@ class Web(BaseHTTPRequestHandler):
             name, u = ACCOUNTS.from_token(self.cookie("coed") or "")
             if u:
                 REQ.user, REQ.role = name, u.get("role", "guest")
+                REQ.home = u.get("home", "") if REQ.role == "user" else ""
             elif not public:
                 self.send(401, {"error": "connexion requise"})
                 return False
@@ -1019,7 +1132,7 @@ class Web(BaseHTTPRequestHandler):
         try:
             if path == "/api/whoami":
                 return self.send(200, {"user": REQ.user, "role": REQ.role, "accounts": ACCOUNTS.enabled,
-                                       "app": APP_NAME, "lang": REQ.lang})
+                                       "app": APP_NAME, "lang": REQ.lang, "home": getattr(REQ, "home", "")})
             if not path.startswith("/api/") and not path.startswith("/dl/"):
                 return self.static(path)
             if path == "/api/users":
@@ -1046,6 +1159,19 @@ class Web(BaseHTTPRequestHandler):
                 return self.send(200, trash_list())
             if path == "/api/catalog":
                 return self.send(200, prodos_catalog(q.get("rel", ""), q.get("dir", "")))
+            if path == "/api/card":
+                return self.send(200, card_view(q.get("rel", "")))
+            if path == "/api/shot":
+                p = lib_path(q.get("rel", ""))
+                with open(extras.shot_file(rel_of(p)), "rb") as f:
+                    return self.send(200, f.read(), "image/png")
+            if path == "/dl/version":
+                p = lib_path(q.get("rel", ""))
+                vp = extras.version_file(rel_of(p), q.get("id", ""))
+                base, ext = os.path.splitext(os.path.basename(p))
+                return self.send(200, open(vp, "rb").read(), "application/octet-stream",
+                                 [("Content-Disposition", "attachment; filename*=UTF-8''%s" % urllib.parse.quote(
+                                     "%s %s%s" % (base, os.path.splitext(q.get("id", ""))[0], ext)))])
             if path == "/api/extract":
                 p = lib_path(q.get("rel", ""))
                 with prodos.Volume(p) as v:
@@ -1117,8 +1243,17 @@ class Web(BaseHTTPRequestHandler):
                     role = a.get("role") or None
                     if who in admins and len(admins) == 1 and role and role != "admin":
                         raise Bad("dernier admin")
+                    home = a.get("home")
+                    if home is not None:
+                        home = str(home).strip().strip("/")
+                        if home:
+                            hp = lib_path(home, must_exist=False)
+                            os.makedirs(hp, exist_ok=True)
+                            own(hp)
+                            home = rel_of(hp)
+                            rescan("web: personal folder")
                     try:
-                        ACCOUNTS.set(who, a.get("password") or None, role)
+                        ACCOUNTS.set(who, a.get("password") or None, role, home)
                     except ValueError as e:
                         raise Bad({"name": "nom de compte", "password": "mot de passe : 6 caractères minimum",
                                    "role": "rôle"}[str(e)])
@@ -1150,6 +1285,13 @@ class Web(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or -1)
             if n < 0:
                 raise Bad("taille inconnue", 411)
+            if q.get("to") == "shot":
+                self.need("user")
+                if n > 12 * 1024 * 1024:
+                    raise Bad("image trop grosse")
+                p = lib_path(q.get("rel", ""))
+                extras.set_shot(rel_of(p), self.rfile.read(n))
+                return self.send(200, {"ok": True})
             name = clean_segment(q.get("name"), "nom de fichier")
             self.need(q.get("to") == "local" or q.get("replace") == "1" and "admin" or "user")
             L = lib()
@@ -1166,6 +1308,7 @@ class Web(BaseHTTPRequestHandler):
                     raise Bad(".po, .hdv ou .2mg seulement")
             else:
                 folder = lib_path(q.get("folder", ""), allow_root=True)
+                home_check(folder)
             dest = os.path.join(folder, name)
             if os.path.exists(dest) and q.get("replace") != "1":
                 raise Bad("existe", 409)
@@ -1227,6 +1370,9 @@ def start(module, port, data_dir):
     if boot and ":" in boot and not ACCOUNTS.enabled:
         n, pw = boot.split(":", 1)
         ACCOUNTS.set(n, pw, "admin")
+    extras.init(sys.modules[__name__])
+    extras.load_meta(data_dir)
+    threading.Thread(target=extras.loop, daemon=True).start()
     hook_handler()
     if os.environ.get("COED_UPDATE_CHECK", "1") != "0":
         threading.Thread(target=update_loop, daemon=True).start()

@@ -72,7 +72,7 @@ class Accounts(object):
         h = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), bytes.fromhex(salt), n).hex()
         return "pbkdf2$%d$%s$%s" % (n, salt, h)
 
-    def set(self, name, pw=None, role=None):
+    def set(self, name, pw=None, role=None, home=None):
         name = name.strip()
         if not name or len(name) > 32 or any(c in name for c in ":|/\\ \t"):
             raise ValueError("name")
@@ -87,6 +87,11 @@ class Accounts(object):
                 if role not in ROLES:
                     raise ValueError("role")
                 u["role"] = role
+            if home is not None:
+                if home:
+                    u["home"] = home
+                else:
+                    u.pop("home", None)
             if "pw" not in u:
                 raise ValueError("password")
             u.setdefault("role", "guest")
@@ -158,5 +163,6 @@ class Accounts(object):
         return name, u
 
     def listing(self):
-        return [{"name": n, "role": u.get("role"), "created": u.get("created"), "last": u.get("last")}
+        return [{"name": n, "role": u.get("role"), "created": u.get("created"), "last": u.get("last"),
+                 "home": u.get("home", "")}
                 for n, u in sorted(self.users.items(), key=lambda x: x[0].lower())]
