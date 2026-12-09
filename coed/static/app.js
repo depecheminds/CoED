@@ -154,7 +154,7 @@ setInterval(tick, 1000); setTimeout(tick, 50);
 /* ------------------------------------------------------------ tabs */
 function tabs() {
   const t = [["lib", T("Disques","Disks")], ["cat", T("Catégories ][","Categories ][")], ["media", T("Sons & Images","Sound & Pictures")],
-    ["files", "files/"], ["local", T("Catalogue Local","Catalog Local")], ["log", T("Journal","Log")], ["card", T("Carte CoGS","CoGS card")]];
+    ["files", "files/"], ["local", T("Catalogue Local","Catalog Local")], ["asi", "Asimov"], ["log", T("Journal","Log")], ["card", T("Carte CoGS","CoGS card")]];
   if (can("admin") && ME.accounts !== undefined) t.push(["users", T("Comptes","Accounts")]);
   t.push(["help", T("Aide","Help")]);
   return t;
@@ -177,6 +177,7 @@ async function show() {
     else if (TAB === "media") await showMedia();
     else if (TAB === "files") await showFiles();
     else if (TAB === "local") await showLocal();
+    else if (TAB === "asi") await showAsimov();
     else if (TAB === "log") showLog();
     else if (TAB === "card") showCard();
     else if (TAB === "users") await showUsers();
@@ -893,6 +894,67 @@ function paintLocalRows() {
   $$("#lT [data-rs]").forEach(b => b.onclick = async () => { if (await confirmBox(T("Réinitialiser ?", "Reset?"), T(`<p>« ${esc(b.dataset.rs)} » sera remplacée par une copie neuve d'a2cogs. Ce que vous y avez écrit sera perdu.</p>`, `<p>“${esc(b.dataset.rs)}” will be replaced by a fresh copy from a2cogs. What you wrote to it will be lost.</p>`), T("Réinitialiser", "Reset"))) act("local", {what: "reset", file: b.dataset.rs}, "OK"); });
   $("#lP").innerHTML = pages > 1 ? `<button class="btn" id="lPrev" ${LPAGE ? "" : "disabled"}>◄</button> ${LPAGE + 1} / ${pages} <button class="btn" id="lNext" ${LPAGE < pages - 1 ? "" : "disabled"}>►</button>` : "";
   if (pages > 1) { $("#lPrev").onclick = () => { LPAGE--; paintLocalRows(); }; $("#lNext").onclick = () => { LPAGE++; paintLocalRows(); }; }
+}
+
+/* ============================================================ ASIMOV */
+/* The whole Asimov archive as one list, like the Catalog Local: CoED walks
+   its folders once a week and keeps the list on the NAS. */
+let AQ = "", AM = "", AC = "", AF = "", APAGE = 0, ADEST = null, ATIMER = null;
+const AFIT = () => ({ok: ["✓", T("La carte la monte telle quelle", "The card mounts it as is")],
+                     maybe: ["~", T("Utilisable si c'est du ProDOS : CoED convertit le .dsk / .do, ouvre le .zip / .gz", "Usable if it holds ProDOS: CoED converts the .dsk / .do, unpacks the .zip / .gz")],
+                     no: ["✗", T("Pas pour la carte (.shk, .nib, .woz…) : ▶ Essayer ou CiderPress II", "Not for the card (.shk, .nib, .woz…): ▶ Try or CiderPress II")]});
+async function showAsimov() {
+  if (!LIB) await loadLib();
+  if (ADEST === null) ADEST = ME.home || (LIB.folders.find(f => f.path === "Imports") ? "Imports" : "");
+  $("#main").innerHTML = win("w-asi", T("Asimov : la grande archive Apple II", "Asimov: the big Apple II archive"), `
+    ${tip(`<b>Asimov</b> (ftp.apple.asimov.net, miroir mirrors.apple2.org.za) garde des dizaines de milliers d'images disque Apple II. Il n'a pas de catalogue : CoED parcourt ses dossiers une fois (≈ 20 à 40 minutes, sans le surcharger), garde la liste sur le NAS (quelques Mo, pas les disques) et la rafraîchit chaque semaine. Cherchez, filtrez, puis <b>Importer</b> : le NAS télécharge le fichier dans le dossier choisi, comme « Depuis le web ». Colonne <b>Carte</b> : ✓ la carte le monte tel quel (.po, .2mg, .hdv) ; ~ utilisable si c'est du ProDOS (CoED convertit les .dsk / .do et ouvre les .zip) ; ✗ pas pour la carte (.shk, .nib, .woz), mais ▶ Essayer peut souvent le lancer.`,
+          `<b>Asimov</b> (ftp.apple.asimov.net, mirror mirrors.apple2.org.za) holds tens of thousands of Apple II disk images. It has no catalog: CoED walks its folders once (≈ 20 to 40 minutes, gently), keeps the list on the NAS (a few MB, not the disks) and refreshes it every week. Search, filter, then <b>Import</b>: the NAS downloads the file into the folder you pick, like “From the web”. <b>Card</b> column: ✓ the card mounts it as is (.po, .2mg, .hdv); ~ usable if it holds ProDOS (CoED converts .dsk / .do and unpacks .zip); ✗ not for the card (.shk, .nib, .woz), though ▶ Try can often run it.`)}
+    <div id="asiSum"></div>
+    <div class="toolbar">
+      <input type="text" id="aQ" placeholder="${T("Rechercher (ex. : lode runner)", "Search (e.g. lode runner)")}" value="${esc(AQ)}" style="width:220px">
+      <select id="aM"><option value="">${T("Toutes machines", "All machines")}</option><option value="gs" ${AM === "gs" ? "selected" : ""}>IIGS</option><option value="8" ${AM === "8" ? "selected" : ""}>8-bit</option></select>
+      <select id="aC"><option value="">${T("Tous dossiers", "All folders")}</option></select>
+      <select id="aF"><option value="">${T("Tous formats", "All formats")}</option>${Object.entries(AFIT()).map(([k, v]) => `<option value="${k}" ${AF === k ? "selected" : ""}>${v[0]} ${esc(v[1].split(/[:(]/)[0])}</option>`).join("")}</select>
+      <span class="mute" id="aN"></span>
+      <span class="spacer"></span>
+      <label class="needs-user">${T("Importer dans", "Import into")} <select id="aD">${folderOptions(ADEST)}</select></label>
+    </div>
+    <div class="listwrap"><table class="list" id="aT"></table></div><div class="pager" id="aP"></div>`);
+  let deb = null;
+  $("#aQ").oninput = e => { AQ = e.target.value; APAGE = 0; clearTimeout(deb); deb = setTimeout(paintAsimov, 250); };
+  $("#aM").onchange = e => { AM = e.target.value; APAGE = 0; paintAsimov(); };
+  $("#aC").onchange = e => { AC = e.target.value; APAGE = 0; paintAsimov(); };
+  $("#aF").onchange = e => { AF = e.target.value; APAGE = 0; paintAsimov(); };
+  $("#aD").onchange = e => { ADEST = e.target.value; };
+  await paintAsimov();
+}
+async function paintAsimov() {
+  if (TAB !== "asi" || !$("#aT")) return;
+  let A;
+  try { A = await api(`/api/asimov?q=${encodeURIComponent(AQ)}&m=${AM}&cat=${encodeURIComponent(AC)}&fit=${AF}&page=${APAGE}`); } catch (e) { $("#asiSum").textContent = e.message; return; }
+  const j = A.job || {};
+  $("#asiSum").innerHTML = (A.count ? T(`<b>${A.count}</b> fichiers dans <b>${A.dirs}</b> dossiers · liste du ${dt(A.built)}`, `<b>${A.count}</b> files in <b>${A.dirs}</b> folders · list of ${dt(A.built)}`)
+      : `<span class="mute">${T("La liste n'est pas encore faite sur ce NAS.", "The list is not built on this NAS yet.")}</span>`) +
+    (j.on ? ` · <b class="warnc">${T(`Parcours en cours : ${j.dirs} dossiers, ${j.files} fichiers`, `Walking: ${j.dirs} folders, ${j.files} files`)}</b> <span class="mute">${esc(j.current || "")}</span>`
+          : ` <button class="btn needs-admin" id="aBuild">${A.count ? T("Rafraîchir maintenant", "Refresh now") : T("Construire la liste (≈ 30 min)", "Build the list (≈ 30 min)")}</button>`) +
+    (j.error ? `<br><span class="mute">${T("Dernier souci : ", "Last hiccup: ")}${esc(j.error)}</span>` : "");
+  if ($("#aBuild")) $("#aBuild").onclick = async () => { await act("asimov/build", {}); paintAsimov(); };
+  clearTimeout(ATIMER); if (j.on) ATIMER = setTimeout(paintAsimov, 3000);
+  const sel = $("#aC");
+  if (sel.options.length <= 1 && A.cats.length) sel.innerHTML += A.cats.map(([c, n]) => `<option value="${esc(c)}" ${c === AC ? "selected" : ""}>${esc(c || "/")} (${n})</option>`).join("");
+  $("#aN").textContent = A.total + T(" fichier(s)", " file(s)");
+  const F = AFIT(), pages = Math.max(1, Math.ceil(A.total / A.per));
+  $("#aT").innerHTML = `<tr><th>${T("Nom", "Name")}</th><th>Machine</th><th>${T("Dossier Asimov", "Asimov folder")}</th><th class="num">${T("Taille", "Size")}</th><th>${T("Carte", "Card")}</th><th></th></tr>` +
+    A.rows.map((r, i) => `<tr class="row${r.fit === "no" ? " skip" : ""}"><td>${esc(r.n)}</td><td class="nowrap">${r.m === "gs" ? "IIGS" : "8-bit"}</td><td class="mute">${esc(r.f)}</td><td class="num">${r.s ? mb(r.s) : ""}</td>
+      <td title="${esc(F[r.fit][1])}">${F[r.fit][0]}</td><td class="nowrap"><button class="btn needs-user" data-ai="${i}">${T("Importer", "Import")}</button></td></tr>`).join("") +
+    (A.count && !A.rows.length ? `<tr><td colspan="6" class="mute">${T("Rien ne correspond.", "Nothing matches.")}</td></tr>` : "");
+  $$("#aT [data-ai]").forEach(b => b.onclick = async () => {
+    const r = A.rows[+b.dataset.ai];
+    const res = await act("import", {url: r.url, folder: ADEST || ""}, T(`Téléchargement de ${r.n} lancé : suivez-le dans l'onglet Disques.`, `Download of ${r.n} started: follow it in the Disks tab.`));
+    JOBS = [res.job].concat(JOBS); b.textContent = "✓"; b.disabled = true;
+  });
+  $("#aP").innerHTML = pages > 1 ? `<button class="btn" id="aPrev" ${APAGE ? "" : "disabled"}>◄</button> ${APAGE + 1} / ${pages} <button class="btn" id="aNext" ${APAGE < pages - 1 ? "" : "disabled"}>►</button>` : "";
+  if (pages > 1) { $("#aPrev").onclick = () => { APAGE--; paintAsimov(); }; $("#aNext").onclick = () => { APAGE++; paintAsimov(); }; }
 }
 
 /* ============================================================ LOG */

@@ -182,7 +182,7 @@ DSM **construit l'image** (une à trois minutes la première fois : Python, ffmp
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.5.0: control panel on http://192.168.x.x:8272/
+CoED 1.6.0: control panel on http://192.168.x.x:8272/
 ```
 
 Ouvrez **`http://IP-du-NAS:8272/`** dans un navigateur. CoED est là. 🎉
@@ -258,6 +258,10 @@ CoED a aussi une mise en page faite pour les écrans tactiles. Rien à installer
 **▶ Essayer.** Sur un disque (ou un `.dsk` que la carte ne peut pas lire), **▶ Essayer** ouvre un nouvel onglet avec **apple2js**, un émulateur d'Apple //e écrit en JavaScript par Will Scullin (licence MIT), le disque dans le lecteur 1 (disques de 140 Ko) ou sur le port disque dur (800 Ko et plus). Il est construit dans l'image Docker à partir d'une version épinglée, donc il marche sans internet une fois construit. Le disque est copié dans la mémoire du navigateur : ce que vous sauvegardez dans l'émulateur reste dans l'onglet et ne touche jamais le NAS. Si l'émulateur n'a pas pu être construit (pas de réseau pendant la construction), CoED marche normalement et le bouton n'apparaît simplement pas. Pour construire sans l'émulateur : argument de construction `COED_EMU=0`.
 
 **Asimov….** Ouvre Asimov (mirrors.apple2.org.za), la plus grande archive Apple II, dans CoED : raccourcis en haut (*Tout*, *Jeux*, *IIGS*, *Éducatif*, *Utilitaires*, *En français*), ▸ pour ouvrir un dossier, ▲ pour remonter, cochez des fichiers, **Importer la sélection**. CoED se souvient d'où vous étiez. Les fichiers inutilisables par la carte (`.shk`, `.nib`, texte…) sont grisés. Coller n'importe quel lien de dossier (Asimov, archive.org, un simple dossier web) dans **Depuis le web…** ouvre le même sélecteur.
+
+**L'onglet Asimov (1.6).** La même archive en une seule liste, comme le Catalogue Local : nom, machine (IIGS ou 8-bit, d'après le dossier Asimov), dossier Asimov, taille, et une colonne **Carte** qui dit clairement ce que la carte peut faire de chaque fichier : **✓** monté tel quel (`.po`, `.2mg`, `.hdv`), **~** utilisable si c'est du ProDOS (CoED convertit les `.dsk` / `.do` et ouvre les `.zip` / `.gz`), **✗** pas pour la carte (`.shk`, `.nib`, `.woz` ; ▶ Essayer sait souvent les lancer). Cherchez, filtrez par machine, dossier et format, choisissez le dossier de destination, **Importer**. Asimov n'a pas de fichier catalogue, donc CoED construit la liste lui-même : un admin clique une fois **Construire la liste** ; CoED parcourt les dossiers en douceur (une page à la fois avec une pause, 20 à 40 minutes environ), garde la liste dans `cache/coed/asimov.json` (quelques Mo, jamais les disques) et recommence chaque semaine.
+
+<p align="center"><img src="docs/screenshots/fr-8-asimovlist.png" width="80%" alt="Asimov"></p>
 
 **Ranger….** Pour les disques du dossier où vous êtes, CoED propose une destination : le dossier Asimov d'où chacun vient (`/images/games/` donne *Jeux*), sinon des mots de son nom. Les dossiers que vous avez déjà passent avant (*Games* plutôt qu'un nouveau *Jeux*). Changez une ligne, ou laissez *(laisser ici)* ; **Ranger** crée les dossiers manquants et déplace les disques, avec leurs notes, favoris et versions. Sur l'Apple II, un disque déplacé se reprend dans *Your source* (Récents garde l'ancien chemin).
 
@@ -443,6 +447,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_IMPORT_MAX_MB` | `200` | Taille maximale d'un fichier *Depuis le web*. |
 | `COED_EMU` (argument de construction) | `1` | `0` : construire l'image sans l'émulateur ▶ Essayer. |
 | `COED_IMPORT_LAN` | | `1` : autoriser aussi les imports depuis des adresses de votre propre réseau. |
+| `COED_ASIMOV_URL` | miroir Asimov | Où l'onglet Asimov se promène (`…/images/`). `COED_ASIMOV_REFRESH=0` : pas de parcours hebdomadaire. |
 | `COED_OWNER` | | `uid:gid` donné aux fichiers créés par CoED. |
 | `TZ` | | Fuseau horaire du journal. |
 

@@ -26,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import auth
 import extras
 import watch
+import asimov
 import prodos
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,7 +34,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -1001,6 +1002,11 @@ def act_watch_check(a):
     return watch.view()
 
 
+def act_asimov_build(a):
+    asimov.start()
+    return {"job": dict(asimov.JOB)}
+
+
 def act_shot_clear(a):
     p, rel = disk_rel(a)
     extras.clear_shot(rel)
@@ -1060,7 +1066,7 @@ ACTIONS = {
     "categories/reset": act_categories_reset, "reconvert": act_reconvert,
     "local": act_local, "files/delete": act_files_delete,
     "convert": act_convert, "import": act_import, "import/peek": act_import_peek, "note": act_note, "fav": act_fav,
-    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "watch/check": act_watch_check, "version/keep": act_version_keep, "version/restore": act_version_restore,
+    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "watch/check": act_watch_check, "asimov/build": act_asimov_build, "version/keep": act_version_keep, "version/restore": act_version_restore,
 }
 
 
@@ -1250,6 +1256,8 @@ class Web(BaseHTTPRequestHandler):
                 return self.send(200, trash_list())
             if path == "/api/catalog":
                 return self.send(200, prodos_catalog(q.get("rel", ""), q.get("dir", "")))
+            if path == "/api/asimov":
+                return self.send(200, asimov.view(q.get("q", ""), q.get("cat", ""), q.get("m", ""), q.get("fit", ""), q.get("page") or 0))
             if path == "/api/card":
                 return self.send(200, card_view(q.get("rel", "")))
             if path == "/api/shot":
@@ -1470,6 +1478,8 @@ def start(module, port, data_dir):
     extras.load_meta(data_dir)
     threading.Thread(target=extras.loop, daemon=True).start()
     watch.init(sys.modules[__name__], data_dir)
+    asimov.init(sys.modules[__name__], extras, data_dir)
+    threading.Thread(target=asimov.loop, daemon=True).start()
     threading.Thread(target=watch.loop, daemon=True).start()
     hook_handler()
     if os.environ.get("COED_UPDATE_CHECK", "1") != "0":
