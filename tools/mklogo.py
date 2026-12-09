@@ -2,8 +2,8 @@
 """The "ED family" logo generator.
 
 Every app of the family shares one mark: an Applesoft prompt "]", a short
-prefix in plain phosphor pixels, the two letters "ED" filled with the six
-period stripes, and a block cursor. Only the prefix changes:
+prefix in plain pixels, the two letters "ED" (same size) filled with the
+six period stripes, and a block cursor. Only the prefix changes:
 
     ]CoED█      ]XyED█      ]PrintED█
 
@@ -58,10 +58,11 @@ def text_pixels(glyphs, s, scale=1):
     return out, width
 
 
-def layout(glyphs, prefix, style="big"):
-    """The mark as colored cells on a grid. Prompt and prefix are 2x
-    (14 rows), ED is 4x (28 rows), bottoms aligned; the six stripes run
-    across ED in horizontal bands. Returns cells, w, h."""
+def layout(glyphs, prefix, style="even"):
+    """The mark as colored cells on a grid, every character at 2x (14 rows).
+    style "even" (the family style): the six stripes run across ED in
+    horizontal bands. "cursor": ED plain, stripes in the cursor only.
+    "big": ED at 4x (28 rows). Returns cells, w, h."""
     cells = []
     small, big = 2, (4 if style == "big" else 2)
     h = 7 * big
@@ -98,7 +99,8 @@ def signed(glyphs, cells, w, h, text=SIGNATURE):
 
 
 def icon_layout(glyphs):
-    """Square icon on a 32x32 grid: ED at 2x in stripes, a cursor bar under it."""
+    """Square icon on a 32x32 grid: ED at 2x in the six stripes, and a
+    cursor bar under it."""
     cells = []
     p, pw = text_pixels(glyphs, "ED", 2)
     ox, oy = (32 - pw) // 2, 6
@@ -210,7 +212,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--prefix", default="Co")
     ap.add_argument("--out", default=os.path.join(HERE, "..", "docs", "brand"))
-    ap.add_argument("--style", default="big", choices=("even", "cursor", "big"),
+    ap.add_argument("--style", default="even", choices=("even", "cursor", "big"),
                     help="even: one size, ED in stripes; cursor: stripes on the cursor only; big: ED twice as tall")
     ap.add_argument("--glyphs", default=os.path.join(HERE, "glcdfont.c"))
     a = ap.parse_args()

@@ -192,7 +192,7 @@ dl.faq dd { margin:2px 0 0 18px; max-width:1000px; }
 table.list td, table.list th { padding-left:4px; padding-right:4px; }
 
 /* ============ ED family mark and signature (docs/BRAND.md) ============ */
-#menubar .logo svg { display:block; height:24px; width:auto; flex:none; }
+#menubar .logo svg { display:block; height:21px; width:auto; flex:none; }
 #menubar .logo:has(svg) { padding:3px 10px; display:flex; align-items:center; }
 body.t8 #menubar .logo svg path { fill:#000; }
 body.tgs #menubar .logo:has(svg) { background:none; color:#000; }

@@ -25,9 +25,11 @@
 |:--|:--|:--|
 | `]` | the Applesoft BASIC prompt: "the machine is ready" | 2× pixels, plain ink |
 | `Co` | the app's own prefix (the only part that changes) | 2× pixels, plain ink |
-| `ED` | the family, the author's initials | 4× pixels, filled with the six period stripes |
+| `ED` | the family, the author's initials | 2× pixels too, filled with the six period stripes |
 | `█` | the blinking block cursor of the Apple II | size of a 2× character cell |
 | `by Emmanuel D.` | the signature | 1× pixels, grey, small, bottom right |
+
+The whole name is **one size**: the family shows through its colors, not by shouting. (`mklogo.py --style big` and `--style cursor` exist for experiments, but `even` is the family style.)
 
 Everything is drawn on a pixel grid with the 5×7 font. No curves, no gradients, no anti-aliasing. The mark evokes the late-1970s/80s home computers without copying anyone's logo: there is **no apple shape**, no Apple trademark, and the stripes fill our own letters.
 
@@ -112,7 +114,7 @@ Each app offers the same two looks, switched by clicking the logo or the **IIGS 
 
 | Component | 8-bit look (`body.t8`) | IIGS look (`body.tgs`) |
 |:--|:--|:--|
-| Menu bar `#menubar` | phosphor on black, logo at left (`mark.svg`, 24 px high, ink on the phosphor bar) | white bar, black line under it, logo in stripes |
+| Menu bar `#menubar` | phosphor on black, logo at left (`mark.svg`, 21 px high, ink on the phosphor bar) | white bar, black line under it, logo in stripes |
 | Window `.win` + `.title` | phosphor frame, inverse UPPERCASE title | white window, hard black shadow, striped title bar, close box `.box` |
 | Button `button.btn` | `<LIKE THIS>` in uppercase, inverse on hover | rounded white button, black when pressed |
 | Tip `.tip` | phosphor bar on the left | pale yellow note with a black frame |
