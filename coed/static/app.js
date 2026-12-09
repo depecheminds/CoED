@@ -982,8 +982,8 @@ async function paintAsimov() {
   if (sel.options.length <= 1 && A.cats.length) sel.innerHTML += A.cats.map(([c, n]) => `<option value="${esc(c)}" ${c === AC ? "selected" : ""}>${esc(c || "/")} (${n})</option>`).join("");
   $("#aN").textContent = A.total + T(" fichier(s)", " file(s)");
   const F = AFIT(), pages = Math.max(1, Math.ceil(A.total / A.per));
-  $("#aT").innerHTML = `<tr><th>${T("Nom", "Name")}</th><th>Machine</th><th>${T("Dossier Asimov", "Asimov folder")}</th><th class="num">${T("Taille", "Size")}</th><th>${T("Carte", "Card")}</th><th></th></tr>` +
-    A.rows.map((r, i) => `<tr class="row${r.fit === "no" ? " skip" : ""}"><td>${esc(r.n)}</td><td class="nowrap">${r.m === "gs" ? "IIGS" : "8-bit"}</td><td class="mute">${esc(r.f)}</td><td class="num">${r.s ? mb(r.s) : ""}</td>
+  $("#aT").innerHTML = `<colgroup><col><col class="c-m"><col class="c-f"><col class="c-s"><col class="c-c"><col class="c-i"></colgroup><tr><th>${T("Nom", "Name")}</th><th>Machine</th><th>${T("Dossier Asimov", "Asimov folder")}</th><th class="num">${T("Taille", "Size")}</th><th>${T("Carte", "Card")}</th><th></th></tr>` +
+    A.rows.map((r, i) => `<tr class="row${r.fit === "no" ? " skip" : ""}"><td>${esc(r.n)}</td><td class="nowrap">${r.m === "gs" ? "IIGS" : "8-bit"}</td><td class="mute apath">${esc(r.f)}</td><td class="num">${r.s ? mb(r.s) : ""}</td>
       <td title="${esc(F[r.fit][1])}">${F[r.fit][0]}</td><td class="nowrap"><button class="btn needs-user" data-ai="${i}">${T("Importer", "Import")}</button></td></tr>`).join("") +
     (A.count && !A.rows.length ? `<tr><td colspan="6" class="mute">${T("Rien ne correspond.", "Nothing matches.")}</td></tr>` : "");
   $$("#aT [data-ai]").forEach(b => b.onclick = async () => {

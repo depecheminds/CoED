@@ -399,3 +399,12 @@ body.t8 .mosaic .tile .noart { border:1px dashed var(--fg); }
 body.tgs .mosaic .tile.sel { border-color:#000; background:#000; color:#fff; }
 body.tgs .mosaic .tile .noart { border:1px solid #000; background:#eee; }
 @media (max-width:640px) { .mosaic { grid-template-columns:repeat(2, 1fr); gap:8px; } }
+
+/* Asimov list: long names and folder paths wrap; Card and Import stay in view */
+#w-asi #aT td { overflow-wrap:anywhere; }
+#w-asi #aT td.apath { word-break:break-all; }
+@media (min-width: 901px) {
+  #w-asi #aT { table-layout:fixed; }
+  #w-asi col.c-m { width:7em; } #w-asi col.c-f { width:30%; } #w-asi col.c-s { width:7em; }
+  #w-asi col.c-c { width:4.5em; } #w-asi col.c-i { width:9em; }
+}
