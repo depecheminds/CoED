@@ -1786,7 +1786,10 @@ async function paintDaily() {
   $("#dCard").onclick = () => diskCard(x);
   if ($("#dTry")) $("#dTry").onclick = () => tryDisk(x);
   $("#dNext").onclick = () => playNext(x.rel, x.name);
-  $("#dOther").onclick = async () => { await api("/api/daily/next", {}).catch(() => {}); paintDaily(); };
+  $("#dOther").onclick = async () => {
+    if ((d.pool || 0) <= 1) { toast(T("C'est le seul disque démarrable de ta bibliothèque : ajoute-en d'autres (Archives, Importer) pour que « Un autre » ait du choix.", "This is the only bootable disk in your library: add more (Archives, Import) so “Another” has a choice.")); return; }
+    await api("/api/daily/next", {}).catch(() => {}); paintDaily();
+  };
   $("#dHide").onclick = () => { localStorage.coedDailyHide = day; box.innerHTML = ""; };
 }
 

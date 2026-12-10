@@ -80,19 +80,21 @@ def daily():
     day = datetime.date.today().isoformat()
     imgs = _images()
     meta = X.META
-    pool = [r for r, i in imgs.items() if i.bootable and not meta.get(r, {}).get("plays")]
-    fresh = True
-    if not pool:
-        fresh = False
-        pool = sorted((r for r, i in imgs.items() if i.bootable), key=lambda r: meta.get(r, {}).get("plays", 0))[:20]
-    if not pool:
+    boot = [r for r, i in imgs.items() if i.bootable]
+    if not boot:
         return None
-    order = sorted(pool, key=lambda r: hashlib.sha1((day + r).encode()).hexdigest())
+    key = lambda r: hashlib.sha1((day + r).encode()).hexdigest()
+    never = sorted((r for r in boot if not meta.get(r, {}).get("plays")), key=key)
+    # never started first; "Another" then goes on with the least played ones
+    rest = sorted((r for r in boot if r not in never), key=lambda r: (meta.get(r, {}).get("plays", 0), key(r)))[:20]
+    order = never + rest
     n = D["skip"].get(day, 0) % len(order)
     rel = order[n]
+    fresh = rel in never
+    pool = order
     i = imgs[rel]
     return {"rel": rel, "name": i.display, "folder": i.folder, "day": day, "fresh": fresh,
-            "pool": len(pool), "cov": bool(covers.STATE.get(rel, {}).get("file")),
+            "pool": len(pool), "boot": len(boot), "cov": bool(covers.STATE.get(rel, {}).get("file")),
             "info": info(rel)}
 
 
