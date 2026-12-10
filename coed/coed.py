@@ -36,13 +36,14 @@ import wishes
 import more
 import bdx
 import selfupdate
+import sources
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.12.1"
+VERSION = "1.13.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -1044,10 +1045,29 @@ def act_watch_check(a):
     return watch.view()
 
 
+def archive(key):
+    """The Archives tab's sources, by the key the page sends."""
+    return {"bdx": bdx, "w2gs": sources.W2GS_S, "a2doc": sources.A2DOC_S}.get(key or "", asimov)
+
+
 def act_asimov_build(a):
-    src = bdx if a.get("src") == "bdx" else asimov
+    src = archive(a.get("src"))
     src.start()
     return {"job": dict(src.JOB)}
+
+
+def act_cover_w2gs(a):
+    """The box scan from What is the 2gs? becomes the disk card's picture."""
+    _, rel = disk_rel(a)
+    it = more.w2gs_item(rel)
+    if not it or not it.get("cov") or not it["cov"].startswith(sources.W2GS_S.root):
+        raise Bad("introuvable")
+    try:
+        data = more._fetch(it["cov"])
+    except Exception as e:
+        raise Bad("What is the 2gs? ne répond pas : %s" % e)
+    extras.set_shot(rel, data)
+    return {}
 
 
 def _disk_names(p, rel):
@@ -1115,6 +1135,8 @@ def card_view(rel_in):
     out["manual_kept"] = bool(more.manual_path(rel))
     out["docs"] = {"built": more.DOCS.get("built", 0), "on": more.DOCS_JOB["on"], "n": len(more.DOCS.get("items") or [])}
     out["next"] = any(n["rel"] == rel for n in more.D["next"])
+    w = more.w2gs_item(rel)
+    out["w2gs"] = {"page": w["page"], "cov": bool(w.get("cov"))} if w else None
     is_disk = os.path.splitext(p)[1][1:].lower() in cim.DISK_EXT
     out["titles"] = extras.find_titles(p) if is_disk else []
     out["title"] = extras.find_title(p, rel) if is_disk else None
@@ -1397,7 +1419,7 @@ def act_update_rollback(a):
 
 ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
 ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user", "convert": "user", "import": "user", "import/peek": "user",
-               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "cover/iigs": "user", "tidy/plan": "user", "tidy": "user", "compile/plan": "user", "dupes": "user", "wish/list": "guest", "wish/add": "user", "wish/del": "user", "wish/seen": "user", "compile": "user", "version/keep": "user",
+               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "cover/iigs": "user", "cover/w2gs": "user", "tidy/plan": "user", "tidy": "user", "compile/plan": "user", "dupes": "user", "wish/list": "guest", "wish/add": "user", "wish/del": "user", "wish/seen": "user", "compile": "user", "version/keep": "user",
                "daily": "guest", "daily/next": "guest", "info/set": "user", "manuals": "guest", "manual/keep": "user",
                "manual/forget": "user", "capture/del": "user", "capture/use": "user", "next/list": "guest",
                "next/add": "user", "next/del": "user", "music": "guest", "playlist/save": "user",
@@ -1418,7 +1440,7 @@ ACTIONS = {
     "capture/use": act_capture_use, "next/list": act_next_list, "next/add": act_next_add, "next/del": act_next_del,
     "music": act_music, "playlist/save": act_playlist_save, "playlist/del": act_playlist_del,
     "stations/save": act_stations_save, "wall": act_wall, "card/name": act_card_name,
-    "update/check": act_update_check, "update/install": act_update_install, "update/rollback": act_update_rollback,
+    "cover/w2gs": act_cover_w2gs, "update/check": act_update_check, "update/install": act_update_install, "update/rollback": act_update_rollback,
 }
 
 
@@ -1613,7 +1635,7 @@ class Web(BaseHTTPRequestHandler):
             if path == "/api/catalog":
                 return self.send(200, prodos_catalog(q.get("rel", ""), q.get("dir", "")))
             if path == "/api/asimov":
-                src = bdx if q.get("src") == "bdx" else asimov
+                src = archive(q.get("src"))
                 return self.send(200, src.view(q.get("q", ""), q.get("cat", ""), q.get("m", ""), q.get("fit", ""), q.get("page") or 0))
             if path == "/api/cover":
                 p = covers.cached(rel_of(lib_path(q.get("rel", ""))))
@@ -1880,6 +1902,8 @@ def start(module, port, data_dir):
     threading.Thread(target=more.loop, daemon=True).start()
     bdx.init(sys.modules[__name__], data_dir)
     selfupdate.init(sys.modules[__name__], data_dir)
+    sources.init(sys.modules[__name__], data_dir)
+    threading.Thread(target=sources.loop, daemon=True).start()
     threading.Thread(target=bdx.loop, daemon=True).start()
     threading.Thread(target=backup.loop, daemon=True).start()
     threading.Thread(target=asimov.loop, daemon=True).start()

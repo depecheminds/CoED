@@ -146,6 +146,11 @@ def guess(rel):
     if it:
         texts.append(it["f"] + "/" + it["n"])
     out = {}
+    w = w2gs_item(rel)
+    if w:
+        for k, f in (("y", "year"), ("pub", "pub"), ("genre", "genre")):
+            if w.get(k):
+                out[f] = w[k]
     for t in texts:
         m = TOSEC.search(t)
         if m:
@@ -157,11 +162,19 @@ def guess(rel):
     paths = " ".join([src.lower(), (it["f"].lower() if it else ""), rel.lower()])
     for word, g in GENRES:
         if re.search(r"(^|[/_ .-])%s([/_ .s-]|$)" % re.escape(word), paths):
-            out["genre"] = g
+            out.setdefault("genre", g)
             break
     if i is not None:
         out["machine"] = "IIGS" if (i.blocks or 0) >= 1600 and "gs" in paths else ""
     return out
+
+
+def w2gs_item(rel):
+    import sources
+    imgs = _images()
+    i = imgs.get(rel)
+    name = i.display if i else os.path.splitext(os.path.basename(rel))[0]
+    return sources.w2gs_for(rel, X.META.get(rel, {}).get("src") or "", covers.norm(name))
 
 
 def info(rel):
@@ -255,13 +268,17 @@ def manuals_for(rel):
             out.append({"name": it["n"], "folder": it["f"], "size": it.get("s", 0),
                         "url": root + "/".join(urllib.parse.quote(x) for x in p.split("/"))})
     out.sort(key=lambda d: (not d["name"].lower().endswith(".pdf"), len(d["name"])))
-    return out[:10]
+    import sources
+    w = w2gs_item(rel)
+    first = [{"name": urllib.parse.unquote(w["man"].rsplit("/", 1)[-1]), "folder": "What is the 2gs?", "size": 0, "url": w["man"]}] if w and w.get("man") else []
+    return (first + out[:8] + sources.a2doc_for(k))[:12]
 
 
 def manual_keep(rel, url):
     """Download a manual to the NAS so it opens even when Asimov is slow."""
-    root = DOCS.get("root") or docs_root()
-    if not url.startswith(root):
+    import sources
+    roots = [DOCS.get("root") or docs_root(), sources.W2GS_S.root, sources.A2DOC_S.root]
+    if not any(url.startswith(r) for r in roots):
         raise ValueError("not asimov")
     data = X._fetch_bytes(url, 64 << 20) if hasattr(X, "_fetch_bytes") else _fetch(url)
     ext = os.path.splitext(urllib.parse.urlparse(url).path)[1].lower() or ".pdf"

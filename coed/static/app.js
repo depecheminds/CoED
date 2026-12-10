@@ -948,20 +948,33 @@ function paintLocalRows() {
 /* The whole Asimov archive as one list, like the Catalog Local: CoED walks
    its folders once a week and keeps the list on the NAS. */
 let AQ = "", AM = "", AC = "", AF = "", APAGE = 0, ADEST = null, ATIMER = null, ASRC = localStorage.coedASrc || "asi";
-const ANAME = () => ASRC === "bdx" ? "Brutal Deluxe" : "Asimov";
+const ASRCS = {asi: "Asimov", bdx: "Brutal Deluxe", w2gs: "What is the 2gs?", a2doc: "Doc Project"};
+const ANAME = () => ASRCS[ASRC] || "Asimov";
+const ATITLE = () => ({bdx: T("Brutal Deluxe : collections IIGS, éditeurs français, underground", "Brutal Deluxe: IIGS collections, French publishers, underground"),
+  w2gs: T("What is the 2gs? : jeux et logiciels du IIGS, avec leurs boîtes et manuels", "What is the 2gs?: IIGS games and software, with boxes and manuals"),
+  a2doc: T("Apple II Documentation Project : manuels, livres, schémas", "Apple II Documentation Project: manuals, books, schematics")}[ASRC] || T("Asimov : la grande archive Apple II", "Asimov: the big Apple II archive"));
+const ATIP = () => ({
+  w2gs: tip(`<b>What is the 2gs?</b> (whatisthe2gs.apple2.org.za) présente les logiciels du IIGS un par un : année, éditeur, scan de la boîte, souvent le manuel en PDF, et une archive <b>2image</b> (un .zip qui contient un .2mg : CoED l'ouvre à l'import, la carte monte le .2mg). CoED lit les pages de catégories puis la page de chaque titre, une à la fois avec une pause (≈ 15 à 30 minutes), garde la liste et repasse chaque semaine. Un disque importé d'ici reçoit tout seul son année, son éditeur, son genre et son manuel dans sa fiche.`,
+            `<b>What is the 2gs?</b> (whatisthe2gs.apple2.org.za) presents IIGS software one title at a time: year, publisher, box scan, often the manual as a PDF, and a <b>2image</b> archive (a .zip holding a .2mg: CoED unpacks it on import, the card mounts the .2mg). CoED reads the category pages then each title's page, one at a time with a pause (≈ 15 to 30 minutes), keeps the list and comes back weekly. A disk imported from here gets its year, publisher, genre and manual in its card by itself.`),
+  a2doc: tip(`L'<b>Apple II Documentation Project</b> (miroir mirrors.apple2.org.za) rassemble manuels, livres, schémas et notices de cartes. Il publie la liste de tous ses fichiers (index.txt) : CoED la lit en une seule requête, chaque semaine. <b>Ouvrir</b> lit le document dans le navigateur, depuis le miroir. Les manuels dont le nom contient celui d'un de vos jeux apparaissent aussi dans sa fiche.`,
+             `The <b>Apple II Documentation Project</b> (mirrors.apple2.org.za mirror) gathers manuals, books, schematics and card notes. It publishes the list of all its files (index.txt): CoED reads it in a single request, every week. <b>Open</b> reads the document in the browser, from the mirror. Manuals whose name holds one of your games' names also show in its card.`)}[ASRC] || "");
 const AFIT = () => ({ok: ["✓", T("La carte la monte telle quelle", "The card mounts it as is")],
                      maybe: ["~", T("Utilisable si c'est du ProDOS : CoED convertit le .dsk / .do, ouvre le .zip / .gz", "Usable if it holds ProDOS: CoED converts the .dsk / .do, unpacks the .zip / .gz")],
-                     no: ["✗", T("Pas pour la carte (.shk, .nib, .woz…) : ▶ Essayer ou CiderPress II", "Not for the card (.shk, .nib, .woz…): ▶ Try or CiderPress II")]});
+                     no: ["✗", T("Pas pour la carte (.shk, .nib, .woz…) : ▶ Essayer ou CiderPress II", "Not for the card (.shk, .nib, .woz…): ▶ Try or CiderPress II")],
+                     doc: ["📖", T("Document : s'ouvre dans le navigateur", "Document: opens in the browser")]});
 async function showAsimov() {
   if (!LIB) await loadLib();
   if (ADEST === null) ADEST = ME.home || (LIB.folders.find(f => f.path === "Imports") ? "Imports" : "");
-  $("#main").innerHTML = win("w-asi", ASRC === "bdx" ? T("Brutal Deluxe : collections IIGS, éditeurs français, underground", "Brutal Deluxe: IIGS collections, French publishers, underground") : T("Asimov : la grande archive Apple II", "Asimov: the big Apple II archive"), `
+  $("#main").innerHTML = win("w-asi", ATITLE(), `
     <div class="toolbar asrc"><span class="mute">${T("Archive :", "Archive:")}</span>
       <button class="btn${ASRC === "asi" ? " on" : ""}" data-src="asi">Asimov</button>
-      <button class="btn${ASRC === "bdx" ? " on" : ""}" data-src="bdx">Brutal Deluxe</button></div>
+      <button class="btn${ASRC === "bdx" ? " on" : ""}" data-src="bdx">Brutal Deluxe</button>
+      <button class="btn${ASRC === "w2gs" ? " on" : ""}" data-src="w2gs">What is the 2gs?</button>
+      <button class="btn${ASRC === "a2doc" ? " on" : ""}" data-src="a2doc">Doc Project</button></div>
+    ${ATIP()}
     ${ASRC === "bdx" ? tip(`<b>Brutal Deluxe</b> (brutaldeluxe.fr) conserve trois grandes collections : <b>IIGS</b> (les collections GS), <b>France</b> (≈ 150 éditeurs français, un dossier chacun) et <b>Underground</b> (≈ 100 groupes de crackers et de démos). Même principe qu'Asimov : CoED parcourt les dossiers en douceur (requêtes sortantes seulement, rien n'est ouvert sur le NAS), garde la liste et la rafraîchit chaque semaine. Le menu des dossiers filtre par collection, ou par éditeur / groupe.`,
           `<b>Brutal Deluxe</b> (brutaldeluxe.fr) keeps three big collections: <b>IIGS</b> (the GS collections), <b>France</b> (≈ 150 French publishers, one folder each) and <b>Underground</b> (≈ 100 crack and demo groups). Same idea as Asimov: CoED walks the folders gently (outbound requests only, nothing on the NAS is opened), keeps the list and refreshes it weekly. The folder menu filters by collection, or by publisher / group.`) : ""}
-    <div ${ASRC === "bdx" ? 'style="display:none"' : ""}>
+    <div ${ASRC !== "asi" ? 'style="display:none"' : ""}>
     ${tip(`<b>Asimov</b> (ftp.apple.asimov.net, miroir mirrors.apple2.org.za) garde des dizaines de milliers d'images disque Apple II. Il n'a pas de catalogue : CoED parcourt ses dossiers une fois (≈ 20 à 40 minutes, sans le surcharger), garde la liste sur le NAS (quelques Mo, pas les disques) et la rafraîchit chaque semaine. Cherchez, filtrez, puis <b>Importer</b> : le NAS télécharge le fichier dans le dossier choisi, comme « Depuis le web ». Colonne <b>Carte</b> : ✓ la carte le monte tel quel (.po, .2mg, .hdv) ; ~ utilisable si c'est du ProDOS (CoED convertit les .dsk / .do et ouvre les .zip) ; ✗ pas pour la carte (.shk, .nib, .woz), mais ▶ Essayer peut souvent le lancer.`,
           `<b>Asimov</b> (ftp.apple.asimov.net, mirror mirrors.apple2.org.za) holds tens of thousands of Apple II disk images. It has no catalog: CoED walks its folders once (≈ 20 to 40 minutes, gently), keeps the list on the NAS (a few MB, not the disks) and refreshes it every week. Search, filter, then <b>Import</b>: the NAS downloads the file into the folder you pick, like “From the web”. <b>Card</b> column: ✓ the card mounts it as is (.po, .2mg, .hdv); ~ usable if it holds ProDOS (CoED converts .dsk / .do and unpacks .zip); ✗ not for the card (.shk, .nib, .woz), though ▶ Try can often run it.`)}</div>
     <div id="asiSum"></div>
@@ -1006,7 +1019,7 @@ async function paintAsimov() {
   $("#asiSum").innerHTML = (A.count ? T(`<b>${A.count}</b> fichiers dans <b>${A.dirs}</b> dossiers · liste du ${dt(A.built)}`, `<b>${A.count}</b> files in <b>${A.dirs}</b> folders · list of ${dt(A.built)}`)
       : `<span class="mute">${T("La liste n'est pas encore faite sur ce NAS.", "The list is not built on this NAS yet.")}</span>`) +
     (j.on ? asiProgress(j)
-          : ` <button class="btn needs-admin" id="aBuild">${A.count ? T("Rafraîchir maintenant", "Refresh now") : (ASRC === "bdx" ? T("Construire la liste (≈ 10 min)", "Build the list (≈ 10 min)") : T("Construire la liste (≈ 30 min)", "Build the list (≈ 30 min)"))}</button>`) +
+          : ` <button class="btn needs-admin" id="aBuild">${A.count ? T("Rafraîchir maintenant", "Refresh now") : ({bdx: T("Construire la liste (≈ 10 min)", "Build the list (≈ 10 min)"), w2gs: T("Construire la liste (≈ 20 min)", "Build the list (≈ 20 min)"), a2doc: T("Construire la liste (1 min)", "Build the list (1 min)")}[ASRC] || T("Construire la liste (≈ 30 min)", "Build the list (≈ 30 min)"))}</button>`) +
     (j.error ? `<br><span class="mute">${T("Dernier souci : ", "Last hiccup: ")}${esc(j.error)}</span>` : "");
   if ($("#aBuild")) $("#aBuild").onclick = async () => { await act("asimov/build", {src: ASRC}); paintAsimov(); };
   clearTimeout(ATIMER); if (j.on) ATIMER = setTimeout(paintAsimov, 3000);
@@ -1016,12 +1029,12 @@ async function paintAsimov() {
   $("#aN").textContent = A.total + T(" fichier(s)", " file(s)");
   const F = AFIT(), pages = Math.max(1, Math.ceil(A.total / A.per));
   $("#aT").innerHTML = `<colgroup><col><col class="c-m"><col class="c-f"><col class="c-s"><col class="c-c"><col class="c-i"></colgroup><tr><th>${T("Nom", "Name")}</th><th>Machine</th><th>${T("Dossier " + ANAME(), ANAME() + " folder")}</th><th class="num">${T("Taille", "Size")}</th><th class="fitc">${T("Carte", "Card")}</th><th></th></tr>` +
-    A.rows.map((r, i) => `<tr class="row${r.fit === "no" ? " skip" : ""}"><td>${esc(r.n)}</td><td class="nowrap">${r.m === "gs" ? "IIGS" : "8-bit"}</td><td class="mute apath">${esc(r.f)}</td><td class="num">${r.s ? mb(r.s) : ""}</td>
-      <td class="fitc" title="${esc(F[r.fit][1])}">${F[r.fit][0]}</td><td class="nowrap acts"><button class="btn needs-user" data-ai="${i}">${T("Importer", "Import")}</button> <button class="btn needs-user" data-aw="${i}" title="${T("Ajouter ce titre à la liste de souhaits : CoED préviendra quand une version que la carte monte telle quelle apparaîtra", "Add this title to the wish list: CoED tells you when a version the card mounts as is turns up")}">☆</button></td></tr>`).join("") +
+    A.rows.map((r, i) => `<tr class="row${r.fit === "no" ? " skip" : ""}"><td>${esc(r.n)}</td><td class="nowrap">${r.m === "gs" ? "IIGS" : "8-bit"}</td><td class="mute apath">${esc(r.f)}${r.pub || r.y ? `<br>${esc([r.pub, r.y].filter(Boolean).join(" · "))}` : ""}</td><td class="num">${r.s ? mb(r.s) : ""}</td>
+      <td class="fitc" title="${esc(F[r.fit][1])}">${F[r.fit][0]}</td><td class="nowrap acts">${r.doc ? `<a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">${T("Ouvrir", "Open")}</a>` : `<button class="btn needs-user" data-ai="${i}">${T("Importer", "Import")}</button> <button class="btn needs-user" data-aw="${i}" title="${T("Ajouter ce titre à la liste de souhaits : CoED préviendra quand une version que la carte monte telle quelle apparaîtra", "Add this title to the wish list: CoED tells you when a version the card mounts as is turns up")}">☆</button>`}</td></tr>`).join("") +
     (A.count && !A.rows.length ? `<tr><td colspan="6" class="mute">${T("Rien ne correspond.", "Nothing matches.")}</td></tr>` : "");
   /* the action column is as wide as its buttons, whatever the font and the language */
-  const acts = $("#aT td.acts"), ci = $("#aT col.c-i");
-  if (acts && ci) { ci.style.width = ""; ci.style.width = Math.ceil([...acts.children].reduce((w, b) => w + b.getBoundingClientRect().width, 0) + 24) + "px"; }
+  const ci = $("#aT col.c-i");
+  if (ci) { ci.style.width = ""; const w = Math.max(0, ...$$("#aT td.acts").map(td => [...td.children].reduce((w, b) => w + b.getBoundingClientRect().width, 0))); if (w) ci.style.width = Math.ceil(w + 24) + "px"; }
   $$("#aT [data-aw]").forEach(b => b.onclick = async () => {
     const r = A.rows[+b.dataset.aw];
     const t = await promptBox(T("Liste de souhaits", "Wish list"), T("Titre à guetter (raccourcissez-le pour trouver toutes les versions)", "Title to watch for (shorten it to catch every version)"), wishTitle(r.n), T("Ajouter", "Add"));
@@ -1905,6 +1918,7 @@ function infoHtml(c) {
       <label><span class="nowrap">${T("Genre", "Genre")}${g("genre")}</span><input type="text" id="iG" list="iGl" value="${esc(i.genre || "")}" maxlength="30" ${ro ? "readonly" : ""}><datalist id="iGl">${GENRES_FR.map(x => `<option value="${esc(x)}">`).join("")}</datalist></label>
       ${ro ? "" : `<button class="btn" id="iSave">${T("Enregistrer", "Save")}</button>`}
     </div>
+    ${c.w2gs ? `<p><a href="${esc(c.w2gs.page)}" target="_blank" rel="noopener">${T("Sa page sur What is the 2gs?", "Its page on What is the 2gs?")}</a>${c.w2gs.cov ? ` <button class="btn needs-user" id="iW2c" title="${T("Télécharger le scan de la boîte et en faire la photo de la fiche", "Download the box scan and make it the card's picture")}">${T("Boîte comme photo", "Box as picture")}</button>` : ""}</p>` : ""}
     <div class="manuals"><b>📖 ${T("Manuel", "Manual")}</b>
       ${c.manual_kept ? `<a class="btn" href="/api/manual?rel=${encodeURIComponent(c.rel)}" target="_blank">${T("Ouvrir (gardé sur le NAS)", "Open (kept on the NAS)")}</a> <button class="btn needs-user" id="iForget">${T("Oublier", "Forget")}</button>` : ""}
       ${man.length ? `<div class="mlist">` + man.map((m, k) => `<div><a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.name)}</a> <span class="mute">${esc(m.folder)}${m.size ? " · " + mb(m.size) : ""}</span> <button class="btn needs-user" data-mk="${k}" title="${T("Télécharger ce manuel sur le NAS et le lier à ce disque", "Download this manual to the NAS and link it to this disk")}">${T("Garder sur le NAS", "Keep on the NAS")}</button></div>`).join("") + `</div>`
@@ -1917,6 +1931,7 @@ function infoHtml(c) {
 }
 function bindInfo(c, refresh) {
   if ($("#iSave")) $("#iSave").onclick = async () => { await act("info/set", {rel: c.rel, info: {year: $("#iY").value, pub: $("#iP").value, genre: $("#iG").value}}, T("Fiche enregistrée.", "Sheet saved.")); refresh(); };
+  if ($("#iW2c")) $("#iW2c").onclick = async () => { await act("cover/w2gs", {rel: c.rel}, T("La boîte est la photo de la fiche.", "The box is now the card's picture.")); refresh(); };
   if ($("#iForget")) $("#iForget").onclick = async () => { await act("manual/forget", {rel: c.rel}); refresh(); };
   if ($("#iDocs")) $("#iDocs").onclick = async () => { await act("manuals", {rel: c.rel, build: 1}, T("C'est parti : rouvrez la fiche dans quelques minutes.", "Started: open the card again in a few minutes.")); };
   $$("#dlgB [data-mk]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "…"; try { await act("manual/keep", {rel: c.rel, url: c.manuals[+b.dataset.mk].url}, T("Manuel gardé sur le NAS.", "Manual kept on the NAS.")); refresh(); } catch (e) { b.disabled = false; b.textContent = T("Garder sur le NAS", "Keep on the NAS"); } });

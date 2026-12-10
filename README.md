@@ -182,7 +182,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.12.1: control panel on http://192.168.x.x:8272/
+CoED 1.13.0: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -390,6 +390,18 @@ The card reads the list of categories once per session: if **> A JOUER** does no
 
 The **Archives** tab (formerly Asimov) has a switch: **Asimov** or **Brutal Deluxe**. Brutal Deluxe (brutaldeluxe.fr) keeps three big collections: **IIGS** (the GS collections), **France** (about 150 French publishers, one folder each) and **Underground** (about 100 crack and demo groups). It works exactly like Asimov: an admin clicks **Build the list** once, CoED walks the folders gently (outbound requests only, nothing on the NAS is opened), keeps the list in `cache/coed/brutaldeluxe.json` and walks again every week. The folder menu filters by collection (▸ France) or by one publisher or group; **Import** downloads into the folder you pick.
 
+
+### 5.19 What is the 2gs? and the Apple II Documentation Project (1.13)
+
+<p align="center"><img src="docs/screenshots/en-gs-w2gs.png" width="49%" alt="The Archives tab set to What is the 2gs?"> <img src="docs/screenshots/en-gs-a2doc.png" width="49%" alt="The Archives tab set to the Doc Project"></p>
+
+Two more switches in the **Archives** tab:
+
+* **What is the 2gs?** (whatisthe2gs.apple2.org.za) presents IIGS software one title at a time: year, publisher, box scan, often the manual as a PDF, and a **2image** archive (a `.zip` holding a `.2mg`, which CoED unpacks on import and the card mounts). CoED reads the category pages, then each title's page, one at a time with a pause (about 15 to 30 minutes the first time), and comes back weekly. The folder menu filters by Games, Applications or Educational, or one category. A disk imported from here gets its **year, publisher, genre and manual** in its game sheet by itself, a link to its page, and **Box as picture** downloads the box scan as the card's picture.
+* **Doc Project**: the Apple II Documentation Project (on the mirrors.apple2.org.za mirror) gathers manuals, books, schematics and card notes. It publishes the list of all its files (`index.txt`), so CoED reads that one file instead of walking: about a minute. **Open** reads a document in the browser, from the mirror; the few disk images it holds can be imported. Manuals whose name holds one of your games' names also show in that game's sheet (5.13).
+
+Same rules as Asimov: outbound requests only, nothing on the NAS is opened, the lists stay in `cache/coed/whatisthe2gs.json` and `cache/coed/a2docproject.json`.
+
 ---
 
 ## 6. Accounts and roles
@@ -572,6 +584,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_IMPORT_LAN` | | `1`: also allow imports from addresses on your own network. |
 | `COED_ASIMOV_URL` | Asimov mirror | Where the Archives tab walks (`…/images/`). `COED_ASIMOV_REFRESH=0`: no weekly walk. |
 | `COED_SELFUPDATE` | `1` | `0`: no **Update now** from the console, only the image's CoED runs. |
+| `COED_W2GS_URL`, `COED_A2DOC_URL` | the sites | Where the What is the 2gs? and Doc Project lists are read. |
 | `COED_BDX_URL` | `https://brutaldeluxe.fr/products/` | Where the Brutal Deluxe walk starts (`gs/`, `france/`, `underground/` under it). |
 | `COED_OWNER` | | `uid:gid` given to files CoED creates. |
 | `TZ` | | Time zone for the log. |
@@ -587,6 +600,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * `coed/extras.py` holds what came in 1.3: DOS-order detection and conversion, imports from the web, versions (hooked just before ACIM handles a card's PUT), the *Now on the IIGS* list, and disk cards (notes, favorites and screenshots in `cache/coed/disks.json` and `cache/coed/shots/`).
 * `coed/more.py` (1.11): disk of the day, game sheets and manuals, emulator captures, the *play next* list, playlists and stations (CoED adds virtual categories to ACIM's catalog pages and answers the card's station list, without touching `cim.py`), and the weekly wall. `coed/bdx.py`: the Brutal Deluxe walk, reusing the Asimov one.
 * `coed/selfupdate.py` (1.12): **Update now**. Fetches the files named in `coed/MANIFEST.json` (made by `tools/mkmanifest.py` at each release; the files are fetched from the exact commit it names), checks each SHA-256, and hands over to `run.py`, which picks the code to run and rolls back a version that does not start.
+* `coed/sources.py` (1.13): What is the 2gs? (category pages, then one page per title) and the Apple II Documentation Project (its `index.txt`), shown in the Archives tab and used by the game sheets.
 * The pixel font is built by `tools/mkfont.py` from the Adafruit GFX classic 5×7 glyphs, with French accents.
 * Standard library only on the Python side (ACIM's converters need ffmpeg, Pillow and numpy, installed by the Dockerfile).
 
