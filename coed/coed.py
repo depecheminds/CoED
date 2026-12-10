@@ -33,13 +33,15 @@ import compil
 import backup
 import dupes
 import wishes
+import more
+import bdx
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.10.0"
+VERSION = "1.11.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -107,8 +109,16 @@ def hook_handler():
                         c["writes"] += 1
                     elif self.headers.get("Range"):
                         c["reads"] += 1
+                        pu = watch.parse_ua(c["ua"])
+                        more.saw(urllib.parse.unquote(path).strip("/"), pu and pu[2] or ip)
             except Exception:
                 pass
+            if name == "do_GET":
+                try:
+                    if more.stations_reply(self):
+                        return
+                except Exception:
+                    traceback.print_exc()
             if name == "do_PUT":
                 extras.before_card_write(self)
             return orig(self)
@@ -352,6 +362,7 @@ def status():
         lr = max(L.last_read.items(), key=lambda kv: kv[1], default=None)
     st["lastread"] = {"rel": lr[0], "at": lr[1]} if lr and not lr[0].startswith("files/") else None
     st["wishes"] = wishes.view()["alerts"]
+    st["next"] = len(more.next_view())
     st["played"] = sum(1 for m in extras.META.values() if m.get("plays"))
     return st
 
@@ -1020,8 +1031,9 @@ def act_watch_check(a):
 
 
 def act_asimov_build(a):
-    asimov.start()
-    return {"job": dict(asimov.JOB)}
+    src = bdx if a.get("src") == "bdx" else asimov
+    src.start()
+    return {"job": dict(src.JOB)}
 
 
 def _disk_names(p, rel):
@@ -1083,6 +1095,12 @@ def card_view(rel_in):
     out["versions"] = extras.list_versions(rel)
     out.update(covers.info(rel))
     out["keep"] = extras.keep_versions()
+    out["info"] = more.info(rel)
+    out["caps"] = more.captures(rel)
+    out["manuals"] = more.manuals_for(rel)
+    out["manual_kept"] = bool(more.manual_path(rel))
+    out["docs"] = {"built": more.DOCS.get("built", 0), "on": more.DOCS_JOB["on"], "n": len(more.DOCS.get("items") or [])}
+    out["next"] = any(n["rel"] == rel for n in more.D["next"])
     is_disk = os.path.splitext(p)[1][1:].lower() in cim.DISK_EXT
     out["titles"] = extras.find_titles(p) if is_disk else []
     out["title"] = extras.find_title(p, rel) if is_disk else None
@@ -1228,11 +1246,121 @@ def act_wish_seen(a):
     return wishes.view()
 
 
+# ------------------------------------------------------------------ 1.11: more.py
+
+def act_daily(a):
+    return {"daily": more.daily()}
+
+
+def act_daily_next(a):
+    return {"daily": more.daily_next()}
+
+
+def act_info_set(a):
+    _, rel = disk_rel(a)
+    return {"info": more.set_info(rel, a.get("info") or {})}
+
+
+def act_manuals(a):
+    _, rel = disk_rel(a)
+    if a.get("build"):
+        more.docs_start()
+    return {"manuals": more.manuals_for(rel), "docs": dict(more.DOCS_JOB, built=more.DOCS.get("built", 0),
+                                                           n=len(more.DOCS.get("items") or []))}
+
+
+def act_manual_keep(a):
+    _, rel = disk_rel(a)
+    try:
+        more.manual_keep(rel, str(a.get("url") or ""))
+    except ValueError as e:
+        raise Bad({"too big": "manuel trop gros (64 Mo max)"}.get(str(e), "adresse refusée"))
+    except Exception as e:
+        raise Bad("Asimov ne répond pas : %s" % e)
+    weblog("manual kept for %s" % rel)
+    return {"info": more.info(rel)}
+
+
+def act_manual_forget(a):
+    _, rel = disk_rel(a)
+    p = more.manual_path(rel)
+    if p:
+        to_trash(p)
+    return {"info": more.set_info(rel, {"manual": ""})}
+
+
+def act_capture_del(a):
+    _, rel = disk_rel(a)
+    more.capture_delete(rel, str(a.get("name") or ""))
+    return {"caps": more.captures(rel)}
+
+
+def act_capture_use(a):
+    _, rel = disk_rel(a)
+    try:
+        more.capture_promote(rel, str(a.get("name") or ""))
+    except ValueError:
+        raise Bad("introuvable")
+    return {}
+
+
+def act_next_list(a):
+    return {"next": more.next_view(), "max": more.NEXT_MAX}
+
+
+def act_next_add(a):
+    _, rel = disk_rel(a)
+    if os.path.splitext(rel)[1][1:].lower() not in cim.DISK_EXT:
+        raise Bad("pas une image disque")
+    weblog("play next: %s (%s)" % (rel, REQ.user or "-"))
+    return {"next": more.next_add(rel, REQ.user), "max": more.NEXT_MAX}
+
+
+def act_next_del(a):
+    return {"next": more.next_remove(str(a.get("rel") or "")), "max": more.NEXT_MAX}
+
+
+def act_music(a):
+    L = lib()
+    with L.lock:
+        tracks = [{"served": t.served, "name": t.display, "folder": t.folder, "secs": t.secs()} for t in L.audio.tracks]
+    return {"playlists": more.playlists_view(), "stations": more.D["stations"], "tracks": tracks}
+
+
+def act_playlist_save(a):
+    return {"playlists": more.playlist_save(str(a.get("id") or ""), a.get("name"), a.get("tracks") or [])}
+
+
+def act_playlist_del(a):
+    return {"playlists": more.playlist_delete(str(a.get("id") or ""))}
+
+
+def act_stations_save(a):
+    return {"stations": more.stations_save(a.get("stations") or [])}
+
+
+def act_wall(a):
+    try:
+        days = max(1, min(120, int(a.get("days") or 7)))
+    except ValueError:
+        days = 7
+    return {"wall": more.wall(days)}
+
+
+def act_card_name(a):
+    more.name_card(str(a.get("card") or ""), a.get("name"))
+    return {"wall": more.wall(int(a.get("days") or 7))}
+
+
 # ------------------------------------------------------------------ HTTP
 
 ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
 ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user", "convert": "user", "import": "user", "import/peek": "user",
-               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "cover/iigs": "user", "tidy/plan": "user", "tidy": "user", "compile/plan": "user", "dupes": "user", "wish/list": "guest", "wish/add": "user", "wish/del": "user", "wish/seen": "user", "compile": "user", "version/keep": "user"}   # everything else: admin
+               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "cover/iigs": "user", "tidy/plan": "user", "tidy": "user", "compile/plan": "user", "dupes": "user", "wish/list": "guest", "wish/add": "user", "wish/del": "user", "wish/seen": "user", "compile": "user", "version/keep": "user",
+               "daily": "guest", "daily/next": "guest", "info/set": "user", "manuals": "guest", "manual/keep": "user",
+               "manual/forget": "user", "capture/del": "user", "capture/use": "user", "next/list": "guest",
+               "next/add": "user", "next/del": "user", "music": "guest", "playlist/save": "user",
+               "playlist/del": "user", "stations/save": "user", "wall": "guest"}   # everything else: admin
 
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
@@ -1244,6 +1372,11 @@ ACTIONS = {
     "local": act_local, "files/delete": act_files_delete,
     "convert": act_convert, "import": act_import, "import/peek": act_import_peek, "note": act_note, "fav": act_fav,
     "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "wish/list": act_wish_list, "wish/add": act_wish_add, "wish/del": act_wish_del, "wish/seen": act_wish_seen, "dupes": act_dupes, "backup/config": act_backup_config, "backup/run": act_backup_run, "compile/plan": act_compile_plan, "compile": act_compile, "watch/check": act_watch_check, "asimov/build": act_asimov_build, "cover/find": act_cover_find, "cover/iigs": act_cover_iigs, "version/keep": act_version_keep, "version/restore": act_version_restore,
+    "daily": act_daily, "daily/next": act_daily_next, "info/set": act_info_set, "manuals": act_manuals,
+    "manual/keep": act_manual_keep, "manual/forget": act_manual_forget, "capture/del": act_capture_del,
+    "capture/use": act_capture_use, "next/list": act_next_list, "next/add": act_next_add, "next/del": act_next_del,
+    "music": act_music, "playlist/save": act_playlist_save, "playlist/del": act_playlist_del,
+    "stations/save": act_stations_save, "wall": act_wall, "card/name": act_card_name,
 }
 
 
@@ -1389,7 +1522,11 @@ class Web(BaseHTTPRequestHandler):
         if ctype.startswith("text/") or ctype.endswith("javascript"):
             ctype += "; charset=utf-8"
         with open(p, "rb") as f:
-            self.send(200, f.read(), ctype)
+            data = f.read()
+        if name.endswith(".html") and b"</body>" in data:
+            # CoED's capture button (coed/static/coed-emu.js), apple2js untouched on disk
+            data = data.replace(b"</body>", b'<script src="/coed-emu.js"></script></body>', 1)
+        self.send(200, data, ctype)
 
     # -- verbs
     def do_HEAD(self):
@@ -1434,7 +1571,8 @@ class Web(BaseHTTPRequestHandler):
             if path == "/api/catalog":
                 return self.send(200, prodos_catalog(q.get("rel", ""), q.get("dir", "")))
             if path == "/api/asimov":
-                return self.send(200, asimov.view(q.get("q", ""), q.get("cat", ""), q.get("m", ""), q.get("fit", ""), q.get("page") or 0))
+                src = bdx if q.get("src") == "bdx" else asimov
+                return self.send(200, src.view(q.get("q", ""), q.get("cat", ""), q.get("m", ""), q.get("fit", ""), q.get("page") or 0))
             if path == "/api/cover":
                 p = covers.cached(rel_of(lib_path(q.get("rel", ""))))
                 if not p:
@@ -1443,6 +1581,19 @@ class Web(BaseHTTPRequestHandler):
                     return self.send(200, f.read(), "application/octet-stream")
             if path == "/api/card":
                 return self.send(200, card_view(q.get("rel", "")))
+            if path == "/api/capture":
+                p = more.capture_path(q.get("name", ""))
+                if not p:
+                    raise Bad("introuvable")
+                with open(p, "rb") as f:
+                    return self.send(200, f.read(), "image/png")
+            if path == "/api/manual":
+                rel = rel_of(lib_path(q.get("rel", "")))
+                p = more.manual_path(rel)
+                if not p:
+                    raise Bad("introuvable")
+                ct = p.endswith(".pdf") and "application/pdf" or "text/plain; charset=utf-8"
+                return self.send_file(p, os.path.splitext(os.path.basename(rel))[0] + os.path.splitext(p)[1], ct, inline=True)
             if path == "/api/shot":
                 p = lib_path(q.get("rel", ""))
                 with open(extras.shot_file(rel_of(p)), "rb") as f:
@@ -1579,6 +1730,17 @@ class Web(BaseHTTPRequestHandler):
                 p = lib_path(q.get("rel", ""))
                 extras.set_shot(rel_of(p), self.rfile.read(n))
                 return self.send(200, {"ok": True})
+            if q.get("to") == "capture":
+                self.need("user")
+                if n > 4 * 1024 * 1024:
+                    raise Bad("image trop grosse")
+                rel = rel_of(lib_path(q.get("rel", "")))
+                try:
+                    name = more.add_capture(rel, self.rfile.read(n))
+                except ValueError:
+                    raise Bad("PNG seulement")
+                weblog("emulator capture for %s" % rel)
+                return self.send(200, {"ok": True, "name": name, "caps": more.captures(rel)})
             name = clean_segment(q.get("name"), "nom de fichier")
             self.need(q.get("to") == "local" or q.get("replace") == "1" and "admin" or "user")
             L = lib()
@@ -1635,6 +1797,7 @@ def serve(port):
     while cim.LIB is None:
         time.sleep(0.2)
     hook_library(cim.LIB)
+    more.hook_acim()
     if ACCOUNTS.enabled:
         cim.LIB.log("CoED: %d account(s), login required" % len(ACCOUNTS.users))
     else:
@@ -1667,6 +1830,10 @@ def start(module, port, data_dir):
     dupes.init(sys.modules[__name__], asimov)
     wishes.init(sys.modules[__name__], asimov, data_dir)
     threading.Thread(target=wishes.loop, daemon=True).start()
+    more.init(sys.modules[__name__], extras, asimov, data_dir)
+    threading.Thread(target=more.loop, daemon=True).start()
+    bdx.init(sys.modules[__name__], data_dir)
+    threading.Thread(target=bdx.loop, daemon=True).start()
     threading.Thread(target=backup.loop, daemon=True).start()
     threading.Thread(target=asimov.loop, daemon=True).start()
     threading.Thread(target=watch.loop, daemon=True).start()

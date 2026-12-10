@@ -182,7 +182,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.10.0: control panel on http://192.168.x.x:8272/
+CoED 1.11.0: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -260,7 +260,7 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 
 **Asimov….** Opens Asimov (mirrors.apple2.org.za), the largest Apple II archive, inside CoED: shortcuts at the top (*All*, *Games*, *IIGS*, *Education*, *Utilities*, *In French*), ▸ to open a folder, ▲ to go up, tick files, **Import the selection**. CoED remembers where you were. Files the card cannot use (`.shk`, `.nib`, text…) are greyed out. Pasting any folder link (Asimov, archive.org, a plain web folder) into **From the web…** opens the same picker.
 
-**The Asimov tab (1.6).** The same archive as one list, like the Catalog Local: name, machine (IIGS or 8-bit, from the Asimov folder), Asimov folder, size, and a **Card** column that says plainly what the card can do with each file: **✓** mounts as is (`.po`, `.2mg`, `.hdv`), **~** usable if it holds ProDOS (CoED converts `.dsk` / `.do` and unpacks `.zip` / `.gz`), **✗** not for the card (`.shk`, `.nib`, `.woz`; ▶ Try can often run them). Search, filter by machine, folder and format, pick the destination folder, **Import**. Asimov has no catalog file, so CoED builds the list itself: an admin clicks **Build the list** once (a progress bar shows folders walked, files found and the time left); CoED walks the folders gently (one page at a time with a pause, about 20 to 40 minutes), keeps the list in `cache/coed/asimov.json` (a few MB, never the disks) and walks again every week.
+**The Archives tab, Asimov side (1.6).** The same archive as one list, like the Catalog Local: name, machine (IIGS or 8-bit, from the Asimov folder), Asimov folder, size, and a **Card** column that says plainly what the card can do with each file: **✓** mounts as is (`.po`, `.2mg`, `.hdv`), **~** usable if it holds ProDOS (CoED converts `.dsk` / `.do` and unpacks `.zip` / `.gz`), **✗** not for the card (`.shk`, `.nib`, `.woz`; ▶ Try can often run them). Search, filter by machine, folder and format, pick the destination folder, **Import**. Asimov has no catalog file, so CoED builds the list itself: an admin clicks **Build the list** once (a progress bar shows folders walked, files found and the time left); CoED walks the folders gently (one page at a time with a pause, about 20 to 40 minutes), keeps the list in `cache/coed/asimov.json` (a few MB, never the disks) and walks again every week.
 
 <p align="center"><img src="docs/screenshots/en-8-asimovlist.png" width="80%" alt="Asimov"></p>
 
@@ -295,7 +295,7 @@ The a2cogs.com catalog gives many games a **cover**: the real box, already turne
 
 **Compilation…** (Disks tab) gathers ProDOS games from your library on **one `.hdv` hard disk** of 32 MB at most. Mount it once on the card and every game is there.
 
-1. You need **ProDOS 2.4** somewhere in your library (a ProDOS 2.4.x master disk from Asimov, folder `images/masters/prodos`). It provides the start-up blocks and its built-in menu, **Bitsy Bye**. If CoED finds none, the window says so and has a button that opens the Asimov tab on it.
+1. You need **ProDOS 2.4** somewhere in your library (a ProDOS 2.4.x master disk from Asimov, folder `images/masters/prodos`). It provides the start-up blocks and its built-in menu, **Bitsy Bye**. If CoED finds none, the window says so and has a button that opens the Archives tab on it.
 2. Tick the games. Only disks that hold files and a `.SYSTEM` program can be ticked; the right column says what each one will start. The bar shows how full the 32 MB are.
 3. Name the volume and click **Build the disk**. The file goes into a `Compilations` folder (or your personal folder). The original disks are not changed.
 
@@ -333,13 +333,62 @@ Ticked disks go to the **trash** (admin), so nothing is lost until you empty it.
 
 <p align="center"><img src="docs/screenshots/en-gs-wishes.png" width="80%" alt="The wish list with two titles found"></p>
 
-Note the games you are looking for: **☆** on a row of the Asimov tab (CoED offers a short title, such as *The Locksmith* for *006a - The Locksmith 5.0.dsk*, so that every version counts), or **☆ Wish list** to type one. CoED watches the Asimov list (weekly) and the a2cogs catalog. A **★** lights up in the wish list and under the counters when a file the card mounts as is (`.po`, `.2mg`, `.hdv`) appears that was not there when you made the wish, or when the a2cogs catalog has the title. **Import** fetches it; **Seen** turns the star off.
+Note the games you are looking for: **☆** on a row of the Archives tab (CoED offers a short title, such as *The Locksmith* for *006a - The Locksmith 5.0.dsk*, so that every version counts), or **☆ Wish list** to type one. CoED watches the Asimov list (weekly) and the a2cogs catalog. A **★** lights up in the wish list and under the counters when a file the card mounts as is (`.po`, `.2mg`, `.hdv`) appears that was not there when you made the wish, or when the a2cogs catalog has the title. **Import** fetches it; **Seen** turns the star off.
 
 ### 5.11 Party mode for the TV (1.10)
 
 <p align="center"><img src="docs/screenshots/en-8-party.png" width="49%" alt="Party mode, Apple //e look"> <img src="docs/screenshots/fr-gs-party.png" width="49%" alt="Party mode, IIGS look"></p>
 
 **📺 Party** (Disks tab) fills the screen with what the IIGS is playing right now: the box (or the title screen, or your photo), the name in big letters, whether the card is reading or saving, and how many times it was started. At the bottom, the most played games and the clock. With nothing playing, it shows your boxes one after another. Put a laptop or a smart TV's browser on `http://<NAS>:8272/#party` and it opens straight in that mode; the screen is kept awake where the browser allows it. **Esc** or **✕** goes back.
+
+
+### 5.12 Disk of the day (1.11)
+
+<p align="center"><img src="docs/screenshots/en-gs-daily.png" width="80%" alt="The disk of the day above the library"></p>
+
+Above the library, CoED picks **one bootable disk the card has never started** (once they have all been played: one of the least played). It stays the same all day, with its box or title screen, year, publisher and genre. **Card** opens its card, **▶ Try** runs it in the browser, **📲 On the Apple II** puts it in the *play next* list (5.15), **↻ Another** draws again, **✕** hides it until tomorrow.
+
+### 5.13 Game sheets: year, publisher, genre, manual (1.11)
+
+<p align="center"><img src="docs/screenshots/en-gs-sheet.png" width="80%" alt="A disk card with its game sheet, manual and emulator captures"></p>
+
+Each disk card gains a **Game sheet**. CoED fills in the **year**, **publisher** and **genre** by itself when it can, from the file name and from the Asimov file of the same name (Asimov often writes names the TOSEC way, *Title (1984)(Broderbund).dsk*, and sorts games by genre). A guessed value says *(guessed)*: correct it and **Save**, your value then wins.
+
+**📖 Manual**: CoED also walks Asimov's `documentation/` folder (once, an admin clicks **Build it**, then weekly, same gentle pace as the images) and lists the PDF and text files whose name holds the game's name. The file name opens it on Asimov; **Keep on the NAS** downloads it into `cache/coed/manuals/` and links it to the disk, so it opens even when Asimov is slow. Outbound requests only.
+
+### 5.14 📸 Captures in the emulator (1.11)
+
+<p align="center"><img src="docs/screenshots/emu-capture.png" width="70%" alt="The capture button over the emulator"></p>
+
+In **▶ Try**, a round **📸** button sits in the bottom right corner. One press keeps the emulator's screen as a PNG in the disk card (**Emulator captures**, the last 12). Under each one, **Photo** makes it the card's picture (the one the mosaic and party mode show), **✕** deletes it. The emulator files are not changed: CoED adds the button when it serves the page. A user account is needed (guests can look, not capture).
+
+### 5.15 Play next, from the iPhone (1.11)
+
+<p align="center"><img src="docs/screenshots/m-fr-iphone-next.png" width="32%" alt="The play next list on an iPhone"> <img src="docs/screenshots/en-gs-next.png" width="60%" alt="The play next window"></p>
+
+The honest version first: **the card cannot be driven from outside**. It is the Apple II that chooses its disks, and CoED never opens anything on the network to try. What CoED can do is prepare the choice. **📲 Play next** (Disks tab, or **📲 On the Apple II** in a disk card or the disk of the day) puts up to 8 disks in a list. On your share, the card then shows a category called **> A JOUER** at the top: on the Apple II, **Browse Disks**, **Y**, **> A JOUER**, **Return** on the game. Pick from the sofa on the iPhone, start on the IIGS without searching.
+
+The card reads the list of categories once per session: if **> A JOUER** does not show, pick the source again (key **7**) or restart the Apple II. Once used, the row stays, even empty, so it never goes missing.
+
+### 5.16 Music for the IIGS: playlists and radio (1.11)
+
+<p align="center"><img src="docs/screenshots/en-gs-music.png" width="49%" alt="Playlists and radio stations"> <img src="docs/screenshots/en-gs-playlist.png" width="49%" alt="Editing a playlist"></p>
+
+**♫ Playlists & radio…** (Sound & Pictures tab). A **playlist** is a list of tracks from the NAS in the order you choose (tap a track to add it, ▲ ▼ to move it). Each one becomes a category of your share on the IIGS: **CoGS Config**, Browse Audio, **Y**, **PL** *name*, and the tracks come in your order (mark them and **Return** plays them in a row).
+
+**Radio stations**: a name and a stream address (MP3, http or https). The card asks the share for its station list when you press **R** on the audio hub; ACIM answers an empty list, CoED answers yours. The NAS only hands out the list; the card tunes in to the station itself, straight from the internet. *Not yet tried on a real card: if a station will not play, try its `http://` address.*
+
+### 5.17 The weekly wall (1.11)
+
+<p align="center"><img src="docs/screenshots/en-gs-wall.png" width="80%" alt="The weekly wall"></p>
+
+**🏆 Wall** (Disks tab): who played what this week (or month). A **play** is the card starting a disk it had not read for 30 minutes; a **save** is the card writing to a disk again after 30 quiet minutes (a saved game, a score, a level). The most played games get 🥇 🥈 🥉, each card is listed with its plays and saves (an admin can **Name** it, "Living room IIGS"), and the latest events follow. Everything stays on the NAS, in `cache/coed/more.json`.
+
+### 5.18 Brutal Deluxe archives (1.11)
+
+<p align="center"><img src="docs/screenshots/en-gs-bdx.png" width="80%" alt="The Archives tab set to Brutal Deluxe"></p>
+
+The **Archives** tab (formerly Asimov) has a switch: **Asimov** or **Brutal Deluxe**. Brutal Deluxe (brutaldeluxe.fr) keeps three big collections: **IIGS** (the GS collections), **France** (about 150 French publishers, one folder each) and **Underground** (about 100 crack and demo groups). It works exactly like Asimov: an admin clicks **Build the list** once, CoED walks the folders gently (outbound requests only, nothing on the NAS is opened), keeps the list in `cache/coed/brutaldeluxe.json` and walks again every week. The folder menu filters by collection (▸ France) or by one publisher or group; **Import** downloads into the folder you pick.
 
 ---
 
@@ -513,7 +562,8 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_IMPORT_MAX_MB` | `200` | Largest file *From the web* accepts. |
 | `COED_EMU` (build argument) | `1` | `0`: build the image without the ▶ Try emulator. |
 | `COED_IMPORT_LAN` | | `1`: also allow imports from addresses on your own network. |
-| `COED_ASIMOV_URL` | Asimov mirror | Where the Asimov tab walks (`…/images/`). `COED_ASIMOV_REFRESH=0`: no weekly walk. |
+| `COED_ASIMOV_URL` | Asimov mirror | Where the Archives tab walks (`…/images/`). `COED_ASIMOV_REFRESH=0`: no weekly walk. |
+| `COED_BDX_URL` | `https://brutaldeluxe.fr/products/` | Where the Brutal Deluxe walk starts (`gs/`, `france/`, `underground/` under it). |
 | `COED_OWNER` | | `uid:gid` given to files CoED creates. |
 | `TZ` | | Time zone for the log. |
 
@@ -526,6 +576,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * CoED adds what ACIM does not have: a ProDOS reader and formatter (`coed/prodos.py`), uploads, trash, snapshots, accounts (`coed/auth.py`), and a JSON API used by the page.
 * The page is plain HTML, CSS and JavaScript with no external resource: it works with no internet access. (The ▶ Try emulator page fetches its button icons from a font site; without internet they are just missing.) Super Hi-Res pictures and PCM audio are decoded in the browser.
 * `coed/extras.py` holds what came in 1.3: DOS-order detection and conversion, imports from the web, versions (hooked just before ACIM handles a card's PUT), the *Now on the IIGS* list, and disk cards (notes, favorites and screenshots in `cache/coed/disks.json` and `cache/coed/shots/`).
+* `coed/more.py` (1.11): disk of the day, game sheets and manuals, emulator captures, the *play next* list, playlists and stations (CoED adds virtual categories to ACIM's catalog pages and answers the card's station list, without touching `cim.py`), and the weekly wall. `coed/bdx.py`: the Brutal Deluxe walk, reusing the Asimov one.
 * The pixel font is built by `tools/mkfont.py` from the Adafruit GFX classic 5×7 glyphs, with French accents.
 * Standard library only on the Python side (ACIM's converters need ffmpeg, Pillow and numpy, installed by the Dockerfile).
 

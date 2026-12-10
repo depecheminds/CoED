@@ -406,7 +406,7 @@ body.tgs .mosaic .tile .noart { border:1px solid #000; background:#eee; }
 @media (min-width: 901px) {
   #w-asi #aT { table-layout:fixed; }
   #w-asi col.c-m { width:7em; } #w-asi col.c-f { width:30%; } #w-asi col.c-s { width:7em; }
-  #w-asi col.c-c { width:4.5em; } #w-asi col.c-i { width:9em; }
+  #w-asi col.c-c { width:4.5em; } #w-asi col.c-i { width:11em; }
 }
 
 /* first start guide */
@@ -437,3 +437,40 @@ body.tgs .party { background:#5a5fd0; color:#fff; }
 @media (max-aspect-ratio: 1/1) { .party .pmain { flex-direction:column; } .party .pbox { width:90vw; } .party .ptitle { font-size:5vh; } }
 .party .pnow, .party .psub, .party .pstate, .party .pfoot { line-height:1.45; }
 body.t8 .party .plogo svg path { fill:var(--fg); }
+
+/* 1.11: disk of the day, play next, wall, music, game sheet, Brutal Deluxe */
+.daily { max-width:1400px; margin:0 auto 8px; padding:6px 10px; display:flex; gap:12px; align-items:center; }
+.daily:empty { display:none; }
+body.t8 .daily { border:1px dashed var(--fg); }
+body.tgs .daily { background:#fff; border:2px solid #000; border-radius:6px; }
+.dailyart { flex:0 0 auto; width:128px; height:80px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.dailyart canvas, .dailyart img { width:128px; height:80px; image-rendering:pixelated; object-fit:cover; }
+.dailyart .ico { transform:scale(2); }
+.dailytxt { flex:1; min-width:0; }
+.dailytxt .dname { font-size:1.15em; }
+.dailytxt .toolbar { margin:4px 0 0; flex-wrap:wrap; }
+.nextlist { display:flex; flex-direction:column; gap:2px; max-height:38vh; overflow:auto; }
+.nextrow { display:flex; align-items:center; gap:8px; padding:4px 2px; border-bottom:1px dotted currentColor; }
+.nextrow .nnum { width:1.6em; text-align:right; opacity:.7; }
+.nextrow .nname { flex:1; min-width:0; word-break:break-word; }
+.nextrow.pick { cursor:pointer; }
+.nextrow.pick:hover { outline:1px solid currentColor; }
+.cols2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.infogrid { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
+.infogrid label { display:flex; flex-direction:column; gap:2px; }
+.manuals, .caps { margin-top:8px; }
+.manuals .mlist div { margin:3px 0; word-break:break-word; }
+.capstrip { display:flex; gap:8px; overflow-x:auto; padding:4px 0; }
+.cap1 { flex:0 0 auto; text-align:center; }
+.cap1 img { width:140px; height:96px; object-fit:contain; image-rendering:pixelated; background:#000; display:block; }
+table.wall td { vertical-align:top; }
+.wallrecent { max-height:24vh; overflow:auto; line-height:1.6; }
+#dlgB h4 { margin:12px 0 4px; }
+.asrc { margin-bottom:4px; }
+@media (max-width:640px) {
+  .daily { margin:0 0 6px; align-items:flex-start; gap:8px; }
+  .dailyart, .dailyart canvas, .dailyart img { width:96px; height:60px; }
+  .cols2 { grid-template-columns:1fr; }
+  .nextrow { padding:8px 2px; }
+  .nextrow .btn { min-height:36px; }
+}

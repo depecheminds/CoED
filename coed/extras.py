@@ -758,6 +758,10 @@ def count_plays():
                 m["plays"] = int(m.get("plays", 0)) + 1
                 m["played"] = int(v)
             changed = True
+            try:
+                C.more.note_play(k)
+            except Exception:
+                pass
         SESS[k] = v
     if changed:
         with _mlock:

@@ -65,7 +65,7 @@ def _page(url):
         return base, r.read(4 << 20).decode("utf-8", "replace")
 
 
-def _listing(url):
+def _listing(url, exts=None):
     """-> (subfolder URLs, [(name, url, size)])"""
     base, page = _page(url)
     p = X._Links()
@@ -93,7 +93,7 @@ def _listing(url):
             continue
         name = urllib.parse.unquote(f.path.rsplit("/", 1)[-1])
         ext = os.path.splitext(name)[1][1:].lower()
-        if ext in DISK_EXT:
+        if ext in (exts or DISK_EXT):
             files.append((name, full, sizes.get(h, 0)))
     return dirs, files
 
