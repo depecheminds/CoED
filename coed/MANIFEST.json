@@ -1,17 +1,17 @@
 {
- "version": "1.14.0",
- "tag": "24de6e7ffc3ef06a9d8a8524b84347d88f5484cd",
+ "version": "1.14.1",
+ "tag": "be7b7e8cc852fda79630aa45594faebbb7a7a3d3",
  "image_rev": 1,
  "acim_ref": "ebe96023262c73649b93e97ae5755b6272945894",
- "notes_fr": "Disque du jour : après vos disques, « Un autre » fait découvrir des titres que vous n'avez pas (CoGS Catalog Local, What is the 2gs?, Asimov, Brutal Deluxe), avec un bouton Importer. Contient aussi le correctif What is the 2gs? (1.13.1).",
- "notes_en": "Disk of the day: after your disks, “Another” lets you discover titles you don't have (CoGS Catalog Local, What is the 2gs?, Asimov, Brutal Deluxe), with an Import button. Also includes the What is the 2gs? fix (1.13.1).",
+ "notes_fr": "Disque du jour : « Un autre » reste toujours au même endroit (premier bouton), ✕ dans le coin, hauteur fixe.",
+ "notes_en": "Disk of the day: “Another” always stays in the same place (first button), ✕ in the corner, steady height.",
  "files": {
-  "VERSION": "bb0df1bd902faba507c15975eb9973e695f2732f760d851b4f9c7ba17068f5ff",
+  "VERSION": "0ccd4990d8e0fa4731ff613065a24fe917f2dcfbb1ed921e8269ade695077115",
   "asimov.py": "c2bde24beaa40b85aa646888fc9f300f31be45d28d156f84f9ce35126614cac1",
   "auth.py": "6ed1bd72d70189ca0bf92bd73891f6bef22c78728d2db9ea4c6651419b9cbc22",
   "backup.py": "09b416574e01e325f15e694ecb2b1bac838a729060519b2ac5272b126fd5332f",
   "bdx.py": "accb0349759c67b9c9fa16bd625c029f4ecf6989182f9792c1fadfb032335d22",
-  "coed.py": "1caec1a697d73dc00d0a4b5fafb314c22e936fe7b92a5212950a9a8f6992380e",
+  "coed.py": "4c74b0c8a815f753c1b52181912d691188d54471c54ef7980c285ead563f9758",
   "compil.py": "970c7cf54d1ff11dbe3b4cf3ce2a0e65e51fb7bd268d11e10684dd49f1a83731",
   "covers.py": "66785a8566d771a18f99f0f5035652dc4136daa37957c0980098dda4f1b245ed",
   "dupes.py": "16b2f4aa0a48da944b9ce3829b5abc0fceb54a0f5eca168ef128e084cd2f3e78",
@@ -23,7 +23,7 @@
   "sources.py": "b2c726c9e28248e07f728b211d119c0d4d769874cf75cae1cc576ee90002f74c",
   "watch.py": "3d3867d154b2f20c528d3be27ec647c1c091c931d4ad6bccd9ed2bf273068abb",
   "wishes.py": "51d201c78a6fd28f5374ae0d78efc2ec4b5091b2a1462c5e32e929b879e34f65",
-  "static/app.js": "d64f36e931e2114b001dfc69f91836fc02b7706688b12744dfef20239a8e18d6",
+  "static/app.js": "3da6713244efbc743cc5e6d899c39510656be044552e2d4a84b4b769edb92019",
   "static/apple-touch-icon.png": "17b275554c98177d9418048423b76f5dcd58e84434853ecd0038d5ce4d952278",
   "static/coed-emu.js": "dc9fbb313b496d29d2f3b227f98c88c3bf8cce74e5c4e1d40bc392f7623848f3",
   "static/cogs5x7.ttf": "14174ba5c15b5bfe20cc3deb28e563d2118b23a6b8a458c3be9a49fed99ad618",
@@ -34,6 +34,6 @@
   "static/manifest.webmanifest": "a7763966599ee497fd32ad6dc3e32d48b6f230102c1d912bd282718478832216",
   "static/mark-signed.svg": "6b10686f011697dc18b993c41b6c87d44728b9e0ff501e9674dcfa0aee43669b",
   "static/mark.svg": "ab43295af3a7a9c5e86cd9bea7501b811cc59859ee17bae523406d31439f41a1",
-  "static/style.css": "caa53f437fe1792e7373fc6711166fd1e023f60686cfde3a094be4d07e4a0bcf"
+  "static/style.css": "5691a824e5bc994c0fc844d05854877503a5ee71e3e7941ba84b04b86321f1be"
  }
 }
