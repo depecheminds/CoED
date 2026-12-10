@@ -1,17 +1,17 @@
 {
- "version": "1.12.0",
- "tag": "ad2c1a123f0522f25b688f9cc322881b2e2acbdb",
+ "version": "1.12.1",
+ "tag": "c956187d2da142f3cbbd06f2283eefacc38b51d3",
  "image_rev": 1,
  "acim_ref": "ebe96023262c73649b93e97ae5755b6272945894",
- "notes_fr": "Bouton « Mettre à jour » dans la console (clic sur le numéro de version) : plus besoin de recopier le ZIP.",
- "notes_en": "An Update button in the console (click the version number): no more copying the ZIP.",
+ "notes_fr": "Le petit carré en haut à gauche des fenêtres ferme vraiment (style IIGS), en plus du bouton Fermer.",
+ "notes_en": "The small square at the top left of windows really closes them (IIGS look), besides the Close button.",
  "files": {
-  "VERSION": "c92df6bdde330be219d62f48ec6490b01889436f2f59027aab200e74de619168",
+  "VERSION": "d723798f2436b46872ee9a012632d6f5602ab9297be05780a79ba29733f8a532",
   "asimov.py": "c2bde24beaa40b85aa646888fc9f300f31be45d28d156f84f9ce35126614cac1",
   "auth.py": "6ed1bd72d70189ca0bf92bd73891f6bef22c78728d2db9ea4c6651419b9cbc22",
   "backup.py": "09b416574e01e325f15e694ecb2b1bac838a729060519b2ac5272b126fd5332f",
   "bdx.py": "accb0349759c67b9c9fa16bd625c029f4ecf6989182f9792c1fadfb032335d22",
-  "coed.py": "a548790fdc49cc79b6eceb313e9d68239c5081db53de6bd878227e6899fd5611",
+  "coed.py": "9628f1b0cc153d235b73cba88df1618dfb64c029e3487f7fc52a93874777929c",
   "compil.py": "970c7cf54d1ff11dbe3b4cf3ce2a0e65e51fb7bd268d11e10684dd49f1a83731",
   "covers.py": "66785a8566d771a18f99f0f5035652dc4136daa37957c0980098dda4f1b245ed",
   "dupes.py": "16b2f4aa0a48da944b9ce3829b5abc0fceb54a0f5eca168ef128e084cd2f3e78",
@@ -22,7 +22,7 @@
   "selfupdate.py": "e3781238bcf6d4c492092396ecbe2e50bb72c9978aaa53a4e19485621bb14009",
   "watch.py": "3d3867d154b2f20c528d3be27ec647c1c091c931d4ad6bccd9ed2bf273068abb",
   "wishes.py": "51d201c78a6fd28f5374ae0d78efc2ec4b5091b2a1462c5e32e929b879e34f65",
-  "static/app.js": "341419630e3c677e6e387da7cad18b65e5da8b6ef0d04af6a5cb95501420e8d2",
+  "static/app.js": "884028919328efce6750c98a934b8f3508f801428c0f02a9e5ec69a2a3635e10",
   "static/apple-touch-icon.png": "17b275554c98177d9418048423b76f5dcd58e84434853ecd0038d5ce4d952278",
   "static/coed-emu.js": "dc9fbb313b496d29d2f3b227f98c88c3bf8cce74e5c4e1d40bc392f7623848f3",
   "static/cogs5x7.ttf": "14174ba5c15b5bfe20cc3deb28e563d2118b23a6b8a458c3be9a49fed99ad618",
@@ -33,6 +33,6 @@
   "static/manifest.webmanifest": "a7763966599ee497fd32ad6dc3e32d48b6f230102c1d912bd282718478832216",
   "static/mark-signed.svg": "6b10686f011697dc18b993c41b6c87d44728b9e0ff501e9674dcfa0aee43669b",
   "static/mark.svg": "ab43295af3a7a9c5e86cd9bea7501b811cc59859ee17bae523406d31439f41a1",
-  "static/style.css": "b576315cd5f52e1035465f57a78f48a4ae7c6c18252d322d02d5c5e5695115fa"
+  "static/style.css": "caa53f437fe1792e7373fc6711166fd1e023f60686cfde3a094be4d07e4a0bcf"
  }
 }
