@@ -1775,6 +1775,7 @@ async function paintDaily() {
   box = $("#daily");
   if (!box) return;
   if (!d) { box.innerHTML = ""; return; }
+  if (d.disc) return paintDiscovery(box, d, day);
   const x = (LIB && LIB.disks.find(y => y.rel === d.rel)) || {rel: d.rel, name: d.name, kind: "disk", ext: d.rel.split(".").pop().toLowerCase()};
   x.kind = "disk";
   const inf = d.info || {}, bits = [inf.year, inf.pub, LANG === "fr" ? inf.genre : inf.genre_en].filter(Boolean);
@@ -1787,9 +1788,34 @@ async function paintDaily() {
   if ($("#dTry")) $("#dTry").onclick = () => tryDisk(x);
   $("#dNext").onclick = () => playNext(x.rel, x.name);
   $("#dOther").onclick = async () => {
-    if ((d.pool || 0) <= 1) { toast(T("C'est le seul disque démarrable de ta bibliothèque : ajoute-en d'autres (Archives, Importer) pour que « Un autre » ait du choix.", "This is the only bootable disk in your library: add more (Archives, Import) so “Another” has a choice.")); return; }
+    if ((d.pool || 0) <= 1) { toast(T("Rien d'autre à proposer pour l'instant : construisez une liste dans l'onglet Archives pour découvrir d'autres titres.", "Nothing else to offer yet: build a list in the Archives tab to discover more titles.")); return; }
     await api("/api/daily/next", {}).catch(() => {}); paintDaily();
   };
+  $("#dHide").onclick = () => { localStorage.coedDailyHide = day; box.innerHTML = ""; };
+}
+
+/* 1.14: after your own disks, "Another" offers titles to discover: the CoGS
+   Catalog Local copy on the NAS, then the archives CoED listed. */
+const DSRC = {local: "CoGS Catalog Local", w2gs: "What is the 2gs?", asi: "Asimov", bdx: "Brutal Deluxe"};
+function paintDiscovery(box, d, day) {
+  const x = d.disc, bits = [x.y, x.pub, x.m === "gs" ? "IIGS" : x.m === "8" ? "Apple II" : ""].filter(Boolean);
+  const where = x.src === "local"
+    ? `<div class="mute">${T(`Déjà sur la carte : <b>Browse Catalog Local</b> › ${esc(x.where)}. Rien à importer.`, `Already on the card: <b>Browse Catalog Local</b> › ${esc(x.where)}. Nothing to import.`)}</div>`
+    : `<div class="mute">${esc(x.where)}${x.fit === "~" ? " · " + T("CoED le convertit à l'import", "CoED converts it on import") : ""}</div>`;
+  box.innerHTML = `<div class="dailyart"><span class="ico">✧</span></div>
+    <div class="dailytxt"><div class="mute">☀ ${T("Disque du jour", "Disk of the day")} · ${T("à découvrir", "to discover")} · ${esc(DSRC[x.src] || x.src)} · ${d.n}/${d.pool}</div>
+      <b class="dname">${esc(x.n.replace(/\.(po|2mg|hdv|dsk|do|zip)$/i, ""))}</b>${bits.length ? `<div class="mute">${esc(bits.join(" · "))}</div>` : ""}${where}
+      <div class="toolbar">${x.src !== "local" ? `<button class="btn needs-user" id="dImp">⇩ ${T("Importer", "Import")}</button>${x.page ? `<a class="btn" href="${esc(x.page)}" target="_blank" rel="noopener">${T("Sa page", "Its page")}</a>` : ""}<button class="btn needs-user" id="dWish" title="${T("Ajouter à la liste de souhaits", "Add to the wish list")}">☆</button>` : ""}<button class="btn" id="dOther">↻ ${T("Un autre", "Another")}</button><button class="btn" id="dHide" title="${T("Masquer jusqu'à demain", "Hide until tomorrow")}">✕</button></div></div>`;
+  if ($("#dImp")) $("#dImp").onclick = async () => {
+    const res = await act("import", {url: x.url, folder: ""}, T(`Téléchargement de ${x.n} lancé : suivez-le dans l'onglet Disques.`, `Download of ${x.n} started: follow it in the Disks tab.`));
+    if (res && res.job) JOBS = [res.job].concat(JOBS);
+    $("#dImp").textContent = "✓"; $("#dImp").disabled = true;
+  };
+  if ($("#dWish")) $("#dWish").onclick = async () => {
+    await act("wish/add", {title: wishTitle(x.n), src: (x.where ? x.where + "/" : "") + x.n}, T(`« ${wishTitle(x.n)} » ajouté aux souhaits.`, `“${wishTitle(x.n)}” added to the wish list.`));
+    $("#dWish").textContent = "★"; $("#dWish").disabled = true;
+  };
+  $("#dOther").onclick = async () => { await api("/api/daily/next", {}).catch(() => {}); paintDaily(); };
   $("#dHide").onclick = () => { localStorage.coedDailyHide = day; box.innerHTML = ""; };
 }
 

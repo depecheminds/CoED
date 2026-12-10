@@ -182,7 +182,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.13.2: control panel on http://192.168.x.x:8272/
+CoED 1.14.0: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -347,6 +347,8 @@ Note the games you are looking for: **☆** on a row of the Archives tab (CoED o
 <p align="center"><img src="docs/screenshots/en-gs-daily.png" width="80%" alt="The disk of the day above the library"></p>
 
 Above the library, CoED picks **one bootable disk the card has never started** (once they have all been played: one of the least played). It stays the same all day, with its box or title screen, year, publisher and genre. **Card** opens its card, **▶ Try** runs it in the browser, **📲 On the Apple II** puts it in the *play next* list (5.15), **↻ Another** draws again, **✕** hides it until tomorrow.
+
+**To discover something new (1.14).** Once your own disks have been shown, **↻ Another** goes on with titles you don't have yet: the bootable disks of your **CoGS Catalog Local** copy (already on the card, in *Browse Catalog Local*: nothing to import) and, mixed in, titles from the archives CoED has listed (What is the 2gs?, Asimov, Brutal Deluxe; only what the card can mount, as is or after CoED converts it). For those, **⇩ Import** fetches the disk into the library, **Its page** opens the title's page on What is the 2gs?, **☆** adds it to the wish list. About forty new ones a day, the same all day. Build an archive's list first (Archives tab) to get its titles here.
 
 ### 5.13 Game sheets: year, publisher, genre, manual (1.11)
 

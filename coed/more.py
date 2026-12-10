@@ -75,26 +75,92 @@ def _images():
 
 # ------------------------------------------------------------ disk of the day
 
+DISC_N = 40          # discoveries offered per day after your own disks
+
+
+def _discoveries(day, have_keys):
+    """Titles you don't have yet, to discover: the CoGS Catalog Local copy on
+    the NAS, then the archives CoED already listed (Asimov, What is the 2gs?,
+    Brutal Deluxe). Only what the card can use (mounts as is, or CoED
+    converts it on import). The same list all day, mixed between sources."""
+    import bdx
+    import sources
+    h = lambda k: hashlib.sha1((day + k).encode("utf-8", "replace")).hexdigest()
+    pools = []
+    try:
+        loc = C.lib().local
+        names = dict(C.cim.LOCAL_CATS)
+        with loc.lock:
+            got = [t for t in loc.titles if t.file in loc.have and t.boot and not t.added]
+        pools.append([{"src": "local", "n": t.name, "where": names.get(t.cat, t.cat),
+                       "m": "gs" if t.gs_only() else "8", "k": covers.norm(t.name)} for t in got])
+    except Exception:
+        pass
+    arch = (("w2gs", sources.W2GS_S.CAT, sources.W2GS_S.fit, sources.W2GS_S.url),
+            ("asi", A.CAT, lambda it: A.card_fit(it["n"]), lambda it: A.CAT["root"] + "/".join(urllib.parse.quote(x) for x in ((it["f"] + "/" if it["f"] else "") + it["n"]).split("/"))),
+            ("bdx", bdx.CAT, lambda it: A.card_fit(it["n"]), lambda it: bdx.CAT["root"] + "/".join(urllib.parse.quote(x) for x in ((it["f"] + "/" if it["f"] else "") + it["n"]).split("/"))))
+    for key, cat, fit, url in arch:
+        rows = []
+        for it in cat.get("items") or []:
+            if it.get("doc"):
+                continue
+            f = fit(it)
+            if f not in ("ok", "~"):
+                continue
+            rows.append((it, f))
+        rows.sort(key=lambda r: h(key + r[0]["f"] + r[0]["n"]))
+        out = []
+        for it, f in rows[:DISC_N * 3]:
+            try:
+                u = url(it)
+            except Exception:
+                continue
+            out.append({"src": key, "n": it["n"], "where": it.get("f", ""), "m": it.get("m", ""), "fit": f, "url": u,
+                        "page": it.get("page", ""), "y": it.get("y", ""), "pub": it.get("pub", ""),
+                        "k": covers.norm(re.sub(r"\.(zip|2mg|po|hdv|dsk|do|shk|sdk|bxy)$", "", it["n"], flags=re.I))})
+        pools.append(out)
+    for p in pools:
+        if p and p[0]["src"] == "local":
+            p.sort(key=lambda d: h("local" + d["n"]))
+    # one from each source in turn, skipping titles already in the library
+    picks, seen = [], set(have_keys)
+    while len(picks) < DISC_N and any(pools):
+        for p in pools:
+            while p:
+                d = p.pop(0)
+                if d["k"] and d["k"] not in seen:
+                    seen.add(d["k"])
+                    picks.append(d)
+                    break
+    return picks
+
+
 def daily():
-    """A bootable disk never started by the card, the same all day."""
+    """A bootable disk never started by the card, the same all day. "Another"
+    goes on with the least played ones, then with titles to discover."""
     day = datetime.date.today().isoformat()
     imgs = _images()
     meta = X.META
     boot = [r for r, i in imgs.items() if i.bootable]
-    if not boot:
-        return None
     key = lambda r: hashlib.sha1((day + r).encode()).hexdigest()
     never = sorted((r for r in boot if not meta.get(r, {}).get("plays")), key=key)
-    # never started first; "Another" then goes on with the least played ones
     rest = sorted((r for r in boot if r not in never), key=lambda r: (meta.get(r, {}).get("plays", 0), key(r)))[:20]
     order = never + rest
-    n = D["skip"].get(day, 0) % len(order)
+    disc = _discoveries(day, [covers.norm(i.display) for i in imgs.values()])
+    total = len(order) + len(disc)
+    if not total:
+        return None
+    n = D["skip"].get(day, 0) % total
+    if n >= len(order):
+        d = dict(disc[n - len(order)])
+        d.pop("k", None)
+        return {"disc": d, "name": d["n"], "day": day, "pool": total, "boot": len(boot), "n": n + 1}
     rel = order[n]
     fresh = rel in never
     pool = order
     i = imgs[rel]
     return {"rel": rel, "name": i.display, "folder": i.folder, "day": day, "fresh": fresh,
-            "pool": len(pool), "boot": len(boot), "cov": bool(covers.STATE.get(rel, {}).get("file")),
+            "pool": total, "boot": len(boot), "n": n + 1, "cov": bool(covers.STATE.get(rel, {}).get("file")),
             "info": info(rel)}
 
 
