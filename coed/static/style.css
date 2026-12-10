@@ -482,3 +482,10 @@ body.tgs .title .box:not(.zoom) { cursor:pointer; }
 body.tgs .title .box:not(.zoom):active { background:#000; }
 body.tgs #w-lib > .title .box { cursor:default; }
 body.tgs #w-lib > .title .box:active { background:#fff; }
+
+/* 1.14.1: the disk of the day keeps its buttons in place: ↻ first, ✕ in the corner, steady height */
+.daily { position: relative; min-height: 126px; align-items: stretch; }
+.daily .dailyart { align-self: center; }
+.daily .dailytxt { display: flex; flex-direction: column; flex: 1; }
+.daily .dailytxt .toolbar { margin-top: auto; padding-top: 4px; }
+.daily .dhide { position: absolute; top: 6px; right: 6px; }

@@ -1779,10 +1779,10 @@ async function paintDaily() {
   const x = (LIB && LIB.disks.find(y => y.rel === d.rel)) || {rel: d.rel, name: d.name, kind: "disk", ext: d.rel.split(".").pop().toLowerCase()};
   x.kind = "disk";
   const inf = d.info || {}, bits = [inf.year, inf.pub, LANG === "fr" ? inf.genre : inf.genre_en].filter(Boolean);
-  box.innerHTML = `<div class="dailyart">${d.cov ? `<canvas id="dCov" width="320" height="200"></canvas>` : x.flags & 4 ? `<img src="/api/shot?rel=${encodeURIComponent(d.rel)}" alt="">` : `<span class="ico">${iconFor(x)}</span>`}</div>
+  box.innerHTML = `<button class="btn dhide" id="dHide" title="${T("Masquer jusqu'à demain", "Hide until tomorrow")}">✕</button><div class="dailyart">${d.cov ? `<canvas id="dCov" width="320" height="200"></canvas>` : x.flags & 4 ? `<img src="/api/shot?rel=${encodeURIComponent(d.rel)}" alt="">` : `<span class="ico">${iconFor(x)}</span>`}</div>
     <div class="dailytxt"><div class="mute">☀ ${T("Disque du jour", "Disk of the day")} · ${d.fresh ? T("jamais lancé par la carte", "never started by the card") : T("parmi les moins joués", "among the least played")}</div>
       <b class="dname">${esc(d.name)}</b>${bits.length ? `<div class="mute">${esc(bits.join(" · "))}</div>` : ""}
-      <div class="toolbar"><button class="btn" id="dCard">${T("Fiche", "Card")}</button>${canTry(x) ? `<button class="btn" id="dTry">▶ ${T("Essayer", "Try")}</button>` : ""}<button class="btn needs-user" id="dNext" title="${T("Le mettre dans « > A JOUER » sur l'Apple II", "Put it in “> A JOUER” on the Apple II")}">📲 ${T("Sur l'Apple II", "On the Apple II")}</button><button class="btn" id="dOther">↻ ${T("Un autre", "Another")}</button><button class="btn" id="dHide" title="${T("Masquer jusqu'à demain", "Hide until tomorrow")}">✕</button></div></div>`;
+      <div class="toolbar"><button class="btn" id="dOther">↻ ${T("Un autre", "Another")}</button><button class="btn" id="dCard">${T("Fiche", "Card")}</button>${canTry(x) ? `<button class="btn" id="dTry">▶ ${T("Essayer", "Try")}</button>` : ""}<button class="btn needs-user" id="dNext" title="${T("Le mettre dans « > A JOUER » sur l'Apple II", "Put it in “> A JOUER” on the Apple II")}">📲 ${T("Sur l'Apple II", "On the Apple II")}</button></div></div>`;
   if (d.cov) fetch("/api/cover?rel=" + encodeURIComponent(d.rel)).then(r => r.arrayBuffer()).then(b => { const cv = $("#dCov"); if (cv) drawSHR(cv, b, b.byteLength >= 32768 ? 32256 : 32200); });
   $("#dCard").onclick = () => diskCard(x);
   if ($("#dTry")) $("#dTry").onclick = () => tryDisk(x);
@@ -1802,10 +1802,10 @@ function paintDiscovery(box, d, day) {
   const where = x.src === "local"
     ? `<div class="mute">${T(`Déjà sur la carte : <b>Browse Catalog Local</b> › ${esc(x.where)}. Rien à importer.`, `Already on the card: <b>Browse Catalog Local</b> › ${esc(x.where)}. Nothing to import.`)}</div>`
     : `<div class="mute">${esc(x.where)}${x.fit === "~" ? " · " + T("CoED le convertit à l'import", "CoED converts it on import") : ""}</div>`;
-  box.innerHTML = `<div class="dailyart"><span class="ico">✧</span></div>
+  box.innerHTML = `<button class="btn dhide" id="dHide" title="${T("Masquer jusqu'à demain", "Hide until tomorrow")}">✕</button><div class="dailyart"><span class="ico">✧</span></div>
     <div class="dailytxt"><div class="mute">☀ ${T("Disque du jour", "Disk of the day")} · ${T("à découvrir", "to discover")} · ${esc(DSRC[x.src] || x.src)} · ${d.n}/${d.pool}</div>
       <b class="dname">${esc(x.n.replace(/\.(po|2mg|hdv|dsk|do|zip)$/i, ""))}</b>${bits.length ? `<div class="mute">${esc(bits.join(" · "))}</div>` : ""}${where}
-      <div class="toolbar">${x.src !== "local" ? `<button class="btn needs-user" id="dImp">⇩ ${T("Importer", "Import")}</button>${x.page ? `<a class="btn" href="${esc(x.page)}" target="_blank" rel="noopener">${T("Sa page", "Its page")}</a>` : ""}<button class="btn needs-user" id="dWish" title="${T("Ajouter à la liste de souhaits", "Add to the wish list")}">☆</button>` : ""}<button class="btn" id="dOther">↻ ${T("Un autre", "Another")}</button><button class="btn" id="dHide" title="${T("Masquer jusqu'à demain", "Hide until tomorrow")}">✕</button></div></div>`;
+      <div class="toolbar"><button class="btn" id="dOther">↻ ${T("Un autre", "Another")}</button>${x.src !== "local" ? `<button class="btn needs-user" id="dImp">⇩ ${T("Importer", "Import")}</button>${x.page ? `<a class="btn" href="${esc(x.page)}" target="_blank" rel="noopener">${T("Sa page", "Its page")}</a>` : ""}<button class="btn needs-user" id="dWish" title="${T("Ajouter à la liste de souhaits", "Add to the wish list")}">☆</button>` : ""}</div></div>`;
   if ($("#dImp")) $("#dImp").onclick = async () => {
     const res = await act("import", {url: x.url, folder: ""}, T(`Téléchargement de ${x.n} lancé : suivez-le dans l'onglet Disques.`, `Download of ${x.n} started: follow it in the Disks tab.`));
     if (res && res.job) JOBS = [res.job].concat(JOBS);
