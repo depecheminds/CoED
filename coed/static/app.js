@@ -55,10 +55,11 @@ function dialog(title, html, buttons) {
       };
       b.appendChild(el);
     });
-    $("#overlay").classList.add("show");
+    $("#overlay").classList.add("show"); closeBoxTitle();
     const f = $("#dlgB input[type=text], #dlgB input[type=password], #dlgB select"); if (f) setTimeout(() => f.focus(), 30);
   });
 }
+function closeBoxTitle() { const b = $("#dlg > .title .box"); if (b) b.title = T("Fermer", "Close"); }
 function closeDialog(v) { if (dlgResolve) { const r = dlgResolve; $("#overlay").classList.remove("show"); dlgResolve = null; r(v); } }
 const alertBox = (t, h) => dialog(t, h, [{label:"OK", primary:true, value:true}]);
 const confirmBox = (t, h, ok) => dialog(t, h, [{label:T("Annuler","Cancel"), value:false}, {label: ok || "OK", primary:true, value:true}]);
@@ -162,7 +163,7 @@ function tabs() {
   return t;
 }
 function win(id, title, inner) {
-  return `<div class="win" id="${id}"><div class="title"><span class="box"></span><span class="t">${esc(title)}</span><span class="box zoom"></span></div><div class="body">${inner}</div></div>`;
+  return `<div class="win" id="${id}"><div class="title"><span class="box" ${id === "w-lib" ? "" : `title="${T("Fermer (retour aux disques)", "Close (back to the disks)")}"`}></span><span class="t">${esc(title)}</span><span class="box zoom"></span></div><div class="body">${inner}</div></div>`;
 }
 function renderTabs() {
   if (!ME.ok) { $("#tabs").innerHTML = ""; return; }
@@ -1682,6 +1683,14 @@ function splash() {
   s.onclick = () => { clearInterval(t); s.style.display = "none"; };
 }
 let timers = false;
+/* The close box of a IIGS title bar (1.12.1): closes a dialog like Esc;
+   on a tab's window it goes back to the Disks window, the "desktop". */
+document.addEventListener("click", e => {
+  const b = e.target.closest(".title .box:not(.zoom)");
+  if (!b) return;
+  if (b.closest("#dlg")) { closeDialog(null); return; }
+  if (b.closest(".win") && TAB !== "lib") go("lib");
+});
 async function boot() {
   let w;
   try { w = await (await fetch("/api/whoami")).json(); } catch (e) { w = {}; }

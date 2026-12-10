@@ -476,3 +476,9 @@ table.wall td { vertical-align:top; }
   .nextrow { padding:8px 2px; }
   .nextrow .btn { min-height:36px; }
 }
+
+/* 1.12.1: the IIGS close box closes, like in the Finder */
+body.tgs .title .box:not(.zoom) { cursor:pointer; }
+body.tgs .title .box:not(.zoom):active { background:#000; }
+body.tgs #w-lib > .title .box { cursor:default; }
+body.tgs #w-lib > .title .box:active { background:#fff; }
