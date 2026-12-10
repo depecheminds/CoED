@@ -1,6 +1,6 @@
 {
  "version": "1.12.0",
- "tag": "v1.12.0",
+ "tag": "ad2c1a123f0522f25b688f9cc322881b2e2acbdb",
  "image_rev": 1,
  "acim_ref": "ebe96023262c73649b93e97ae5755b6272945894",
  "notes_fr": "Bouton « Mettre à jour » dans la console (clic sur le numéro de version) : plus besoin de recopier le ZIP.",
