@@ -161,7 +161,22 @@ GENRE_OF = {"action-games": "Action", "adventure-games": "Aventure", "board-game
             "role-playing-games": "Jeu de rôle", "sim-games": "Simulation", "sports-games": "Sport",
             "creative-aural": "Musique", "creative-visual": "Graphisme", "productivity-applications": "Bureautique",
             "utility-applications": "Utilitaire", "system-applications": "Utilitaire", "demo-games": "Démo"}
-A_RE = re.compile(r'<a\b[^>]*href="([^"#]+)"[^>]*>(.*?)</a>', re.I | re.S)
+# links written any way: href="..", href='..' or href=.. (the category pages differ from the title pages)
+A_RE0 = re.compile(r"""<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>(.*?)</a\s*>""", re.I | re.S)
+# the site's menu, on every page: hardware and publications are not software
+W2GS_NAV = {"ram", "hardware-accelerators", "disc-controllers", "graphics-cards", "soundcards", "modem-cards",
+            "scanners", "miscellaneous-hardware", "publications-books", "a-magazine", "incider-magazine",
+            "incidera-magazine", "buyers-guide", "gs-magazine", "ii-alive-magazine", "index"}
+
+
+class _Links(object):
+    @staticmethod
+    def findall(src):
+        return [(a or b or c, t) for a, b, c, t in A_RE0.findall(src) if (a or b or c) and not (a or b or c).startswith("#")]
+
+
+A_RE = _Links()
+HTML_RE = re.compile(r"""["'=(]\s*([A-Za-z0-9_./:%-]+\.html)\b""")
 
 
 def _text(s):
@@ -176,6 +191,17 @@ def _ksize(t):
 
 
 class W2GS(Source):
+    def local(self, base, href):
+        """A link on the site, as root + path whatever its spelling (relative,
+        /absolute, http or https, with or without www.), or None."""
+        full = urllib.parse.urljoin(base, html.unescape(href.strip())).split("#")[0].split("?")[0]
+        u, r = urllib.parse.urlparse(full), urllib.parse.urlparse(self.root)
+        if u.scheme not in ("http", "https") or u.netloc.lower().replace("www.", "") != r.netloc.lower().replace("www.", ""):
+            return None
+        if not u.path.startswith(r.path):
+            return None
+        return self.root + u.path[len(r.path):]
+
     key = "whatisthe2gs"
     label = "What is the 2gs?"
     root = os.environ.get("COED_W2GS_URL") or "https://whatisthe2gs.apple2.org.za/"
@@ -194,8 +220,8 @@ class W2GS(Source):
             if m:
                 out[key] = m.group(1).strip()[:60]
         for h, label in A_RE.findall(src):
-            full = urllib.parse.urljoin(url, html.unescape(h))
-            if not full.startswith(self.root + "files/"):
+            full = self.local(url, h)
+            if not full or not full.startswith(self.root + "files/"):
                 continue
             ext = os.path.splitext(urllib.parse.urlparse(full).path)[1][1:].lower()
             lt = _text(label)
@@ -211,25 +237,47 @@ class W2GS(Source):
 
     def walk(self):
         items, seen = [], set()
-        titles = []
-        for top, name, slug in W2GS_CATS:
+        titles, ntitles, nlinks, named_late = [], {}, 0, {}
+        cats = set(c[2] for c in W2GS_CATS)
+        for n, (top, name, slug) in enumerate(W2GS_CATS):
             url = self.root + slug + ".html"
-            self.job.update(current=name, dirs=self.job["dirs"] + 1)
+            # the title pages come after the categories: count them in the estimate
+            self.job.update(current="%s (%d titres repérés / titles found)" % (name, len(titles)),
+                            dirs=self.job["dirs"] + 1, todo=len(W2GS_CATS) - n - 1 + max(len(titles) * len(W2GS_CATS) // (n + 1), 300))
             try:
                 src = self._get(url)
             except Exception as e:
                 self.job["error"] = "%s: %s" % (slug, e)
                 continue
-            for h, label in A_RE.findall(src):
-                full = urllib.parse.urljoin(url, html.unescape(h)).split("?")[0]
-                lt = _text(label)
-                if (not full.startswith(self.root) or not full.endswith(".html") or "/" in full[len(self.root):]
-                        or not lt or full in seen or full[len(self.root):-5] in [c[2] for c in W2GS_CATS]):
+            links = A_RE.findall(src)
+            nlinks += len(links)
+            # an <a> with text gives the title; a picture-only <a>, or a bare "x.html"
+            # in a script or onclick, is kept too, named after its address
+            loose = [(h, "") for h in HTML_RE.findall(src)]
+            for h, label in links + loose:
+                full = self.local(url, h)
+                if not full or not full.endswith(".html") or "/" in full[len(self.root):]:
                     continue
+                slug2 = full[len(self.root):-5]
+                if slug2 in cats or slug2 in W2GS_NAV:
+                    continue
+                lt = _text(label)
+                if full in seen:
+                    if lt and full in named_late:       # a text link after the picture one
+                        t = titles[named_late.pop(full)]
+                        titles[titles.index(t)] = t[:3] + (lt, full)
+                    continue
+                if not lt:
+                    named_late[full] = len(titles)
+                    lt = slug2.replace("-", " ").strip().title()
                 seen.add(full)
                 titles.append((top, name, slug, lt, full))
+                ntitles[slug] = ntitles.get(slug, 0) + 1
             time.sleep(asimov.PAUSE)
         self.job["todo"] = len(titles)
+        if not titles:
+            raise ValueError("aucun titre dans les pages de catégories (%d liens lus) / no title found in the category pages (%d links read)" % (nlinks, nlinks))
+        C.weblog("What is the 2gs?: %d titles (%s)" % (len(titles), ", ".join("%s %d" % kv for kv in sorted(ntitles.items()))))
         for k, (top, name, slug, title, url) in enumerate(titles):
             self.job.update(current=title, dirs=self.job["dirs"] + 1, todo=len(titles) - k - 1)
             try:
@@ -249,6 +297,8 @@ class W2GS(Source):
 
     def fit(self, it):
         # a "2image" archive is a .zip holding a .2mg: CoED unpacks it, the card mounts it
+        if "2image" in (it.get("what") or "").lower() or "/2Image/" in it.get("url", ""):
+            return "ok"
         return asimov.card_fit(it.get("file") or it["n"])
 
 
