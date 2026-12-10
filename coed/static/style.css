@@ -403,6 +403,8 @@ body.tgs .mosaic .tile .noart { border:1px solid #000; background:#eee; }
 /* Asimov list: long names and folder paths wrap; Card and Import stay in view */
 #w-asi #aT td { overflow-wrap:anywhere; }
 #w-asi #aT td.apath { word-break:break-all; }
+#w-asi #aT .fitc { text-align:center; }
+#w-asi #aT td.acts { overflow:visible; overflow-wrap:normal; }
 @media (min-width: 901px) {
   #w-asi #aT { table-layout:fixed; }
   #w-asi col.c-m { width:7em; } #w-asi col.c-f { width:30%; } #w-asi col.c-s { width:7em; }

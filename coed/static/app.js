@@ -1004,10 +1004,13 @@ async function paintAsimov() {
   if (sel.options.length <= 1 && A.cats.length) sel.innerHTML += A.cats.map(([c, n]) => `<option value="${esc(c)}" ${c === AC ? "selected" : ""}>${esc(lab(c))} (${n})</option>`).join("");
   $("#aN").textContent = A.total + T(" fichier(s)", " file(s)");
   const F = AFIT(), pages = Math.max(1, Math.ceil(A.total / A.per));
-  $("#aT").innerHTML = `<colgroup><col><col class="c-m"><col class="c-f"><col class="c-s"><col class="c-c"><col class="c-i"></colgroup><tr><th>${T("Nom", "Name")}</th><th>Machine</th><th>${T("Dossier " + ANAME(), ANAME() + " folder")}</th><th class="num">${T("Taille", "Size")}</th><th>${T("Carte", "Card")}</th><th></th></tr>` +
+  $("#aT").innerHTML = `<colgroup><col><col class="c-m"><col class="c-f"><col class="c-s"><col class="c-c"><col class="c-i"></colgroup><tr><th>${T("Nom", "Name")}</th><th>Machine</th><th>${T("Dossier " + ANAME(), ANAME() + " folder")}</th><th class="num">${T("Taille", "Size")}</th><th class="fitc">${T("Carte", "Card")}</th><th></th></tr>` +
     A.rows.map((r, i) => `<tr class="row${r.fit === "no" ? " skip" : ""}"><td>${esc(r.n)}</td><td class="nowrap">${r.m === "gs" ? "IIGS" : "8-bit"}</td><td class="mute apath">${esc(r.f)}</td><td class="num">${r.s ? mb(r.s) : ""}</td>
-      <td title="${esc(F[r.fit][1])}">${F[r.fit][0]}</td><td class="nowrap"><button class="btn needs-user" data-ai="${i}">${T("Importer", "Import")}</button> <button class="btn needs-user" data-aw="${i}" title="${T("Ajouter ce titre à la liste de souhaits : CoED préviendra quand une version que la carte monte telle quelle apparaîtra", "Add this title to the wish list: CoED tells you when a version the card mounts as is turns up")}">☆</button></td></tr>`).join("") +
+      <td class="fitc" title="${esc(F[r.fit][1])}">${F[r.fit][0]}</td><td class="nowrap acts"><button class="btn needs-user" data-ai="${i}">${T("Importer", "Import")}</button> <button class="btn needs-user" data-aw="${i}" title="${T("Ajouter ce titre à la liste de souhaits : CoED préviendra quand une version que la carte monte telle quelle apparaîtra", "Add this title to the wish list: CoED tells you when a version the card mounts as is turns up")}">☆</button></td></tr>`).join("") +
     (A.count && !A.rows.length ? `<tr><td colspan="6" class="mute">${T("Rien ne correspond.", "Nothing matches.")}</td></tr>` : "");
+  /* the action column is as wide as its buttons, whatever the font and the language */
+  const acts = $("#aT td.acts"), ci = $("#aT col.c-i");
+  if (acts && ci) { ci.style.width = ""; ci.style.width = Math.ceil([...acts.children].reduce((w, b) => w + b.getBoundingClientRect().width, 0) + 24) + "px"; }
   $$("#aT [data-aw]").forEach(b => b.onclick = async () => {
     const r = A.rows[+b.dataset.aw];
     const t = await promptBox(T("Liste de souhaits", "Wish list"), T("Titre à guetter (raccourcissez-le pour trouver toutes les versions)", "Title to watch for (shorten it to catch every version)"), wishTitle(r.n), T("Ajouter", "Add"));
