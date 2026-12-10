@@ -53,7 +53,11 @@ COPY --from=emu /out /opt/emu
 # CoED itself
 COPY coed /opt/coed
 
-ENV PYTHONUNBUFFERED=1 \
+# COED_IMAGE_REV: raised when this Dockerfile changes in a way CoED's code
+# depends on. "Update now" in the console only installs versions made for
+# this image (coed/MANIFEST.json, "image_rev"); others ask for a rebuild.
+ENV COED_IMAGE_REV=1 \
+    PYTHONUNBUFFERED=1 \
     HOME=/cache \
     XDG_CACHE_HOME=/cache \
     ACIM_DIR=/opt/acim \

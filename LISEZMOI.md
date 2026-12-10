@@ -182,7 +182,7 @@ DSM **construit l'image** (une à trois minutes la première fois : Python, ffmp
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.11.1: control panel on http://192.168.x.x:8272/
+CoED 1.12.0: control panel on http://192.168.x.x:8272/
 ```
 
 Ouvrez **`http://IP-du-NAS:8272/`** dans un navigateur. CoED est là. 🎉
@@ -510,6 +510,14 @@ Ils se convertissent un par un en arrière-plan ; la barre d'état affiche *Conv
 
 ## 10. Mise à jour, autres machines, réglages
 
+**Mettre CoED à jour depuis la console (1.12).** Cliquez le numéro de version à côté du logo (ou la note **★ CoED x.y disponible**) : la fenêtre **Mettre à jour CoED** dit quelle version tourne et quelle est la dernière sur GitHub, avec ce qui change.
+
+<p align="center"><img src="docs/screenshots/fr-gs-update.png" width="80%" alt="La fenêtre Mettre à jour CoED"></p>
+
+**Mettre à jour vers x.y** (admins seulement) fait télécharger la nouvelle version par le NAS lui-même, depuis GitHub, en HTTPS : une requête sortante, comme la vérification quotidienne. Rien n'est ouvert vers l'extérieur et le socket Docker n'est pas utilisé. Ce qu'il faut télécharger est écrit dans `coed/MANIFEST.json` : la version, son tag git et une empreinte SHA-256 pour chaque fichier. Chaque fichier est vérifié ; une seule différence et rien ne change. La copie vérifiée va dans `cache/coed/app/<version>/` et CoED redémarre tout seul en quelques secondes (le conteneur continue de tourner ; vos disques, comptes et réglages ne bougent pas). La nouvelle version est *à l'essai* tant que sa console n'a pas répondu : si elle ne démarre pas, CoED revient tout seul à la précédente et la fenêtre le dit. **Revenir à …** annule une mise à jour à la main. Les 3 dernières versions téléchargées sont gardées.
+
+Ce qui demande encore la méthode manuelle ci-dessous : une version dont le manifeste demande une image Docker plus récente (`image_rev`, augmenté quand le Dockerfile change) ou un autre ACIM (`acim_ref`). La fenêtre dit alors « elle s'installe à la main » au lieu de proposer le bouton. Un CoED installé avant la 1.12 n'a pas encore le bouton : installez la 1.12 une fois à la main. `COED_SELFUPDATE=0` désactive la fonction ; une image reconstruite avec un CoED plus récent passe toujours avant une version téléchargée plus ancienne.
+
 **Mettre à jour CoED et ACIM** : téléchargez le nouveau ZIP, remplacez les fichiers de `docker/coed` (gardez `cache/` et votre `docker-compose.yml`), puis Container Manager > **Projet** > `coed` > **Action** > **Arrêter**, **Image** > supprimez `coed:local`, **Projet** > `coed` > **Construire**.
 
 **Quel ACIM j'obtiens ? Une version épinglée.** Le Dockerfile ne prend pas « ce qu'il y a sur GitHub aujourd'hui ». Il nomme une version précise d'ACIM (un *commit*, le long code après `ACIM_REF=`) et l'empreinte SHA-256 de chaque fichier. Pourquoi :
@@ -560,6 +568,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_EMU` (argument de construction) | `1` | `0` : construire l'image sans l'émulateur ▶ Essayer. |
 | `COED_IMPORT_LAN` | | `1` : autoriser aussi les imports depuis des adresses de votre propre réseau. |
 | `COED_ASIMOV_URL` | miroir Asimov | Où l'onglet Archives se promène pour Asimov (`…/images/`). `COED_ASIMOV_REFRESH=0` : pas de parcours hebdomadaire. |
+| `COED_SELFUPDATE` | `1` | `0` : pas de **Mettre à jour** depuis la console, seul le CoED de l'image tourne. |
 | `COED_BDX_URL` | `https://brutaldeluxe.fr/products/` | Où commence le parcours Brutal Deluxe (`gs/`, `france/`, `underground/` dessous). |
 | `COED_OWNER` | | `uid:gid` donné aux fichiers créés par CoED. |
 | `TZ` | | Fuseau horaire du journal. |
@@ -574,6 +583,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * La page est du HTML, CSS et JavaScript simples, sans aucune ressource externe : elle marche sans accès Internet. (La page de l'émulateur ▶ Essayer va chercher ses icônes de boutons sur un site de polices ; sans Internet, elles manquent simplement.) Les images Super Hi-Res et le son PCM sont décodés dans le navigateur.
 * `coed/extras.py` contient ce qui est arrivé en 1.3 : détection et conversion de l'ordre DOS, imports depuis le web, versions (branchées juste avant qu'ACIM traite une écriture PUT de la carte), la liste *En ce moment sur le IIGS*, et les fiches (notes, favoris et captures dans `cache/coed/disks.json` et `cache/coed/shots/`).
 * `coed/more.py` (1.11) : disque du jour, fiches de jeu et manuels, captures d'émulateur, la liste *à jouer*, playlists et radios (CoED ajoute des catégories virtuelles aux pages de catalogue d'ACIM et répond à la liste des radios de la carte, sans toucher à `cim.py`), et le mur de la semaine. `coed/bdx.py` : le parcours de Brutal Deluxe, qui réutilise celui d'Asimov.
+* `coed/selfupdate.py` (1.12) : **Mettre à jour**. Télécharge les fichiers listés dans `coed/MANIFEST.json` (fait par `tools/mkmanifest.py` à chaque version, puis le commit reçoit le tag `v<version>`), vérifie chaque SHA-256 et passe la main à `run.py`, qui choisit le code à lancer et revient en arrière si une version ne démarre pas.
 * La police pixel est fabriquée par `tools/mkfont.py` à partir des glyphes 5×7 classiques d'Adafruit GFX, avec les accents français.
 
 * **La famille ED.** CoED partage son allure avec les autres applis de l'auteur : l'invite `]`, le nom en pixels, les deux lettres **ED** aux six bandes de couleur, un curseur plein, et un petit « by Emmanuel D. » dans un coin. ED, ce sont les initiales de l'auteur. Couleurs, police, générateur de logo et squelette de README sont dans **[docs/BRAND.md](docs/BRAND.md)**.

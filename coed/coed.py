@@ -35,13 +35,14 @@ import dupes
 import wishes
 import more
 import bdx
+import selfupdate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.11.1"
+VERSION = "1.12.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -130,6 +131,9 @@ def hook_handler():
 # ------------------------------------------------------------------ paths
 
 EN = [
+    ("GitHub ne répond pas", "GitHub does not answer"),
+    ("cette version demande une reconstruction", "this version needs the Docker image rebuilt"),
+    ("déjà à jour", "already up to date"), ("rien à annuler", "nothing to undo"),
     ("titre trop court", "title too short"),
     ("le dossier de sauvegarde ne peut pas", "the backup folder cannot be inside the library"),
     ("trop gros pour 32 Mo", "too big for 32 MB: take some games out"), ("trop de jeux", "too many games"),
@@ -260,6 +264,8 @@ def recent(d, key, secs):
 # the main branch)? Nothing is downloaded or installed: the console only
 # shows a discreet note to admins. COED_UPDATE_CHECK=0 turns it off.
 ACIM_REPO = "rperissi/acim"
+RESTART = None                        # set by run.py: start the process again
+CODE_DIR = None                       # set by run.py: where this code runs from
 COED_REPO = "depecheminds/CoED"
 UPDATES = {"checked": 0, "acim_pinned": os.environ.get("ACIM_REF", ""), "acim_latest": "",
            "acim_changed": False, "acim_latest_version": "", "coed_latest": ""}
@@ -302,6 +308,10 @@ def check_updates():
     except Exception:
         pass
     UPDATES["checked"] = int(time.time())
+    try:
+        selfupdate.check()
+    except Exception:
+        pass
 
 
 def _vtuple(v):
@@ -362,6 +372,10 @@ def status():
         lr = max(L.last_read.items(), key=lambda kv: kv[1], default=None)
     st["lastread"] = {"rel": lr[0], "at": lr[1]} if lr and not lr[0].startswith("files/") else None
     st["wishes"] = wishes.view()["alerts"]
+    try:
+        st["self"] = selfupdate.view()
+    except Exception:
+        st["self"] = {}
     st["next"] = len(more.next_view())
     st["played"] = sum(1 for m in extras.META.values() if m.get("plays"))
     return st
@@ -1352,6 +1366,33 @@ def act_card_name(a):
     return {"wall": more.wall(int(a.get("days") or 7))}
 
 
+# ------------------------------------------------------------------ 1.12: update from the console
+
+UPD_ERR = {"no manifest": "GitHub ne répond pas", "blocked": "cette version demande une reconstruction de l'image Docker",
+           "up to date": "déjà à jour", "nothing to undo": "rien à annuler"}
+
+
+def act_update_check(a):
+    return {"self": selfupdate.check()}
+
+
+def act_update_install(a):
+    try:
+        selfupdate.install()
+    except ValueError as e:
+        raise Bad(next((v for k, v in UPD_ERR.items() if str(e).startswith(k)), str(e)))
+    weblog("update to CoED %s asked by %s" % ((selfupdate.INFO.get("manifest") or {}).get("version", "?"), REQ.user or "-"))
+    return {"self": selfupdate.view()}
+
+
+def act_update_rollback(a):
+    try:
+        selfupdate.rollback()
+    except ValueError as e:
+        raise Bad(UPD_ERR.get(str(e), str(e)))
+    return {"self": selfupdate.view()}
+
+
 # ------------------------------------------------------------------ HTTP
 
 ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
@@ -1377,6 +1418,7 @@ ACTIONS = {
     "capture/use": act_capture_use, "next/list": act_next_list, "next/add": act_next_add, "next/del": act_next_del,
     "music": act_music, "playlist/save": act_playlist_save, "playlist/del": act_playlist_del,
     "stations/save": act_stations_save, "wall": act_wall, "card/name": act_card_name,
+    "update/check": act_update_check, "update/install": act_update_install, "update/rollback": act_update_rollback,
 }
 
 
@@ -1809,6 +1851,10 @@ def serve(port):
         return
     srv.daemon_threads = True
     cim.LIB.log("CoED %s: control panel on http://%s:%d/" % (VERSION, cim.lan_ip(), port))
+    try:
+        selfupdate.started()
+    except Exception:
+        traceback.print_exc()
     srv.serve_forever()
 
 
@@ -1833,6 +1879,7 @@ def start(module, port, data_dir):
     more.init(sys.modules[__name__], extras, asimov, data_dir)
     threading.Thread(target=more.loop, daemon=True).start()
     bdx.init(sys.modules[__name__], data_dir)
+    selfupdate.init(sys.modules[__name__], data_dir)
     threading.Thread(target=bdx.loop, daemon=True).start()
     threading.Thread(target=backup.loop, daemon=True).start()
     threading.Thread(target=asimov.loop, daemon=True).start()

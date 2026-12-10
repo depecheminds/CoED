@@ -112,7 +112,9 @@ fetch("mark.svg").then(r => r.ok ? r.text() : null).then(t => { if (t) { MARK = 
 function paintChrome() {
   const v = ME.version || S.web || "";
   $("#ver").textContent = v ? "v" + v : "";
-  $("#ver").title = T("Version de CoED (ACIM ", "CoED version (ACIM ") + (S.version || "?") + ")";
+  $("#ver").title = T("Version de CoED (ACIM ", "CoED version (ACIM ") + (S.version || "?") + ")" + (can("admin") ? T(" · cliquez pour mettre à jour", " · click to update") : "");
+  $("#ver").style.cursor = can("admin") ? "pointer" : "";
+  $("#ver").onclick = () => updateDialog();
   $("#sigver").textContent = v ? " · v" + v : "";
   const gs = localStorage.coedTheme === "gs";
   paintLogo();
@@ -236,6 +238,14 @@ function paintUpdates() {
            if (S.wishes) g.innerHTML += ` <a href="#" id="sWishA" class="warnc">★ ${T(`${S.wishes} souhait${S.wishes > 1 ? "s" : ""} trouvé${S.wishes > 1 ? "s" : ""}`, `${S.wishes} wish${S.wishes > 1 ? "es" : ""} found`)}</a>`;
            if ($("#sWishA")) $("#sWishA").onclick = e => { e.preventDefault(); wishDialog(); };
            if ($("#sGuideA")) $("#sGuideA").onclick = e => { e.preventDefault(); go("card"); }; }
+  const self = S.self || {};
+  if (self.newer && !u.coed_newer) bits.unshift(T(`CoED ${self.latest} disponible`, `CoED ${self.latest} available`));
+  el.textContent = bits.length && can("admin") ? "★ " + bits.join(" · ") : "";
+  if (self.enabled) {
+    el.title = T("Cliquez pour mettre à jour CoED depuis la console", "Click to update CoED from the console");
+    el.onclick = updateDialog;
+    return;
+  }
   el.title = T("Rien n'est installé automatiquement. Voir « Mettre à jour » dans le README : reconstruire l'image Docker.",
                "Nothing is installed automatically. See \"Updating\" in the README: rebuild the Docker image.");
   el.onclick = () => window.open(LANG === "fr" ? "https://github.com/depecheminds/CoED/blob/main/LISEZMOI.md#10-mise-%C3%A0-jour-autres-machines-r%C3%A9glages"
@@ -1903,4 +1913,71 @@ function bindInfo(c, refresh) {
   $$("#dlgB [data-mk]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "…"; try { await act("manual/keep", {rel: c.rel, url: c.manuals[+b.dataset.mk].url}, T("Manuel gardé sur le NAS.", "Manual kept on the NAS.")); refresh(); } catch (e) { b.disabled = false; b.textContent = T("Garder sur le NAS", "Keep on the NAS"); } });
   $$("#dlgB [data-cu]").forEach(b => b.onclick = async () => { await act("capture/use", {rel: c.rel, name: b.dataset.cu}, T("C'est la photo de la fiche.", "It is now the card's picture.")); refresh(); });
   $$("#dlgB [data-cx]").forEach(b => b.onclick = async () => { await act("capture/del", {rel: c.rel, name: b.dataset.cx}); refresh(); });
+}
+
+/* ============================================================ 1.12: UPDATE FROM THE CONSOLE */
+async function updateDialog() {
+  if (!can("admin")) return;
+  let U = (S.self && S.self.current) ? S.self : {};
+  const why = b => ({image: T("Cette installation de CoED date d'avant la mise à jour depuis la console : faites une dernière fois la mise à jour à la main (README, section 10). Ensuite, ce bouton suffira.", "This CoED was installed before updates from the console existed: update by hand one last time (README, section 10). After that, this button is enough."),
+                     rebuild: T("Cette version change aussi l'image Docker (Dockerfile) : elle s'installe à la main, en reconstruisant le projet (README, section 10).", "This version also changes the Docker image (Dockerfile): install it by hand, rebuilding the project (README, section 10)."),
+                     acim: T("Cette version utilise un autre ACIM : elle s'installe à la main, en reconstruisant le projet (README, section 10).", "This version uses another ACIM: install it by hand, rebuilding the project (README, section 10).")}[b] || b);
+  const body = () => {
+    const j = U.job || {};
+    const notes = LANG === "fr" ? U.notes_fr : U.notes_en;
+    return `${tip(`Le NAS va chercher lui-même la nouvelle version de CoED sur GitHub (une requête sortante, comme la vérification quotidienne : rien n'est ouvert vers l'extérieur). Chaque fichier est vérifié (empreinte SHA-256) avant de changer quoi que ce soit, puis CoED redémarre tout seul, en quelques secondes ; vos disques, comptes et réglages ne bougent pas. Si la nouvelle version ne démarre pas, CoED revient tout seul à la précédente. Seuls les fichiers de CoED changent : une version qui modifie l'image Docker ou ACIM se fait encore à la main.`,
+                `The NAS fetches the new CoED from GitHub itself (an outbound request, like the daily check: nothing is opened to the outside). Every file is checked (SHA-256 fingerprint) before anything changes, then CoED restarts by itself in a few seconds; your disks, accounts and settings stay as they are. If the new version does not start, CoED goes back to the previous one by itself. Only CoED's own files change: a version that changes the Docker image or ACIM is still installed by hand.`)}
+      <p>${T("Version en service :", "Running version:")} <b>${esc(U.current || ME.version || "?")}</b> <span class="mute">(${U.from === "download" ? T("installée depuis la console", "installed from the console") : T("celle de l'image Docker", "the one in the Docker image")})</span><br>
+         ${T("Dernière version sur GitHub :", "Latest version on GitHub:")} <b>${esc(U.latest || "?")}</b> <span class="mute">${U.checked ? T("vérifié le ", "checked ") + dt(U.checked) : ""}</span></p>
+      ${U.error ? `<p class="warnc">${T("GitHub ne répond pas : ", "GitHub does not answer: ")}${esc(U.error)}</p>` : ""}
+      ${U.rolled_back ? `<p class="warnc">${T(`La version ${esc(U.rolled_back.from)} n'a pas démarré le ${dt(U.rolled_back.at)} : CoED est revenu à la précédente.`, `Version ${esc(U.rolled_back.from)} did not start on ${dt(U.rolled_back.at)}: CoED went back to the previous one.`)}</p>` : ""}
+      ${U.newer && notes ? `<p><b>${T("Ce qui change :", "What changes:")}</b> ${esc(notes)}</p>` : ""}
+      ${U.newer && U.blockers && U.blockers.length ? U.blockers.map(b => `<p class="warnc">${why(b)}</p>`).join("") : ""}
+      ${!U.newer && U.latest ? `<p>✓ ${T("CoED est à jour.", "CoED is up to date.")}</p>` : ""}
+      ${j.on ? `<div class="bar" style="margin:6px 0"><i style="width:${j.total ? Math.round(100 * j.done / j.total) : 5}%"></i></div><p class="mute">${T(`Téléchargement et vérification : ${j.done} / ${j.total} fichiers`, `Downloading and checking: ${j.done} / ${j.total} files`)}</p>` : ""}
+      ${j.error ? `<p class="warnc">${T("Mise à jour arrêtée, rien n'a changé : ", "Update stopped, nothing changed: ")}${esc(j.error)}</p>` : ""}
+      ${j.ok ? `<p class="warnc">${T("Vérifiée et installée : CoED redémarre… la page se rechargera toute seule.", "Checked and installed: CoED is restarting… the page will reload by itself.")}</p>` : ""}
+      <div class="toolbar">
+        <button class="btn" id="uChk">${T("Vérifier maintenant", "Check now")}</button>
+        ${U.newer && !(U.blockers || []).length && !j.on && !j.ok ? `<button class="btn" id="uGo"><b>${T(`Mettre à jour vers ${esc(U.latest)}`, `Update to ${esc(U.latest)}`)}</b></button>` : ""}
+        ${U.previous && !j.on && !j.ok ? `<button class="btn" id="uBack">${U.previous === "image" ? T("Revenir à la version de l'image Docker", "Back to the Docker image's version") : T(`Revenir à ${esc(U.previous)}`, `Back to ${esc(U.previous)}`)}</button>` : ""}
+      </div>`;
+  };
+  let timer = null;
+  const open = () => { dialog(T("Mettre à jour CoED", "Update CoED"), body(), [{label: T("Fermer", "Close"), primary: true, value: null}]).then(() => clearTimeout(timer)); bind(); };
+  const waitRestart = (from) => {
+    const t0 = Date.now();
+    const poll = async () => {
+      try { const w = await (await fetch("/api/whoami")).json(); if (w.version && w.version !== from) { location.reload(); return; } } catch (e) {}
+      if (Date.now() - t0 < 180000) setTimeout(poll, 2000); else { U.job = {error: T("CoED ne répond pas après 3 minutes : regardez le journal du conteneur.", "CoED does not answer after 3 minutes: look at the container log.")}; repaint(); }
+    };
+    setTimeout(poll, 4000);
+  };
+  const follow = async () => {
+    clearTimeout(timer);
+    try { U = (await api("/api/status")).self || U; } catch (e) {}
+    repaint();
+    if (U.job && U.job.on) timer = setTimeout(follow, 1000);
+    else if (U.job && U.job.ok) waitRestart(U.current);
+  };
+  const bind = () => {
+    $("#uChk").onclick = async () => { $("#uChk").disabled = true; U = (await act("update/check", {})).self; repaint(); };
+    if ($("#uGo")) $("#uGo").onclick = async () => {
+      if (!await confirmBox(T("Mettre à jour CoED ?", "Update CoED?"), T(`<p>CoED ${esc(U.latest)} va être téléchargé, vérifié, puis CoED redémarrera (≈ 10 secondes). Pendant ce temps, la carte peut perdre le partage : évitez de mettre à jour en pleine partie.</p>`, `<p>CoED ${esc(U.latest)} will be downloaded, checked, then CoED restarts (≈ 10 seconds). Meanwhile the card may lose the share: avoid updating in the middle of a game.</p>`), T("Mettre à jour", "Update"))) return open();
+      open();
+      try { U = (await act("update/install", {})).self; } catch (e) { return; }
+      follow();
+    };
+    if ($("#uBack")) $("#uBack").onclick = async () => {
+      if (!await confirmBox(T("Revenir en arrière ?", "Go back?"), T("<p>CoED redémarre avec la version précédente.</p>", "<p>CoED restarts with the previous version.</p>"), "OK")) return open();
+      const from = U.current;
+      open();
+      try { U = (await act("update/rollback", {})).self; } catch (e) { return; }
+      U.job = {ok: true}; repaint(); waitRestart(from);
+    };
+  };
+  const repaint = () => { if (!$("#uChk")) return; $("#dlgB").innerHTML = body(); bind(); };
+  open();
+  if (!U.checked) { try { U = (await act("update/check", {})).self; repaint(); } catch (e) {} }
+  if (U.job && U.job.on) follow();
 }
