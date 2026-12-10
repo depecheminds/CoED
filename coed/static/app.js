@@ -948,12 +948,13 @@ function paintLocalRows() {
 /* The whole Asimov archive as one list, like the Catalog Local: CoED walks
    its folders once a week and keeps the list on the NAS. */
 let AQ = "", AM = "", AC = "", AF = "", APAGE = 0, ADEST = null, ATIMER = null, ASRC = localStorage.coedASrc || "asi";
-const ASRCS = {asi: "Asimov", bdx: "Brutal Deluxe", w2gs: "What is the 2gs?", a2doc: "Doc Project"};
+const ASRCS = {all: T("Partout", "Everywhere"), local: "CoGS Catalog Local", asi: "Asimov", bdx: "Brutal Deluxe", w2gs: "What is the 2gs?", a2doc: "Doc Project"};
 const ANAME = () => ASRCS[ASRC] || "Asimov";
-const ATITLE = () => ({bdx: T("Brutal Deluxe : collections IIGS, éditeurs français, underground", "Brutal Deluxe: IIGS collections, French publishers, underground"),
+const ATITLE = () => ({all: T("Chercher partout : toutes les archives et le CoGS Catalog Local", "Search everywhere: every archive and the CoGS Catalog Local"), bdx: T("Brutal Deluxe : collections IIGS, éditeurs français, underground", "Brutal Deluxe: IIGS collections, French publishers, underground"),
   w2gs: T("What is the 2gs? : jeux et logiciels du IIGS, avec leurs boîtes et manuels", "What is the 2gs?: IIGS games and software, with boxes and manuals"),
   a2doc: T("Apple II Documentation Project : manuels, livres, schémas", "Apple II Documentation Project: manuals, books, schematics")}[ASRC] || T("Asimov : la grande archive Apple II", "Asimov: the big Apple II archive"));
-const ATIP = () => ({
+const ATIP = () => ({all: tip(`Une recherche dans <b>toutes les listes à la fois</b> : Asimov, Brutal Deluxe, What is the 2gs?, Doc Project, et la copie <b>CoGS Catalog Local</b> du NAS. CoED lit seulement les listes déjà construites (onglet de chaque archive) : rien ne part sur Internet pendant la recherche. La colonne <b>Source</b> dit d'où vient chaque réponse ; ✓ <b>déjà chez vous</b> marque un titre que votre bibliothèque a déjà. Le menu des dossiers filtre par source.`,
+             `One search through <b>every list at once</b>: Asimov, Brutal Deluxe, What is the 2gs?, Doc Project, and the NAS's <b>CoGS Catalog Local</b> copy. CoED only reads the lists already built (each archive's tab): nothing goes to the Internet while you search. The <b>Source</b> column says where each answer comes from; ✓ <b>already yours</b> marks a title your library already has. The folder menu filters by source.`),
   w2gs: tip(`<b>What is the 2gs?</b> (whatisthe2gs.apple2.org.za) présente les logiciels du IIGS un par un : année, éditeur, scan de la boîte, souvent le manuel en PDF, et une archive <b>2image</b> (un .zip qui contient un .2mg : CoED l'ouvre à l'import, la carte monte le .2mg). CoED lit les pages de catégories puis la page de chaque titre, une à la fois avec une pause (≈ 15 à 30 minutes), garde la liste et repasse chaque semaine. Un disque importé d'ici reçoit tout seul son année, son éditeur, son genre et son manuel dans sa fiche.`,
             `<b>What is the 2gs?</b> (whatisthe2gs.apple2.org.za) presents IIGS software one title at a time: year, publisher, box scan, often the manual as a PDF, and a <b>2image</b> archive (a .zip holding a .2mg: CoED unpacks it on import, the card mounts the .2mg). CoED reads the category pages then each title's page, one at a time with a pause (≈ 15 to 30 minutes), keeps the list and comes back weekly. A disk imported from here gets its year, publisher, genre and manual in its card by itself.`),
   a2doc: tip(`L'<b>Apple II Documentation Project</b> (miroir mirrors.apple2.org.za) rassemble manuels, livres, schémas et notices de cartes. Il publie la liste de tous ses fichiers (index.txt) : CoED la lit en une seule requête, chaque semaine. <b>Ouvrir</b> lit le document dans le navigateur, depuis le miroir. Les manuels dont le nom contient celui d'un de vos jeux apparaissent aussi dans sa fiche.`,
@@ -967,6 +968,7 @@ async function showAsimov() {
   if (ADEST === null) ADEST = ME.home || (LIB.folders.find(f => f.path === "Imports") ? "Imports" : "");
   $("#main").innerHTML = win("w-asi", ATITLE(), `
     <div class="toolbar asrc"><span class="mute">${T("Archive :", "Archive:")}</span>
+      <button class="btn${ASRC === "all" ? " on" : ""}" data-src="all">🔎 ${T("Partout", "Everywhere")}</button>
       <button class="btn${ASRC === "asi" ? " on" : ""}" data-src="asi">Asimov</button>
       <button class="btn${ASRC === "bdx" ? " on" : ""}" data-src="bdx">Brutal Deluxe</button>
       <button class="btn${ASRC === "w2gs" ? " on" : ""}" data-src="w2gs">What is the 2gs?</button>
@@ -1016,6 +1018,11 @@ async function paintAsimov() {
   let A;
   try { A = await api(`/api/asimov?src=${ASRC}&q=${encodeURIComponent(AQ)}&m=${AM}&cat=${encodeURIComponent(AC)}&fit=${AF}&page=${APAGE}`); } catch (e) { $("#asiSum").textContent = e.message; return; }
   const j = A.job || {};
+  if (A.all) {
+    $("#asiSum").innerHTML = (AQ.trim().length < 2 ? `<b>${T("Tapez au moins deux lettres pour chercher dans toutes les archives.", "Type at least two letters to search every archive.")}</b>` : T(`<b>${A.total}</b> réponse(s) dans ${A.cats.length} source(s)`, `<b>${A.total}</b> answer(s) from ${A.cats.length} source(s)`)) +
+      (A.capped.length ? ` <span class="mute">· ${T(`seulement les ${400} premières par source (${A.capped.map(k => ASRCS[k]).join(", ")}) : précisez la recherche`, `only the first ${400} per source (${A.capped.map(k => ASRCS[k]).join(", ")}): narrow the search`)}</span>` : "") +
+      (A.empty.length ? `<br><span class="mute">${T(`Listes pas encore construites : ${A.empty.map(k => ASRCS[k]).join(", ")} (ouvrez leur onglet pour les construire).`, `Lists not built yet: ${A.empty.map(k => ASRCS[k]).join(", ")} (open their tab to build them).`)}</span>` : "");
+  } else
   $("#asiSum").innerHTML = (A.count ? T(`<b>${A.count}</b> fichiers dans <b>${A.dirs}</b> dossiers · liste du ${dt(A.built)}`, `<b>${A.count}</b> files in <b>${A.dirs}</b> folders · list of ${dt(A.built)}`)
       : `<span class="mute">${T("La liste n'est pas encore faite sur ce NAS.", "The list is not built on this NAS yet.")}</span>`) +
     (j.on ? asiProgress(j)
@@ -1024,14 +1031,15 @@ async function paintAsimov() {
   if ($("#aBuild")) $("#aBuild").onclick = async () => { await act("asimov/build", {src: ASRC}); paintAsimov(); };
   clearTimeout(ATIMER); if (j.on) ATIMER = setTimeout(paintAsimov, 3000);
   const sel = $("#aC");
-  const lab = c => A.labels ? (c.includes("/") ? "\u00a0\u00a0\u00a0" + c.split("/").slice(1).join("/") : "▸ " + (A.labels[c] || c)) : (c || "/");
-  if (sel.options.length <= 1 && A.cats.length) sel.innerHTML += A.cats.map(([c, n]) => `<option value="${esc(c)}" ${c === AC ? "selected" : ""}>${esc(lab(c))} (${n})</option>`).join("");
+  const lab = c => A.all ? (ASRCS[c] || c) : A.labels ? (c.includes("/") ? "\u00a0\u00a0\u00a0" + c.split("/").slice(1).join("/") : "▸ " + (A.labels[c] || c)) : (c || "/");
+  if (A.all) { sel.innerHTML = `<option value="">${T("Toutes sources", "All sources")}</option>` + A.cats.map(([c, n]) => `<option value="${esc(c)}" ${c === AC ? "selected" : ""}>${esc(lab(c))} (${n})</option>`).join(""); if (AC && !A.cats.some(([c]) => c === AC)) sel.innerHTML += `<option value="${esc(AC)}" selected>${esc(lab(AC))}</option>`; }
+  else if (sel.options.length <= 1 && A.cats.length) sel.innerHTML += A.cats.map(([c, n]) => `<option value="${esc(c)}" ${c === AC ? "selected" : ""}>${esc(lab(c))} (${n})</option>`).join("");
   $("#aN").textContent = A.total + T(" fichier(s)", " file(s)");
   const F = AFIT(), pages = Math.max(1, Math.ceil(A.total / A.per));
-  $("#aT").innerHTML = `<colgroup><col><col class="c-m"><col class="c-f"><col class="c-s"><col class="c-c"><col class="c-i"></colgroup><tr><th>${T("Nom", "Name")}</th><th>Machine</th><th>${T("Dossier " + ANAME(), ANAME() + " folder")}</th><th class="num">${T("Taille", "Size")}</th><th class="fitc">${T("Carte", "Card")}</th><th></th></tr>` +
-    A.rows.map((r, i) => `<tr class="row${r.fit === "no" ? " skip" : ""}"><td>${esc(r.n)}</td><td class="nowrap">${r.m === "gs" ? "IIGS" : "8-bit"}</td><td class="mute apath">${esc(r.f)}${r.pub || r.y ? `<br>${esc([r.pub, r.y].filter(Boolean).join(" · "))}` : ""}</td><td class="num">${r.s ? mb(r.s) : ""}</td>
-      <td class="fitc" title="${esc(F[r.fit][1])}">${F[r.fit][0]}</td><td class="nowrap acts">${r.doc ? `<a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">${T("Ouvrir", "Open")}</a>` : `<button class="btn needs-user" data-ai="${i}">${T("Importer", "Import")}</button> <button class="btn needs-user" data-aw="${i}" title="${T("Ajouter ce titre à la liste de souhaits : CoED préviendra quand une version que la carte monte telle quelle apparaîtra", "Add this title to the wish list: CoED tells you when a version the card mounts as is turns up")}">☆</button>`}</td></tr>`).join("") +
-    (A.count && !A.rows.length ? `<tr><td colspan="6" class="mute">${T("Rien ne correspond.", "Nothing matches.")}</td></tr>` : "");
+  $("#aT").innerHTML = `<colgroup><col><col class="c-m"><col class="c-f"><col class="c-s"><col class="c-c"><col class="c-i"></colgroup><tr><th>${T("Nom", "Name")}</th><th>Machine</th><th>${A.all ? T("Source · dossier", "Source · folder") : T("Dossier " + ANAME(), ANAME() + " folder")}</th><th class="num">${T("Taille", "Size")}</th><th class="fitc">${T("Carte", "Card")}</th><th></th></tr>` +
+    A.rows.map((r, i) => `<tr class="row${r.fit === "no" ? " skip" : ""}"><td>${esc(r.n)}</td><td class="nowrap">${r.m === "gs" ? "IIGS" : "8-bit"}</td><td class="mute apath">${A.all ? `<b>${esc(ASRCS[r.src] || r.src)}</b> · ` : ""}${esc(r.f)}${r.have ? ` <span class="warnc">✓ ${T("déjà chez vous", "already yours")}</span>` : ""}${r.pub || r.y ? `<br>${esc([r.pub, r.y].filter(Boolean).join(" · "))}` : ""}</td><td class="num">${r.s ? mb(r.s) : ""}</td>
+      <td class="fitc" title="${esc(F[r.fit][1])}">${F[r.fit][0]}</td><td class="nowrap acts">${r.local ? `<span class="mute" title="${T("Déjà sur la carte : Browse Catalog Local", "Already on the card: Browse Catalog Local")}">${T("Sur la carte", "On the card")}</span>` : r.doc ? `<a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">${T("Ouvrir", "Open")}</a>` : `<button class="btn needs-user" data-ai="${i}">${T("Importer", "Import")}</button> <button class="btn needs-user" data-aw="${i}" title="${T("Ajouter ce titre à la liste de souhaits : CoED préviendra quand une version que la carte monte telle quelle apparaîtra", "Add this title to the wish list: CoED tells you when a version the card mounts as is turns up")}">☆</button>`}</td></tr>`).join("") +
+    (A.count && !A.rows.length && !(A.all && AQ.trim().length < 2) ? `<tr><td colspan="6" class="mute">${T("Rien ne correspond.", "Nothing matches.")}</td></tr>` : "");
   /* the action column is as wide as its buttons, whatever the font and the language */
   const ci = $("#aT col.c-i");
   if (ci) { ci.style.width = ""; const w = Math.max(0, ...$$("#aT td.acts").map(td => [...td.children].reduce((w, b) => w + b.getBoundingClientRect().width, 0))); if (w) ci.style.width = Math.ceil(w + 24) + "px"; }

@@ -182,7 +182,7 @@ DSM **construit l'image** (une à trois minutes la première fois : Python, ffmp
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.14.1: control panel on http://192.168.x.x:8272/
+CoED 1.15.0: control panel on http://192.168.x.x:8272/
 ```
 
 Ouvrez **`http://IP-du-NAS:8272/`** dans un navigateur. CoED est là. 🎉
@@ -403,6 +403,14 @@ Deux boutons de plus dans l'onglet **Archives** :
 * **Doc Project** : l'Apple II Documentation Project (sur le miroir mirrors.apple2.org.za) rassemble manuels, livres, schémas et notices de cartes. Il publie la liste de tous ses fichiers (`index.txt`) : CoED lit ce seul fichier au lieu de parcourir les dossiers, en une minute environ. **Ouvrir** lit un document dans le navigateur, depuis le miroir ; les quelques images disque qu'il contient s'importent. Les manuels dont le nom contient celui d'un de vos jeux apparaissent aussi dans sa fiche (5.13).
 
 Mêmes règles qu'Asimov : requêtes sortantes uniquement, rien n'est ouvert sur le NAS, les listes restent dans `cache/coed/whatisthe2gs.json` et `cache/coed/a2docproject.json`.
+
+### 5.20 Chercher partout (1.15)
+
+<p align="center"><img src="docs/screenshots/fr-ii-everywhere.png" width="80%" alt="L'onglet Archives réglé sur Partout"></p>
+
+Le premier bouton de l'onglet **Archives**, **🔎 Partout**, cherche dans **toutes les listes à la fois** : Asimov, Brutal Deluxe, What is the 2gs?, le Doc Project et votre copie **CoGS Catalog Local**. Tapez au moins deux lettres ; la colonne **Source · dossier** dit d'où vient chaque réponse, et le menu des dossiers filtre par source. Les titres qui commencent par votre mot viennent en premier. **Importer** et **☆** marchent comme d'habitude, les documents s'**Ouvrent** dans le navigateur, et un titre du CoGS Catalog Local indique **Sur la carte** (il est déjà dans *Browse Catalog Local*). **✓ déjà chez vous** marque un titre que votre bibliothèque a déjà.
+
+La recherche lit seulement les listes déjà construites sur le NAS : rien ne part sur Internet pendant que vous tapez. Une liste pas encore construite est nommée au-dessus des résultats ; ouvrez le bouton de cette archive pour la construire.
 
 ---
 

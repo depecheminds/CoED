@@ -36,6 +36,7 @@ import wishes
 import more
 import bdx
 import selfupdate
+import everywhere
 import sources
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -43,7 +44,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.14.1"
+VERSION = "1.15.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -1047,11 +1048,13 @@ def act_watch_check(a):
 
 def archive(key):
     """The Archives tab's sources, by the key the page sends."""
-    return {"bdx": bdx, "w2gs": sources.W2GS_S, "a2doc": sources.A2DOC_S}.get(key or "", asimov)
+    return {"bdx": bdx, "w2gs": sources.W2GS_S, "a2doc": sources.A2DOC_S, "all": everywhere}.get(key or "", asimov)
 
 
 def act_asimov_build(a):
     src = archive(a.get("src"))
+    if src is everywhere:
+        raise Bad("choisissez une archive / pick one archive")
     src.start()
     return {"job": dict(src.JOB)}
 
@@ -1903,6 +1906,7 @@ def start(module, port, data_dir):
     bdx.init(sys.modules[__name__], data_dir)
     selfupdate.init(sys.modules[__name__], data_dir)
     sources.init(sys.modules[__name__], data_dir)
+    everywhere.init(sys.modules[__name__])
     threading.Thread(target=sources.loop, daemon=True).start()
     threading.Thread(target=bdx.loop, daemon=True).start()
     threading.Thread(target=backup.loop, daemon=True).start()

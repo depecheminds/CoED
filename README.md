@@ -182,7 +182,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.14.1: control panel on http://192.168.x.x:8272/
+CoED 1.15.0: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -403,6 +403,14 @@ Two more switches in the **Archives** tab:
 * **Doc Project**: the Apple II Documentation Project (on the mirrors.apple2.org.za mirror) gathers manuals, books, schematics and card notes. It publishes the list of all its files (`index.txt`), so CoED reads that one file instead of walking: about a minute. **Open** reads a document in the browser, from the mirror; the few disk images it holds can be imported. Manuals whose name holds one of your games' names also show in that game's sheet (5.13).
 
 Same rules as Asimov: outbound requests only, nothing on the NAS is opened, the lists stay in `cache/coed/whatisthe2gs.json` and `cache/coed/a2docproject.json`.
+
+### 5.20 Search everywhere (1.15)
+
+<p align="center"><img src="docs/screenshots/fr-ii-everywhere.png" width="80%" alt="The Archives tab set to Everywhere"></p>
+
+The first switch of the **Archives** tab, **🔎 Everywhere**, searches **every list at once**: Asimov, Brutal Deluxe, What is the 2gs?, the Doc Project and your **CoGS Catalog Local** copy. Type two letters or more; the **Source · folder** column says where each answer comes from, and the folder menu filters by source. Titles that start with your word come first. **Import** and **☆** work as usual, documents **Open** in the browser, and a CoGS Catalog Local title says **On the card** (it is already in *Browse Catalog Local*). **✓ already yours** marks a title your library already has.
+
+The search only reads the lists already built on the NAS: nothing goes to the Internet while you type. A list that is not built yet is named above the results; open that archive's switch to build it.
 
 ---
 
