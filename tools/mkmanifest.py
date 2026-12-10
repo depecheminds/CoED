@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Write coed/MANIFEST.json, what "Update now" in the console downloads.
 
-Run it before each release commit, then tag that commit v<VERSION>:
-    python3 tools/mkmanifest.py --fr "Ce qui change" --en "What changes"
-    git commit ... && git tag v1.12.0 && git push origin main v1.12.0
+Release in two commits, so that the files are fetched from one exact commit:
+    git commit ...                         # the release itself
+    python3 tools/mkmanifest.py --ref $(git rev-parse HEAD) --fr "Ce qui change" --en "What changes"
+    git commit -m "manifest" coed/MANIFEST.json && git push origin main
+The console reads the manifest from main and downloads every file from the
+commit named in "tag", checking its SHA-256 (a git tag name works too).
 
 The manifest names every file of coed/ with its SHA-256, the tag to fetch
 them from, and what the Docker image must have: image_rev (COED_IMAGE_REV
@@ -23,6 +26,7 @@ SRC = os.path.join(ROOT, "coed")
 ap = argparse.ArgumentParser()
 ap.add_argument("--fr", default="")
 ap.add_argument("--en", default="")
+ap.add_argument("--ref", default="", help="commit (or tag) the files are fetched from")
 a = ap.parse_args()
 
 docker = open(os.path.join(ROOT, "Dockerfile")).read()
@@ -41,7 +45,7 @@ for root, dirs, names in os.walk(SRC):
         with open(p, "rb") as f:
             files[rel] = hashlib.sha256(f.read()).hexdigest()
 
-man = {"version": version, "tag": "v" + version, "image_rev": image_rev, "acim_ref": acim_ref,
+man = {"version": version, "tag": a.ref or ("v" + version), "image_rev": image_rev, "acim_ref": acim_ref,
        "notes_fr": a.fr, "notes_en": a.en, "files": files}
 with open(os.path.join(SRC, "MANIFEST.json"), "w") as f:
     json.dump(man, f, indent=1, ensure_ascii=False)
