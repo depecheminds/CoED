@@ -114,7 +114,7 @@ Trois morceaux s'emboîtent. Si vous ne retenez qu'une phrase : **la carte lit l
 La carte CoGS se pilote **depuis le clavier de l'Apple II**. Elle n'a aucune interface réseau d'administration, donc aucune page web (CoED compris) ne peut :
 
 * choisir le Wi-Fi, l'Ethernet ou l'heure de la carte ;
-* monter, démarrer ou éjecter un disque sur l'Apple (c'est Browse et Disk Drives, sur la carte) ;
+* monter, démarrer ou éjecter un disque sur l'Apple (c'est Browse et Disk Drives, sur la carte, ou COED.SYSTEM sur l'Apple lui-même, 5.23) ;
 * vider le cache de blocs de la carte (touche `w` de sa console USB) ;
 * mettre à jour le firmware ou faire un Factory Reset ;
 * régler le volume, l'égaliseur ou la radio du lecteur audio.
@@ -433,6 +433,23 @@ L'archive part à la corbeille. CoED lit le LZW/1, le LZW/2 (tous les ShrinkIt),
 
 **Activité en direct.** Sous le guide, un encadré montre ce que la carte demande au NAS, seconde par seconde : un graphique de la dernière minute, le débit, les demandes par seconde, le temps de **réponse du NAS** (habituel, le pire une fois sur vingt, maximum), le **rythme de la carte** (l'écart habituel entre deux de ses demandes pendant un chargement), et les dernières demandes. Il dit ensuite quel côté semble lent : un NAS qui a mis plus de 2 secondes (ses disques qui se réveillent), ou un NAS qui répond tout de suite pendant que la carte demande lentement (son Wi-Fi, ou l'Apple II lui-même). CoED ne voit que le côté NAS : il ne peut pas mesurer le signal Wi-Fi de la carte. Tout reste en mémoire ; rien n'est écrit sur le disque.
 
+### 5.23 CoED sur l'Apple II lui-même : COED.SYSTEM (1.18)
+
+<p align="center"><img src="docs/screenshots/fr-a2-title.png" width="49%" alt="Écran titre de COED.SYSTEM"> <img src="docs/screenshots/fr-a2-menu.png" width="49%" alt="Menu"><br>
+<img src="docs/screenshots/fr-a2-list.png" width="49%" alt="Bibliothèque"> <img src="docs/screenshots/fr-a2-sheet.png" width="49%" alt="Fiche de jeu"></p>
+
+Un vrai programme Apple II, **COED.SYSTEM**, pour parcourir CoED depuis la machine, sans téléphone ni ordinateur : la bibliothèque de A à Z, les dossiers, **vos favoris**, **À JOUER**, les **fiches de jeu** (année, éditeur, genre, machine, nombre de lancements, votre note), le **disque du jour**, la recherche, les derniers arrivés et les plus joués. **Return** sur « Démarrer ce disque » et la carte démarre le jeu tout de suite. Il tourne sur **][+, //e et IIGS** (en 40 colonnes, en majuscules sur un ][+) et ne montre à chaque machine que les disques qu'elle peut lancer.
+
+**Où le trouver.** CoED range tout seul une disquette **« CoED Apple II.po »** (140 Ko) à la racine de la bibliothèque : sur l'Apple II, Browse Disks, choisissez-la, Return. Pour une **vraie disquette 5,25"**, onglet **Carte CoGS**, encadré **CoED sur l'Apple II**, **Télécharger la disquette COED.po**, puis écrivez-la avec ADTPro (ou copiez-la sur un Floppy Emu). Elle contient ProDOS 2.4, pris sur un disque de votre bibliothèque comme pour les compilations (il en faut un : ProDOS 2.4.3 se trouve dans les Archives), COED.SYSTEM, et COED.CFG avec l'adresse du NAS. Si vous la supprimez, CoED ne la remet pas.
+
+**Avec des comptes.** Dans le même encadré, chacun crée son **code Apple II** (4 à 8 chiffres). Sur l'Apple, tapez votre nom de compte puis ce code, une seule fois : la disquette garde un jeton dans COED.CFG (sur une disquette protégée en écriture, il faudra le retaper à chaque fois). Changer ou supprimer le code déconnecte l'Apple. Sans compte, l'Apple entre directement, comme la console, depuis le réseau local seulement.
+
+**Touches.** <kbd>↑</kbd> <kbd>↓</kbd> déplacent la barre (sur un ][+ : <kbd>←</kbd> <kbd>→</kbd>), <kbd>Return</kbd> ouvre, <kbd>Esc</kbd> revient. Sur une fiche : <kbd>D</kbd> démarre, <kbd>F</kbd> favori, <kbd>J</kbd> À JOUER. Dans une liste : <kbd>N</kbd> et <kbd>P</kbd> changent de page. Le disque du jour : <kbd>A</kbd> en propose un autre.
+
+**Comment ça marche.** COED.SYSTEM est un petit terminal d'écrans : il demande les pages `/a2/…` au port d'ACIM, par la carte CoGS (une commande HTTP qui garde la réponse sur la carte, puis la lecture par morceaux), et CoED les fabrique en quelques lignes de texte. Toutes les fonctions sont donc sur le NAS : **une nouvelle version de CoED apporte de nouvelles pages sans refaire la disquette**. Le programme trouve le NAS dans COED.CFG, sinon dans la source de catalogue de la carte, sinon il vous demande l'adresse. Le démarrage d'un jeu met son adresse dans le lecteur 1 de la carte, comme Browse : pour revenir à CoED, redémarrez la disquette COED (ou prenez-la dans les Récents de la carte). Les sources (cc65) sont dans [`a2/`](a2/).
+
+**Limites honnêtes.** Testé dans un émulateur 6502 avec une imitation logicielle de la carte, pas encore sur une vraie carte CoGS. Pas d'import d'archives depuis l'Apple (la console s'en charge), pas de jaquettes à l'écran, et le favori d'un compte s'applique à ce compte.
+
 ---
 
 ## 6. Comptes et rôles
@@ -641,6 +658,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * **ACIM** (`cim.py`, `img2shr.py`) de Rob Perissi, licence MIT, [github.com/rperissi/acim](https://github.com/rperissi/acim). Il n'est pas inclus dans ce dépôt : le Dockerfile le télécharge à la construction.
 * **CoGS** et a2cogs.com appartiennent au projet CoGS, voir [a2cogs.com](https://a2cogs.com/). CoED est un compagnon non officiel, sans lien avec lui. Les questions sur la carte elle-même vont au projet CoGS, pas ici.
 * **apple2js** (l'émulateur de ▶ Essayer) de Will Scullin et ses contributeurs, licence MIT, [github.com/whscullin/apple2js](https://github.com/whscullin/apple2js). Il n'est pas inclus dans ce dépôt : le Dockerfile le construit à partir d'un commit épinglé.
+* **cc65** (le compilateur C et sa bibliothèque, dans COED.SYSTEM), licence zlib, [cc65.github.io](https://cc65.github.io/). ProDOS 2.4 n'est pas dans ce dépôt : CoED le copie depuis un disque de votre bibliothèque.
 * **Police** : glyphes de la police 5×7 classique de la bibliothèque Adafruit GFX, © 2012 Adafruit Industries, licence BSD.
 * Apple II, IIGS, ProDOS et GS/OS sont des marques d'Apple Inc. Ce projet n'est pas affilié à Apple.
 

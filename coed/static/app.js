@@ -1531,8 +1531,44 @@ function localChkHtml() {
   return `<p id="locChk">${t} ${lc.checked ? `<span class="mute">(${dt(lc.checked)})</span>` : ""} <button class="btn needs-admin" id="locChkB">${T("Vérifier maintenant", "Check now")}</button></p>`;
 }
 function bindLocChk() { if ($("#locChkB")) $("#locChkB").onclick = e => watchCheck(e.target); }
+/* COED.SYSTEM: CoED on the Apple II itself (1.18). */
+function a2Html(A) {
+  if (!A) return T("Chargement…", "Loading…");
+  const pin = !A.accounts ? `<p class="mute">${T("Pas de compte CoED pour l'instant : l'Apple II entre sans code, depuis le réseau local seulement.", "No CoED account yet: the Apple II gets in without a code, from the local network only.")}</p>`
+    : `<p><b>${T("Votre code Apple II", "Your Apple II code")}</b> · ${A.pin ? T("✓ déjà fait", "✓ already set") : `<span class="warnc">${T("pas encore fait", "not set yet")}</span>`}<br>
+       <input type="password" id="a2pin" inputmode="numeric" maxlength="8" placeholder="1234" style="width:8em">
+       <button class="btn" id="a2pinB">${T("Enregistrer", "Save")}</button>
+       ${A.pin ? `<button class="btn" id="a2pinX">${T("Supprimer", "Remove")}</button>` : ""}</p>
+       <p class="mute">${T("4 à 8 chiffres. Sur l'Apple, vous tapez votre nom de compte puis ce code, une seule fois : la disquette s'en souvient. Changer le code déconnecte l'Apple.", "4 to 8 digits. On the Apple you type your account name and this code, once: the floppy remembers it. Changing the code signs the Apple out.")}</p>`;
+  const where = A.in_library
+    ? T(`Le disque <b>${esc(A.file)}</b> est dans votre bibliothèque : sur l'Apple II, Browse Disks, choisissez-le, Return.`, `The disk <b>${esc(A.file)}</b> is in your library: on the Apple II, Browse Disks, pick it, Return.`)
+    : A.donor ? T("Le disque arrive dans la bibliothèque d'ici quelques minutes.", "The disk lands in your library within a few minutes.")
+              : `<span class="warnc">${T("Il faut un disque avec ProDOS 2.4 dans la bibliothèque (CoED y prend ProDOS, comme pour les compilations). Importez par exemple ProDOS 2.4.3 depuis les Archives.", "CoED needs a disk with ProDOS 2.4 in the library (it takes ProDOS from it, as for compilations). Import ProDOS 2.4.3 from the Archives, for example.")}</span>`;
+  return `<p>${T("Un vrai programme Apple II qui parcourt CoED depuis la machine : bibliothèque de A à Z, dossiers, favoris, À JOUER, fiches de jeu, disque du jour, recherche, et Return démarre le disque choisi. Il tourne sur ][+, //e et IIGS, et tient sur une disquette de 140 Ko.", "A real Apple II program that browses CoED from the machine: library A to Z, folders, favorites, PLAY NEXT, game sheets, disk of the day, search, and Return starts the chosen disk. It runs on the ][+, the //e and the IIGS, and fits on a 140 KB floppy.")}</p>
+    <p>${where}</p>
+    <p><button class="btn" onclick="location.href='/dl/a2/COED.po'" ${A.donor ? "" : "disabled"}>${T("Télécharger la disquette COED.po (140 Ko)", "Download the COED.po floppy (140 KB)")}</button>
+       <span class="mute">${T("NAS :", "NAS:")} ${esc(A.host)}</span></p>
+    ${pin}
+    ${tip(`Touches : ${kbd("↑")} ${kbd("↓")} (sur un ][+ : ${kbd("←")} ${kbd("→")}) pour la barre, ${kbd("Return")} pour ouvrir, ${kbd("Esc")} pour revenir. Sur une fiche : ${kbd("D")} démarre, ${kbd("F")} favori, ${kbd("J")} À JOUER. Pour une vraie disquette, écrivez COED.po avec ADTPro ou un Floppy Emu. Toutes les pages viennent du NAS : une nouvelle version de CoED apporte de nouvelles pages sans refaire la disquette.`,
+          `Keys: ${kbd("↑")} ${kbd("↓")} (on a ][+: ${kbd("←")} ${kbd("→")}) move the bar, ${kbd("Return")} opens, ${kbd("Esc")} goes back. On a sheet: ${kbd("S")} starts, ${kbd("F")} favorite, ${kbd("N")} PLAY NEXT. For a real floppy, write COED.po with ADTPro or a Floppy Emu. Every page comes from the NAS: a new CoED brings new pages without a new floppy.`)}`;
+}
+async function paintA2() {
+  if (!$("#a2Box")) return;
+  let A; try { A = await api("/api/a2"); } catch (e) { return; }
+  $("#a2Box").innerHTML = a2Html(A);
+  const save = async pin => {
+    try { const r = await api("/api/a2/pin", {pin}); toast(pin ? T("Code enregistré.", "Code saved.") : T("Code supprimé.", "Code removed.")); $("#a2Box").innerHTML = a2Html(r.a2); bindA2(); }
+    catch (e) { alertBox(T("Erreur", "Error"), esc(e.message)); }
+  };
+  function bindA2() {
+    if ($("#a2pinB")) $("#a2pinB").onclick = () => save($("#a2pin").value.trim());
+    if ($("#a2pinX")) $("#a2pinX").onclick = () => save("");
+  }
+  bindA2();
+}
 function showCard() {
   $("#main").innerHTML = win("w-guide", T("Premier démarrage de la carte CoGS", "First start of the CoGS card"), `<div class="help" id="guide">${guideHtml()}</div>`) +
+    win("w-a2", T("CoED sur l'Apple II", "CoED on the Apple II"), `<div class="help" id="a2Box">${a2Html(null)}</div>`) +
     win("w-act", T("Activité en direct", "Live activity"), `<div class="help"><div id="act">${T("Chargement…", "Loading…")}</div>
     ${tip(`Ce que la carte demande au NAS, seconde par seconde : chaque lecture de blocs (la carte en prend 16 Ko d'un coup) et chaque écriture. <b>Réponse du NAS</b> : le temps que met le NAS à lire le disque et à envoyer les blocs. <b>Rythme de la carte</b> : l'écart habituel entre deux demandes de la carte pendant un chargement. Si le NAS répond vite mais que la carte demande lentement, le frein est plutôt du côté de son Wi-Fi (2,4 GHz, distance, murs ; un câble Ethernet aide) ou de l'Apple II lui-même. Si le NAS met plus de 2 secondes, c'est lui : souvent ses disques qui se réveillent. CoED ne voit que le côté NAS : il ne mesure pas le signal Wi-Fi de la carte.`,
           `What the card asks of the NAS, second by second: each block read (the card takes 16 KB at a time) and each write. <b>NAS answer</b>: how long the NAS takes to read the disk and send the blocks. <b>Card's pace</b>: the usual gap between two requests from the card while it loads. If the NAS answers fast but the card asks slowly, the brake is more likely its Wi-Fi (2.4 GHz, distance, walls; an Ethernet cable helps) or the Apple II itself. If the NAS takes over 2 seconds, it is the NAS: often its disks waking up. CoED only sees the NAS side: it does not measure the card's Wi-Fi signal.`)}</div>`) +
@@ -1562,6 +1598,7 @@ function showCard() {
   bindFw();
   paintNow();
   bindGuide();
+  paintA2();
   paintActivity();
   clearInterval(ACT_T);
   ACT_T = setInterval(() => { if (TAB !== "card" || !$("#act")) return clearInterval(ACT_T); paintActivity(); }, 1500);

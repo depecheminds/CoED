@@ -38,6 +38,7 @@ import more
 import bdx
 import selfupdate
 import everywhere
+import a2
 import sources
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,7 +46,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.17.0"
+VERSION = "1.18.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -117,6 +118,12 @@ def hook_handler():
                         more.saw(urllib.parse.unquote(path).strip("/"), pu and pu[2] or ip)
             except Exception:
                 pass
+            if name in ("do_GET", "do_HEAD"):
+                try:
+                    if a2.reply(self):
+                        return
+                except Exception:
+                    traceback.print_exc()
             if name == "do_GET":
                 try:
                     if more.stations_reply(self):
@@ -147,6 +154,8 @@ def hook_handler():
 # ------------------------------------------------------------------ paths
 
 EN = [
+    ("code : 4 à 8 chiffres", "code: 4 to 8 digits"),
+    ("aucun disque ProDOS 2.4 dans la bibliothèque", "no disk with ProDOS 2.4 in the library"),
     ("GitHub ne répond pas", "GitHub does not answer"),
     ("cette version demande une reconstruction", "this version needs the Docker image rebuilt"),
     ("déjà à jour", "already up to date"), ("rien à annuler", "nothing to undo"),
@@ -1690,6 +1699,15 @@ class Web(BaseHTTPRequestHandler):
                 return self.send(200, library_view())
             if path == "/api/live":
                 return self.send(200, live(int(q.get("since") or 0)))
+            if path == "/api/a2":
+                return self.send(200, a2.view(REQ.user))
+            if path == "/dl/a2/COED.po":
+                try:
+                    data = a2.floppy()
+                except prodos.ProdosError:
+                    raise Bad("aucun disque ProDOS 2.4 dans la bibliothèque")
+                return self.send(200, data, "application/octet-stream",
+                                 [("Content-Disposition", "attachment; filename=COED.po")])
             if path == "/api/activity":
                 return self.send(200, activity.view())
             if path == "/api/sizes":
@@ -1837,6 +1855,15 @@ class Web(BaseHTTPRequestHandler):
                 if REQ.user == who and name == "users/set" and a.get("password"):
                     extra = [self.session_cookie(ACCOUNTS.token(who), auth.SESSION_DAYS * 86400)]
                 return self.send(200, {"ok": True, "users": ACCOUNTS.listing()}, extra=extra)
+            if name == "a2/pin":
+                if not REQ.user:
+                    raise Bad("connexion requise", 401)
+                try:
+                    a2.set_pin(REQ.user, self.body_json().get("pin"))
+                except ValueError:
+                    raise Bad("code : 4 à 8 chiffres")
+                weblog("Apple II code set for %s" % REQ.user)
+                return self.send(200, {"ok": True, "a2": a2.view(REQ.user)})
             fn = ACTIONS.get(name)
             if fn is None:
                 return self.send(404, {"error": "?"})
@@ -1979,6 +2006,8 @@ def start(module, port, data_dir):
     selfupdate.init(sys.modules[__name__], data_dir)
     sources.init(sys.modules[__name__], data_dir)
     everywhere.init(sys.modules[__name__])
+    a2.init(sys.modules[__name__], extras, more, data_dir)
+    threading.Thread(target=a2.loop, daemon=True).start()
     threading.Thread(target=sources.loop, daemon=True).start()
     threading.Thread(target=bdx.loop, daemon=True).start()
     threading.Thread(target=backup.loop, daemon=True).start()
