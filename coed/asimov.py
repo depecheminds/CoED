@@ -33,7 +33,7 @@ REFRESH = 7 * 24 * 3600
 DISK_EXT = ("po", "2mg", "2img", "hdv", "dsk", "do", "nib", "woz", "shk", "sdk", "bxy", "bny", "zip", "gz", "dc", "dc42", "image")
 # What the CoGS card does with each kind of file
 CARD_OK = ("po", "2mg", "hdv")                 # mounts as is
-CARD_MAYBE = ("dsk", "do", "zip", "gz")        # ProDOS inside: CoED converts / unpacks
+CARD_MAYBE = ("dsk", "do", "zip", "gz", "shk", "sdk", "bxy")   # ProDOS inside: CoED converts / unpacks
 
 
 def init(coed_module, extras_module, data_dir):

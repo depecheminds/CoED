@@ -44,7 +44,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.15.0"
+VERSION = "1.16.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -476,7 +476,7 @@ def library_view():
         except OSError:
             sz = 0
         others.append({"rel": rel, "folder": f.folder, "file": f.name, "bytes": sz, "why": why,
-                       "code": extras.why_code(f.path, ext)})
+                       "code": extras.why_code(f.path, ext), "detail": extras.why_detail(f.path, ext)})
     # empty folders too (ACIM only lists folders with something in them)
     known = set(x["path"] for x in folders)
     for dirpath, dirnames, filenames in os.walk(L.root):
@@ -572,6 +572,59 @@ def unique(path):
     while os.path.exists("%s %d%s" % (base, n, ext)):
         n += 1
     return "%s %d%s" % (base, n, ext)
+
+
+def fresh_mtime(path, old):
+    """A disk replaced in place (upload over it, version restored) must not
+    keep the old file's Last-Modified second: the card keys its flash cache
+    on that header, and a same-size file with the same date would be served
+    from the old blocks (Technical Reference, flash warm cache)."""
+    t = time.time()
+    if old is not None and int(t) <= int(old):
+        t = int(old) + 1
+    os.utime(path, (t, t))
+
+
+def act_mycopy(a):
+    """A writable copy of a disk for this account: a library disk, or a
+    title of the CoGS Catalog Local. It lands in the personal folder (or in
+    "Copies" for an account without one); saves and high scores written
+    there by the card belong to that copy only."""
+    L = lib()
+    if a.get("local"):
+        if not L.local.enabled:
+            raise Bad("Catalogue Local absent")
+        src = L.local.find_file(clean_segment(a.get("local"), "nom de fichier"))
+        if not src or not os.path.isfile(src):
+            raise Bad("introuvable", 404)
+        label = "CoGS Catalog Local/" + os.path.basename(src)
+    else:
+        src = lib_path(a.get("rel"))
+        if not os.path.isfile(src):
+            raise Bad("pas un fichier")
+        if os.path.splitext(src)[1][1:].lower() not in cim.DISK_EXT:
+            raise Bad(".po, .hdv ou .2mg seulement")
+        label = rel_of(src)
+    folder = getattr(REQ, "home", "") or "Copies"
+    d = lib_path(folder, must_exist=False)
+    home_check(d)
+    if not os.path.isdir(d):
+        os.makedirs(d)
+        own(d)
+    dest = unique(os.path.join(d, os.path.basename(src)))
+    tmp = os.path.join(d, "." + os.path.basename(dest) + ".copie")
+    shutil.copyfile(src, tmp)
+    os.replace(tmp, dest)
+    own(dest)
+    fresh_mtime(dest, None)
+    rel = rel_of(dest)
+    try:
+        extras.set_src(rel, "copie de " + label)
+    except Exception:
+        pass
+    weblog("own copy for %s: %s -> %s" % (getattr(REQ, "user", None) or "admin", label, rel))
+    rescan("web: own copy")
+    return {"rel": rel, "folder": rel_of(d), "writable": bool(L.writable)}
 
 
 def home_check(path):
@@ -1421,7 +1474,7 @@ def act_update_rollback(a):
 # ------------------------------------------------------------------ HTTP
 
 ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
-ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user", "convert": "user", "import": "user", "import/peek": "user",
+ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mycopy": "user", "mkdir": "user", "convert": "user", "import": "user", "import/peek": "user",
                "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "cover/iigs": "user", "cover/w2gs": "user", "tidy/plan": "user", "tidy": "user", "compile/plan": "user", "dupes": "user", "wish/list": "guest", "wish/add": "user", "wish/del": "user", "wish/seen": "user", "compile": "user", "version/keep": "user",
                "daily": "guest", "daily/next": "guest", "info/set": "user", "manuals": "guest", "manual/keep": "user",
                "manual/forget": "user", "capture/del": "user", "capture/use": "user", "next/list": "guest",
@@ -1431,7 +1484,7 @@ ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mkdir": "user", "convert"
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
     "newdisk": act_new_disk, "mkdir": act_mkdir, "rename": act_rename, "move": act_move,
-    "delete": act_delete, "rmdir": act_rmdir, "snapshot": act_snapshot,
+    "delete": act_delete, "rmdir": act_rmdir, "snapshot": act_snapshot, "mycopy": act_mycopy,
     "trash/restore": act_trash_restore, "trash/empty": act_trash_empty,
     "category": act_category_toggle, "categories": act_categories,
     "categories/reset": act_categories_reset, "reconvert": act_reconvert,
@@ -1828,6 +1881,7 @@ class Web(BaseHTTPRequestHandler):
             dest = os.path.join(folder, name)
             if os.path.exists(dest) and q.get("replace") != "1":
                 raise Bad("existe", 409)
+            old_mtime = os.path.getmtime(dest) if os.path.exists(dest) else None
             tmp = os.path.join(folder, ".%s.envoi" % name)
             left = n
             with open(tmp, "wb") as f:
@@ -1843,6 +1897,7 @@ class Web(BaseHTTPRequestHandler):
             if os.path.exists(dest):
                 to_trash(dest)
             os.replace(tmp, dest)
+            fresh_mtime(dest, old_mtime)
             own(dest)
             weblog("uploaded %s (%d bytes)" % (dest[len(L.root) + 1:] if dest.startswith(L.root) else name, n))
             if q.get("to") == "files":

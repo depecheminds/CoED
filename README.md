@@ -76,7 +76,7 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 * **Upload** by drag and drop (onto the list or onto a folder), **download**, **rename**, **move**, **new folder**.
 * **Snapshot**: a dated copy next to the original, a save point before you try something risky.
 * **Trash**: deleted items go to a hidden trash folder and can be restored.
-* **`.dsk` / `.do` converted by themselves**: many 5.25" images are a ProDOS disk stored in *DOS order*, which the card cannot mount. CoED spots them and writes a `.po` the card can use, within seconds (the original goes to the trash). Real DOS 3.3 disks, `.nib`, `.woz` and ShrinkIt archives cannot work from the card: they are listed under *Skipped* with a plain explanation and what to do instead.
+* **`.dsk` / `.do` converted by themselves**: many 5.25" images are a ProDOS disk stored in *DOS order*, which the card cannot mount. CoED spots them and writes a `.po` the card can use, within seconds (the original goes to the trash). ShrinkIt archives (`.shk`, `.sdk`, `.bxy`) are unpacked into `.po` disks the same way (5.21). Real DOS 3.3 disks, `.nib` and `.woz` cannot work from the card: they are listed under *Skipped* with a plain explanation and what to do instead.
 * **Import from the web**: paste the link of a disk image (Asimov, Internet Archive…), even inside a `.zip` or `.gz`; the NAS downloads it straight into the folder you pick.
 * **Disk card** (double-click a disk): the **title screen** found on the disk itself (a Super Hi-Res or Hi-Res picture) or a photo you add (from the iPhone, for example), **notes** (passwords, keys, where you got to), a **★ favorite** per account, and the **versions** below.
 * **Versions**: before the card's first write of the day to a disk, CoED keeps a copy of the disk as it was. The last 7 stay; **Restore** in one click.
@@ -182,7 +182,7 @@ DSM now **builds the image** (one to three minutes the first time: Python, ffmpe
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.15.0: control panel on http://192.168.x.x:8272/
+CoED 1.16.0: control panel on http://192.168.x.x:8272/
 ```
 
 Open **`http://IP-of-your-NAS:8272/`** in a browser. CoED is there. 🎉
@@ -258,9 +258,9 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 
 **▶ Try.** On a disk (or a `.dsk` the card cannot use), **▶ Try** opens a new tab with **apple2js**, an Apple //e emulator written in JavaScript by Will Scullin (MIT license), with the disk in drive 1 (140K disks) or on the hard-disk slot (800K and more). It is built into the Docker image from one pinned version, so it works without internet once built. The disk is copied into the browser's memory: saves made in the emulator stay in the tab and never touch the NAS. If the emulator could not be built (no network during the build), CoED works normally and the button simply does not show. Build it without the emulator: `COED_EMU=0` as a build argument.
 
-**Asimov….** Opens Asimov (mirrors.apple2.org.za), the largest Apple II archive, inside CoED: shortcuts at the top (*All*, *Games*, *IIGS*, *Education*, *Utilities*, *In French*), ▸ to open a folder, ▲ to go up, tick files, **Import the selection**. CoED remembers where you were. Files the card cannot use (`.shk`, `.nib`, text…) are greyed out. Pasting any folder link (Asimov, archive.org, a plain web folder) into **From the web…** opens the same picker.
+**Asimov….** Opens Asimov (mirrors.apple2.org.za), the largest Apple II archive, inside CoED: shortcuts at the top (*All*, *Games*, *IIGS*, *Education*, *Utilities*, *In French*), ▸ to open a folder, ▲ to go up, tick files, **Import the selection**. CoED remembers where you were. Files the card cannot use (`.nib`, `.woz`, text…) are greyed out. Pasting any folder link (Asimov, archive.org, a plain web folder) into **From the web…** opens the same picker.
 
-**The Archives tab, Asimov side (1.6).** The same archive as one list, like the Catalog Local: name, machine (IIGS or 8-bit, from the Asimov folder), Asimov folder, size, and a **Card** column that says plainly what the card can do with each file: **✓** mounts as is (`.po`, `.2mg`, `.hdv`), **~** usable if it holds ProDOS (CoED converts `.dsk` / `.do` and unpacks `.zip` / `.gz`), **✗** not for the card (`.shk`, `.nib`, `.woz`; ▶ Try can often run them). Search, filter by machine, folder and format, pick the destination folder, **Import**. Asimov has no catalog file, so CoED builds the list itself: an admin clicks **Build the list** once (a progress bar shows folders walked, files found and the time left); CoED walks the folders gently (one page at a time with a pause, about 20 to 40 minutes), keeps the list in `cache/coed/asimov.json` (a few MB, never the disks) and walks again every week.
+**The Archives tab, Asimov side (1.6).** The same archive as one list, like the Catalog Local: name, machine (IIGS or 8-bit, from the Asimov folder), Asimov folder, size, and a **Card** column that says plainly what the card can do with each file: **✓** mounts as is (`.po`, `.2mg`, `.hdv`), **~** usable if it holds ProDOS (CoED converts `.dsk` / `.do` and unpacks `.zip` / `.gz` and ShrinkIt `.shk` / `.sdk` / `.bxy`), **✗** not for the card (`.nib`, `.woz`; ▶ Try can often run them). Search, filter by machine, folder and format, pick the destination folder, **Import**. Asimov has no catalog file, so CoED builds the list itself: an admin clicks **Build the list** once (a progress bar shows folders walked, files found and the time left); CoED walks the folders gently (one page at a time with a pause, about 20 to 40 minutes), keeps the list in `cache/coed/asimov.json` (a few MB, never the disks) and walks again every week.
 
 <p align="center"><img src="docs/screenshots/en-8-asimovlist.png" width="80%" alt="Asimov"></p>
 
@@ -411,6 +411,19 @@ Same rules as Asimov: outbound requests only, nothing on the NAS is opened, the 
 The first switch of the **Archives** tab, **🔎 Everywhere**, searches **every list at once**: Asimov, Brutal Deluxe, What is the 2gs?, the Doc Project and your **CoGS Catalog Local** copy. Type two letters or more; the **Source · folder** column says where each answer comes from, and the folder menu filters by source. Titles that start with your word come first. **Import** and **☆** work as usual, documents **Open** in the browser, and a CoGS Catalog Local title says **On the card** (it is already in *Browse Catalog Local*). **✓ already yours** marks a title your library already has.
 
 The search only reads the lists already built on the NAS: nothing goes to the Internet while you type. A list that is not built yet is named above the results; open that archive's switch to build it.
+
+### 5.21 ShrinkIt archives and "My copy" (1.16)
+
+**ShrinkIt archives open by themselves.** A lot of Asimov and IIGS software comes as `.shk`, `.sdk` or `.bxy` (ShrinkIt, the Apple II's own zip). The card cannot read them, so CoED unpacks them on the NAS, wherever they come from (upload, drop, **From the web…**, **Import** in the Archives tab, a file copied into the library by hand), within seconds:
+
+* an archived **disk** (a `.sdk`, or a "Disk" item in a `.shk`) becomes a `.po` again, block for block;
+* archived **files** are put on a **new ProDOS disk** (`.po`, 140 KB, 800 KB or bigger as needed), with their folders, file types, aux types, dates and **resource forks**, so GS/OS sees them as ShrinkIt would have restored them. That disk does not boot by itself: mount it beside your system disk.
+
+The archive goes to the trash. CoED reads LZW/1, LZW/2 (every ShrinkIt), deflate and bzip2 (NuLib2), in plain Python, nothing to install. An archive it cannot open stays in *Skipped* with the reason (CiderPress II is then the way). In the Archives tab these files now show **~** instead of ✗.
+
+**My copy.** Disks in the shared library and in the CoGS Catalog Local are the same for everyone: a friend's saved game or high score lands on everyone's disk. **My copy** (a button on a selected disk, and on each CoGS Catalog Local row) copies the disk into **your personal folder** (or `Copies` for an account without one). On the card it is under **Y (Your source)**; the saves and scores the card writes there are yours alone. The share's **Writable** switch must be on for the card to save.
+
+**Replacing a disk is safe.** The card keeps the blocks it has read in its flash cache, keyed on the file's date (the `Last-Modified` the share sends). CoED makes sure a disk replaced in place (upload over it, a version restored) always gets a new date, even within the same second, so the card fetches the new blocks instead of serving the old ones.
 
 ---
 

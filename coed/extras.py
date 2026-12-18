@@ -2,8 +2,9 @@
 """CoED extras, all outside ACIM:
 
 1. DOS-order 5.25" images (.dsk, .do) holding a ProDOS volume are turned
-   into ProDOS-order .po files the card can mount; DOS 3.3, nibble (.nib)
-   and WOZ images are recognised and explained instead.
+   into ProDOS-order .po files the card can mount; ShrinkIt archives (.shk,
+   .sdk, .bxy) are unpacked into .po files (shrinkit.py); DOS 3.3, nibble
+   (.nib) and WOZ images are recognised and explained instead.
 2. Import from a web address (Asimov, Internet Archive...) into the library.
 3. Versions: the first time the card writes to a disk on a given day, a
    copy of the disk as it was is kept first. The last N copies stay.
@@ -21,13 +22,16 @@ import os
 import re
 import shutil
 import socket
+import struct
 import threading
 import time
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 
 import prodos
+import shrinkit
 
 C = None            # the coed module, set by init()
 
@@ -100,7 +104,10 @@ def analyze(path):
     if ext == "nib" or size in (232960, 223440):
         return {"kind": "nib"}
     if ext in ("shk", "sdk", "bxy", "bny"):
-        return {"kind": "shrinkit"}
+        bad = SHK_FAIL.get(path)
+        if bad and bad[0] == os.path.getmtime(path) and bad[1] == size:
+            return {"kind": "shrinkit_bad", "detail": bad[2]}
+        return {"kind": "shrinkit" if ext in shrinkit.EXT else "shrinkit_bad"}
     if ext == "d13" or size == 116480:
         return {"kind": "d13"}
     if size % 512 or not data:
@@ -166,6 +173,52 @@ def why_code(path, ext):
     return verdict(path)["kind"]
 
 
+def why_detail(path, ext):
+    if ext not in EXPLAINED:
+        return ""
+    return analyze(path).get("detail", "") if ext in shrinkit.EXT else ""
+
+
+SHK_FAIL = {}        # path -> (mtime, size, why): archives CoED could not open, not retried
+
+
+def unshrink(path):
+    """A ShrinkIt archive in the library -> the .po file(s) beside it; the
+    archive goes to the trash. Returns the new paths. Raises on a bad archive
+    (and remembers it, so the housekeeping loop does not try again)."""
+    st = os.stat(path)
+    try:
+        if st.st_size > 64 * 1024 * 1024:
+            raise shrinkit.ShkError("archive too large")
+        with open(path, "rb") as f:
+            data = f.read()
+        outs = shrinkit.unpack(data, os.path.splitext(os.path.basename(path))[0])
+    except (shrinkit.ShkError, prodos.ProdosError, struct.error, IndexError, ValueError, OSError,
+            zlib.error, EOFError) as e:
+        SHK_FAIL[path] = (st.st_mtime, st.st_size, str(e) or e.__class__.__name__)
+        VERDICTS.pop(path, None)
+        C.weblog("could not unpack %s: %s" % (C.rel_of(path), e))
+        raise C.Bad("archive ShrinkIt illisible : %s" % e)
+    folder = os.path.dirname(path)
+    made = []
+    for name, data, note in outs:
+        dest = C.unique(os.path.join(folder, re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", name)))
+        tmp = os.path.join(folder, "." + os.path.basename(dest) + ".unshk")
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, dest)
+        C.own(dest)
+        made.append(dest)
+        C.weblog("unpacked %s -> %s (%s, %d blocks)" % (C.rel_of(path), os.path.basename(dest), note, len(data) // 512))
+    old = C.rel_of(path)
+    C.to_trash(path)
+    try:
+        moved(old, C.rel_of(made[0]))
+    except Exception:
+        pass
+    return made
+
+
 def auto_convert_pass():
     if os.environ.get("COED_AUTO_CONVERT", "1") == "0":
         return 0
@@ -174,7 +227,15 @@ def auto_convert_pass():
         return 0
     with L.lock:
         files = [f.path for f in getattr(L, "all_files", []) if f.ext() in CONVERTIBLE]
+        shk = [f.path for f in getattr(L, "all_files", []) if f.ext() in shrinkit.EXT]
     n = 0
+    for p in shk:
+        if not os.path.isfile(p) or verdict(p)["kind"] != "shrinkit":
+            continue
+        try:
+            n += len(unshrink(p))
+        except Exception:
+            pass
     for p in files:
         if verdict(p)["kind"] == "prodos":
             try:
@@ -191,10 +252,10 @@ def auto_convert_pass():
 
 JOBS = {}
 JOBS_LOCK = threading.Lock()
-IMPORT_EXT = ("po", "2mg", "hdv", "dsk", "do", "zip", "gz",
+IMPORT_EXT = ("po", "2mg", "hdv", "dsk", "do", "zip", "gz", "shk", "sdk", "bxy",
               "mp3", "m4a", "wav", "aif", "aiff", "flac", "ogg",
               "jpg", "jpeg", "png", "gif", "webp", "bmp")
-ZIP_KEEP = ("po", "2mg", "hdv", "dsk", "do")
+ZIP_KEEP = ("po", "2mg", "hdv", "dsk", "do", "shk", "sdk", "bxy")
 
 
 def _private(host):
@@ -273,7 +334,7 @@ def peek(url):
                 dirs.append({"name": name, "url": full})
             continue
         ext = os.path.splitext(name)[1][1:].lower()
-        if ext in IMPORT_EXT or ext in ("shk", "sdk", "bxy", "bny", "nib", "woz"):
+        if ext in IMPORT_EXT or ext in ("bny", "nib", "woz"):
             files.append({"name": name, "url": full, "ok": ext in IMPORT_EXT})
     return {"kind": "dir", "url": base, "dirs": dirs[:300], "files": files[:500]}
 
@@ -307,8 +368,8 @@ def _run_import(job, folder):
                 raise C.Bad("c'est une page web, pas un fichier")
             name = _name_from(r, job["url"])
             ext = os.path.splitext(name)[1][1:].lower()
-            if ext in ("shk", "sdk", "bxy", "bny"):
-                raise C.Bad("archive ShrinkIt : ouvrez-la avec CiderPress II puis importez le .po")
+            if ext == "bny":
+                raise C.Bad("archive Binary II : ouvrez-la avec CiderPress II puis importez le .po")
             if ext not in IMPORT_EXT:
                 raise C.Bad("type de fichier non pris en charge : .%s" % (ext or "?"))
             job["name"] = name
@@ -361,6 +422,13 @@ def _run_import(job, folder):
         tmp = None
         for p in out:
             C.own(p)
+        unpacked = []
+        for p in out:
+            if os.path.splitext(p)[1][1:].lower() in shrinkit.EXT:
+                unpacked += unshrink(p)                   # raises with the reason on a bad archive
+            else:
+                unpacked.append(p)
+        out = unpacked
         job["files"] = [C.rel_of(p) for p in out]
         for r in job["files"]:
             set_src(r, job["url"])
@@ -474,10 +542,11 @@ def restore_version(rel, vid, path):
         raise C.Bad("version introuvable")
     save_version(path, rel, force=True)                   # the current state, just in case
     tmp = os.path.join(os.path.dirname(path), "." + os.path.basename(path) + ".restore")
+    old = os.path.getmtime(path)
     shutil.copy2(src, tmp)
     os.replace(tmp, path)
     C.own(path)
-    os.utime(path, None)
+    C.fresh_mtime(path, old)
     C.weblog("restored %s to the version of %s" % (rel, os.path.splitext(vid)[0]))
 
 

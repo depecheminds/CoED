@@ -431,7 +431,8 @@ const WHY = {
   dos33: () => T("disquette DOS 3.3 : la carte est un lecteur de blocs ProDOS, DOS 3.3 ne peut pas démarrer dessus", "DOS 3.3 floppy: the card is a ProDOS block drive, DOS 3.3 cannot boot from it"),
   nib: () => T("image « nibble » : la piste brute pour les émulateurs, pas des blocs", "nibble image: the raw track for emulators, not blocks"),
   woz: () => T("image WOZ (copie au flux magnétique, souvent protégée) : pas des blocs", "WOZ image (flux-level copy, often copy-protected): not blocks"),
-  shrinkit: () => T("archive ShrinkIt : à ouvrir avec CiderPress II", "ShrinkIt archive: open it with CiderPress II"),
+  shrinkit: () => T("archive ShrinkIt : CoED la décompresse toute seule en .po dans quelques secondes", "ShrinkIt archive: CoED unpacks it into a .po by itself within seconds"),
+  shrinkit_bad: () => T("archive que CoED n'a pas pu ouvrir : essayez CiderPress II", "archive CoED could not open: try CiderPress II"),
   d13: () => T("DOS 3.2 (13 secteurs) : trop ancien pour la carte", "DOS 3.2 (13 sectors): too old for the card"),
   unknown: () => T("aucun volume ProDOS reconnu dedans", "no ProDOS volume found inside"),
 };
@@ -441,7 +442,7 @@ const WHYMORE = {
   woz: () => T("Si c'est un disque ProDOS non protégé, CiderPress II peut en sortir un .po. Les jeux protégés ne marcheront pas depuis la carte.", "If it is an unprotected ProDOS disk, CiderPress II can save a .po from it. Copy-protected games will not run from the card."),
 };
 function whyText(x) {
-  if (x.code && WHY[x.code]) return WHY[x.code]();
+  if (x.code && WHY[x.code]) return WHY[x.code]() + (x.detail ? ` (${x.detail})` : "");
   const e = (x.file.split(".").pop() || "").toLowerCase();
   if (["dsk","do","woz","nib"].includes(e)) return T("DOS 3.3 / nibble : la carte ne monte que l'ordre ProDOS", "DOS 3.3 / nibble: the card mounts ProDOS order only");
   if (["mp3","m4a","wav","aif","aiff","flac","ogg"].includes(e)) return T("son en attente de conversion (ou échec)", "sound waiting for conversion (or failed)");
@@ -476,11 +477,12 @@ function paintSel() {
     ${x.kind === "picture" ? `<button class="btn" id="sView">${T("Voir","View")}</button>` : ""}
     <button class="btn" id="sDl" title="${T("Copier ce fichier sur votre ordinateur", "Copy this file to your computer")}">${T("Télécharger","Download")}</button>
     ${isDisk ? `<button class="btn needs-user" id="sSnap" title="${T("Copie datée à côté de l'original : un point de sauvegarde avant un essai", "A dated copy beside the original: a save point before you try something")}">${T("Instantané","Snapshot")}</button>` : ""}
+    ${isDisk ? `<button class="btn needs-user" id="sMine" title="${T("Une copie rien qu'à vous, dans votre dossier perso : vos sauvegardes et meilleurs scores y restent, sans toucher l'original des autres", "A copy just for you, in your personal folder: your saves and high scores stay on it, without touching everyone else's original")}">${T("Ma copie","My copy")}</button>` : ""}
     <button class="btn needs-admin" id="sRen">${T("Renommer","Rename")}</button>
     <button class="btn needs-admin" id="sMove">${T("Déplacer","Move")}</button>
     <button class="btn needs-admin" id="sDel">${T("Corbeille","Trash")}</button>`;
   if ($("#sTry")) $("#sTry").onclick = () => tryDisk(x);
-  if (isDisk) { $("#sCat").onclick = () => catalog(x.rel, ""); $("#sSnap").onclick = () => snapshot(x); $("#sCard").onclick = () => diskCard(x); }
+  if (isDisk) { $("#sCat").onclick = () => catalog(x.rel, ""); $("#sSnap").onclick = () => snapshot(x); $("#sMine").onclick = () => myCopy({rel: x.rel}); $("#sCard").onclick = () => diskCard(x); }
   if ($("#sPlay")) $("#sPlay").onclick = () => playTrack(x);
   if ($("#sView")) $("#sView").onclick = () => viewPicture(x);
   $("#sDl").onclick = () => location.href = "/dl/" + encPath(x.rel);
@@ -560,6 +562,13 @@ async function deleteFolder(rel) {
   if (!await confirmBox(T("Dossier à la corbeille ?", "Folder to trash?"), T(`<p>Le dossier « ${esc(rel)} » et tout son contenu partent dans la corbeille de CoED.</p>`, `<p>The folder “${esc(rel)}” and everything in it go to the CoED trash.</p>`), T("Corbeille", "Trash"))) return;
   await act("rmdir", {rel}, T("Dossier dans la corbeille.", "Folder in the trash."));
   CUR = ""; LIB = null; await refreshStatus(); show();
+}
+async function myCopy(what) {
+  const r = await act("mycopy", what);
+  toast(T(`Copie créée dans « ${r.folder} ». Sur la carte : Browse Disks, Y (Your source).`, `Copy made in “${r.folder}”. On the card: Browse Disks, Y (Your source).`) +
+        (r.writable ? "" : " " + T("Le partage est en lecture seule : activez Writable pour que la carte puisse y sauvegarder.", "The share is read-only: turn Writable on so the card can save to it.")));
+  LIB = null;
+  if (TAB === "lib") { await showLib(); selectRel(r.rel); }
 }
 async function snapshot(x) {
   await act("snapshot", {rel: x.rel}, T("Instantané créé : une copie datée à côté de l'original.", "Snapshot made: a dated copy beside the original."));
@@ -936,9 +945,10 @@ function paintLocalRows() {
     return `<tr class="row"><td>${esc(mk[0])}</td><td>${r.boot ? "B" : ""}</td><td>${esc(r.name)}${r.retired ? ` <span class='mute'>(${T("retiré d'a2cogs","dropped by a2cogs")})</span>` : ""}</td>
       <td class="nowrap">${r.host === "gs" ? "IIGS" : "8-bit" + (r.need === 4 ? " (//e enh.)" : r.need === 3 ? " (//e)" : "")}${r.gsalso ? " + GS" : ""}</td><td>${esc(r.cat)}</td>
       <td class="mute">${esc(r.file)}</td><td class="num">${mb(r.bytes)}</td><td class="${r.status === "newer" ? "warnc" : ""}">${esc(mk[1])}</td>
-      <td class="nowrap"><button class="btn" data-dl="${esc(r.file)}">${T("Télécharger","Download")}</button>${r.status === "yours" || r.status === "newer" ? `<button class="btn needs-admin" data-rs="${esc(r.file)}">${T("Réinitialiser","Reset")}</button>` : ""}</td></tr>`;
+      <td class="nowrap"><button class="btn" data-dl="${esc(r.file)}">${T("Télécharger","Download")}</button><button class="btn needs-user" data-mine="${esc(r.file)}" title="${T("Une copie rien qu'à vous dans votre dossier perso : vos sauvegardes y restent", "A copy just for you in your personal folder: your saves stay on it")}">${T("Ma copie","My copy")}</button>${r.status === "yours" || r.status === "newer" ? `<button class="btn needs-admin" data-rs="${esc(r.file)}">${T("Réinitialiser","Reset")}</button>` : ""}</td></tr>`;
   }).join("");
   $$("#lT [data-dl]").forEach(b => b.onclick = () => location.href = "/dl/local/" + encodeURIComponent(b.dataset.dl));
+  $$("#lT [data-mine]").forEach(b => b.onclick = () => myCopy({local: b.dataset.mine}));
   $$("#lT [data-rs]").forEach(b => b.onclick = async () => { if (await confirmBox(T("Réinitialiser ?", "Reset?"), T(`<p>« ${esc(b.dataset.rs)} » sera remplacée par une copie neuve d'a2cogs. Ce que vous y avez écrit sera perdu.</p>`, `<p>“${esc(b.dataset.rs)}” will be replaced by a fresh copy from a2cogs. What you wrote to it will be lost.</p>`), T("Réinitialiser", "Reset"))) act("local", {what: "reset", file: b.dataset.rs}, "OK"); });
   $("#lP").innerHTML = pages > 1 ? `<button class="btn" id="lPrev" ${LPAGE ? "" : "disabled"}>◄</button> ${LPAGE + 1} / ${pages} <button class="btn" id="lNext" ${LPAGE < pages - 1 ? "" : "disabled"}>►</button>` : "";
   if (pages > 1) { $("#lPrev").onclick = () => { LPAGE--; paintLocalRows(); }; $("#lNext").onclick = () => { LPAGE++; paintLocalRows(); }; }
@@ -960,8 +970,8 @@ const ATIP = () => ({all: tip(`Une recherche dans <b>toutes les listes à la foi
   a2doc: tip(`L'<b>Apple II Documentation Project</b> (miroir mirrors.apple2.org.za) rassemble manuels, livres, schémas et notices de cartes. Il publie la liste de tous ses fichiers (index.txt) : CoED la lit en une seule requête, chaque semaine. <b>Ouvrir</b> lit le document dans le navigateur, depuis le miroir. Les manuels dont le nom contient celui d'un de vos jeux apparaissent aussi dans sa fiche.`,
              `The <b>Apple II Documentation Project</b> (mirrors.apple2.org.za mirror) gathers manuals, books, schematics and card notes. It publishes the list of all its files (index.txt): CoED reads it in a single request, every week. <b>Open</b> reads the document in the browser, from the mirror. Manuals whose name holds one of your games' names also show in its card.`)}[ASRC] || "");
 const AFIT = () => ({ok: ["✓", T("La carte la monte telle quelle", "The card mounts it as is")],
-                     maybe: ["~", T("Utilisable si c'est du ProDOS : CoED convertit le .dsk / .do, ouvre le .zip / .gz", "Usable if it holds ProDOS: CoED converts the .dsk / .do, unpacks the .zip / .gz")],
-                     no: ["✗", T("Pas pour la carte (.shk, .nib, .woz…) : ▶ Essayer ou CiderPress II", "Not for the card (.shk, .nib, .woz…): ▶ Try or CiderPress II")],
+                     maybe: ["~", T("Utilisable si c'est du ProDOS : CoED convertit le .dsk / .do, ouvre le .zip / .gz et les archives ShrinkIt (.shk, .sdk, .bxy)", "Usable if it holds ProDOS: CoED converts the .dsk / .do, unpacks the .zip / .gz and ShrinkIt archives (.shk, .sdk, .bxy)")],
+                     no: ["✗", T("Pas pour la carte (.nib, .woz…) : ▶ Essayer ou CiderPress II", "Not for the card (.nib, .woz…): ▶ Try or CiderPress II")],
                      doc: ["📖", T("Document : s'ouvre dans le navigateur", "Document: opens in the browser")]});
 async function showAsimov() {
   if (!LIB) await loadLib();
@@ -977,8 +987,8 @@ async function showAsimov() {
     ${ASRC === "bdx" ? tip(`<b>Brutal Deluxe</b> (brutaldeluxe.fr) conserve trois grandes collections : <b>IIGS</b> (les collections GS), <b>France</b> (≈ 150 éditeurs français, un dossier chacun) et <b>Underground</b> (≈ 100 groupes de crackers et de démos). Même principe qu'Asimov : CoED parcourt les dossiers en douceur (requêtes sortantes seulement, rien n'est ouvert sur le NAS), garde la liste et la rafraîchit chaque semaine. Le menu des dossiers filtre par collection, ou par éditeur / groupe.`,
           `<b>Brutal Deluxe</b> (brutaldeluxe.fr) keeps three big collections: <b>IIGS</b> (the GS collections), <b>France</b> (≈ 150 French publishers, one folder each) and <b>Underground</b> (≈ 100 crack and demo groups). Same idea as Asimov: CoED walks the folders gently (outbound requests only, nothing on the NAS is opened), keeps the list and refreshes it weekly. The folder menu filters by collection, or by publisher / group.`) : ""}
     <div ${ASRC !== "asi" ? 'style="display:none"' : ""}>
-    ${tip(`<b>Asimov</b> (ftp.apple.asimov.net, miroir mirrors.apple2.org.za) garde des dizaines de milliers d'images disque Apple II. Il n'a pas de catalogue : CoED parcourt ses dossiers une fois (≈ 20 à 40 minutes, sans le surcharger), garde la liste sur le NAS (quelques Mo, pas les disques) et la rafraîchit chaque semaine. Cherchez, filtrez, puis <b>Importer</b> : le NAS télécharge le fichier dans le dossier choisi, comme « Depuis le web ». Colonne <b>Carte</b> : ✓ la carte le monte tel quel (.po, .2mg, .hdv) ; ~ utilisable si c'est du ProDOS (CoED convertit les .dsk / .do et ouvre les .zip) ; ✗ pas pour la carte (.shk, .nib, .woz), mais ▶ Essayer peut souvent le lancer.`,
-          `<b>Asimov</b> (ftp.apple.asimov.net, mirror mirrors.apple2.org.za) holds tens of thousands of Apple II disk images. It has no catalog: CoED walks its folders once (≈ 20 to 40 minutes, gently), keeps the list on the NAS (a few MB, not the disks) and refreshes it every week. Search, filter, then <b>Import</b>: the NAS downloads the file into the folder you pick, like “From the web”. <b>Card</b> column: ✓ the card mounts it as is (.po, .2mg, .hdv); ~ usable if it holds ProDOS (CoED converts .dsk / .do and unpacks .zip); ✗ not for the card (.shk, .nib, .woz), though ▶ Try can often run it.`)}</div>
+    ${tip(`<b>Asimov</b> (ftp.apple.asimov.net, miroir mirrors.apple2.org.za) garde des dizaines de milliers d'images disque Apple II. Il n'a pas de catalogue : CoED parcourt ses dossiers une fois (≈ 20 à 40 minutes, sans le surcharger), garde la liste sur le NAS (quelques Mo, pas les disques) et la rafraîchit chaque semaine. Cherchez, filtrez, puis <b>Importer</b> : le NAS télécharge le fichier dans le dossier choisi, comme « Depuis le web ». Colonne <b>Carte</b> : ✓ la carte le monte tel quel (.po, .2mg, .hdv) ; ~ utilisable si c'est du ProDOS (CoED convertit les .dsk / .do, ouvre les .zip et les archives ShrinkIt .shk / .sdk / .bxy) ; ✗ pas pour la carte (.nib, .woz), mais ▶ Essayer peut souvent le lancer.`,
+          `<b>Asimov</b> (ftp.apple.asimov.net, mirror mirrors.apple2.org.za) holds tens of thousands of Apple II disk images. It has no catalog: CoED walks its folders once (≈ 20 to 40 minutes, gently), keeps the list on the NAS (a few MB, not the disks) and refreshes it every week. Search, filter, then <b>Import</b>: the NAS downloads the file into the folder you pick, like “From the web”. <b>Card</b> column: ✓ the card mounts it as is (.po, .2mg, .hdv); ~ usable if it holds ProDOS (CoED converts .dsk / .do, unpacks .zip and ShrinkIt .shk / .sdk / .bxy archives); ✗ not for the card (.nib, .woz), though ▶ Try can often run it.`)}</div>
     <div id="asiSum"></div>
     <div class="toolbar">
       <input type="text" id="aQ" placeholder="${T("Rechercher (ex. : lode runner)", "Search (e.g. lode runner)")}" value="${esc(AQ)}" style="width:220px">
@@ -1123,9 +1133,9 @@ async function webImport() {
       <label>${T("Dossier", "Folder")}</label><select id="wDir">${folderOptions(CUR || ME.home || "")}</select>
     </div>
     ${tip(`Collez le lien direct d'une image disque : <b>.po</b>, <b>.2mg</b>, <b>.hdv</b>, <b>.dsk</b> / <b>.do</b> (convertie toute seule si c'est du ProDOS), ou une archive <b>.zip</b> / <b>.gz</b> qui en contient. Le NAS la télécharge lui-même : rien ne passe par votre téléphone ou votre ordinateur.<br>
-      Où trouver ? <b>Asimov</b> (mirrors.apple2.org.za, clic droit sur un fichier > copier le lien), <b>Internet Archive</b> (archive.org, « DOWNLOAD OPTIONS » > clic droit sur le fichier). Les archives ShrinkIt (.shk, .sdk) ne sont pas prises : ouvrez-les avec CiderPress II.`,
+      Où trouver ? <b>Asimov</b> (mirrors.apple2.org.za, clic droit sur un fichier > copier le lien), <b>Internet Archive</b> (archive.org, « DOWNLOAD OPTIONS » > clic droit sur le fichier). Les archives <b>ShrinkIt</b> (.shk, .sdk, .bxy) sont décompressées toutes seules : un disque archivé redevient un .po, des fichiers archivés sont rangés sur un nouveau disque ProDOS .po (dossiers, types et forks de ressources gardés).`,
       `Paste the direct link to a disk image: <b>.po</b>, <b>.2mg</b>, <b>.hdv</b>, <b>.dsk</b> / <b>.do</b> (converted by itself if it is ProDOS), or a <b>.zip</b> / <b>.gz</b> archive holding one. The NAS downloads it itself: nothing goes through your phone or computer.<br>
-      Where to look? <b>Asimov</b> (mirrors.apple2.org.za, right-click a file > copy link), <b>Internet Archive</b> (archive.org, “DOWNLOAD OPTIONS” > right-click the file). ShrinkIt archives (.shk, .sdk) are not taken: open them with CiderPress II.`)}`,
+      Where to look? <b>Asimov</b> (mirrors.apple2.org.za, right-click a file > copy link), <b>Internet Archive</b> (archive.org, “DOWNLOAD OPTIONS” > right-click the file). <b>ShrinkIt</b> archives (.shk, .sdk, .bxy) are unpacked by themselves: an archived disk becomes a .po again, archived files are put on a new ProDOS .po disk (folders, types and resource forks kept).`)}`,
     [{label:T("Annuler","Cancel"), value:null}, {label:T("Importer","Import"), primary:true, collect: () => {
       const u = $("#wUrl").value.trim(); if (!/^https?:\/\//i.test(u)) { $("#wUrl").style.outline = "2px solid red"; return false; }
       return {url: u, folder: $("#wDir").value}; }}]);

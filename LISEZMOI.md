@@ -76,7 +76,7 @@ Trois morceaux s'emboîtent. Si vous ne retenez qu'une phrase : **la carte lit l
 * **Envoi** par glisser-déposer (sur la liste ou sur un dossier), **téléchargement**, **renommer**, **déplacer**, **nouveau dossier**.
 * **Instantané** : une copie datée à côté de l'original, un point de sauvegarde avant un essai risqué.
 * **Corbeille** : ce qu'on supprime part dans un dossier caché et peut être remis en place.
-* **`.dsk` / `.do` convertis tout seuls** : beaucoup d'images 5,25" sont un disque ProDOS rangé en *ordre DOS*, que la carte ne sait pas monter. CoED les repère et écrit en quelques secondes un `.po` que la carte peut utiliser (l'original part à la corbeille). Les vrais disques DOS 3.3, les `.nib`, les `.woz` et les archives ShrinkIt ne peuvent pas marcher depuis la carte : ils sont listés dans *Ignorés* avec une explication claire et quoi faire à la place.
+* **`.dsk` / `.do` convertis tout seuls** : beaucoup d'images 5,25" sont un disque ProDOS rangé en *ordre DOS*, que la carte ne sait pas monter. CoED les repère et écrit en quelques secondes un `.po` que la carte peut utiliser (l'original part à la corbeille). Les archives ShrinkIt (`.shk`, `.sdk`, `.bxy`) sont décompressées en disques `.po` de la même façon (5.21). Les vrais disques DOS 3.3, les `.nib` et les `.woz` ne peuvent pas marcher depuis la carte : ils sont listés dans *Ignorés* avec une explication claire et quoi faire à la place.
 * **Importer depuis le web** : collez le lien d'une image disque (Asimov, Internet Archive…), même dans un `.zip` ou un `.gz` ; le NAS la télécharge directement dans le dossier choisi.
 * **Fiche de disque** (double-clic sur un disque) : l'**écran titre** trouvé sur le disque lui-même (une image Super Hi-Res ou Hi-Res) ou une photo que vous ajoutez (depuis l'iPhone par exemple), des **notes** (mots de passe, touches, où on en est), un **★ favori** par compte, et les **versions** ci-dessous.
 * **Versions** : avant la première écriture de la journée par la carte sur un disque, CoED garde une copie du disque tel qu'il était. Les 7 dernières restent ; **Restaurer** en un clic.
@@ -182,7 +182,7 @@ DSM **construit l'image** (une à trois minutes la première fois : Python, ffmp
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.15.0: control panel on http://192.168.x.x:8272/
+CoED 1.16.0: control panel on http://192.168.x.x:8272/
 ```
 
 Ouvrez **`http://IP-du-NAS:8272/`** dans un navigateur. CoED est là. 🎉
@@ -258,9 +258,9 @@ CoED a aussi une mise en page faite pour les écrans tactiles. Rien à installer
 
 **▶ Essayer.** Sur un disque (ou un `.dsk` que la carte ne peut pas lire), **▶ Essayer** ouvre un nouvel onglet avec **apple2js**, un émulateur d'Apple //e écrit en JavaScript par Will Scullin (licence MIT), le disque dans le lecteur 1 (disques de 140 Ko) ou sur le port disque dur (800 Ko et plus). Il est construit dans l'image Docker à partir d'une version épinglée, donc il marche sans internet une fois construit. Le disque est copié dans la mémoire du navigateur : ce que vous sauvegardez dans l'émulateur reste dans l'onglet et ne touche jamais le NAS. Si l'émulateur n'a pas pu être construit (pas de réseau pendant la construction), CoED marche normalement et le bouton n'apparaît simplement pas. Pour construire sans l'émulateur : argument de construction `COED_EMU=0`.
 
-**Asimov….** Ouvre Asimov (mirrors.apple2.org.za), la plus grande archive Apple II, dans CoED : raccourcis en haut (*Tout*, *Jeux*, *IIGS*, *Éducatif*, *Utilitaires*, *En français*), ▸ pour ouvrir un dossier, ▲ pour remonter, cochez des fichiers, **Importer la sélection**. CoED se souvient d'où vous étiez. Les fichiers inutilisables par la carte (`.shk`, `.nib`, texte…) sont grisés. Coller n'importe quel lien de dossier (Asimov, archive.org, un simple dossier web) dans **Depuis le web…** ouvre le même sélecteur.
+**Asimov….** Ouvre Asimov (mirrors.apple2.org.za), la plus grande archive Apple II, dans CoED : raccourcis en haut (*Tout*, *Jeux*, *IIGS*, *Éducatif*, *Utilitaires*, *En français*), ▸ pour ouvrir un dossier, ▲ pour remonter, cochez des fichiers, **Importer la sélection**. CoED se souvient d'où vous étiez. Les fichiers inutilisables par la carte (`.nib`, `.woz`, texte…) sont grisés. Coller n'importe quel lien de dossier (Asimov, archive.org, un simple dossier web) dans **Depuis le web…** ouvre le même sélecteur.
 
-**L'onglet Archives, côté Asimov (1.6).** La même archive en une seule liste, comme le Catalogue Local : nom, machine (IIGS ou 8-bit, d'après le dossier Asimov), dossier Asimov, taille, et une colonne **Carte** qui dit clairement ce que la carte peut faire de chaque fichier : **✓** monté tel quel (`.po`, `.2mg`, `.hdv`), **~** utilisable si c'est du ProDOS (CoED convertit les `.dsk` / `.do` et ouvre les `.zip` / `.gz`), **✗** pas pour la carte (`.shk`, `.nib`, `.woz` ; ▶ Essayer sait souvent les lancer). Cherchez, filtrez par machine, dossier et format, choisissez le dossier de destination, **Importer**. Asimov n'a pas de fichier catalogue, donc CoED construit la liste lui-même : un admin clique une fois **Construire la liste** (une barre de progression montre les dossiers parcourus, les fichiers trouvés et le temps restant) ; CoED parcourt les dossiers en douceur (une page à la fois avec une pause, 20 à 40 minutes environ), garde la liste dans `cache/coed/asimov.json` (quelques Mo, jamais les disques) et recommence chaque semaine.
+**L'onglet Archives, côté Asimov (1.6).** La même archive en une seule liste, comme le Catalogue Local : nom, machine (IIGS ou 8-bit, d'après le dossier Asimov), dossier Asimov, taille, et une colonne **Carte** qui dit clairement ce que la carte peut faire de chaque fichier : **✓** monté tel quel (`.po`, `.2mg`, `.hdv`), **~** utilisable si c'est du ProDOS (CoED convertit les `.dsk` / `.do`, ouvre les `.zip` / `.gz` et les ShrinkIt `.shk` / `.sdk` / `.bxy`), **✗** pas pour la carte (`.nib`, `.woz` ; ▶ Essayer sait souvent les lancer). Cherchez, filtrez par machine, dossier et format, choisissez le dossier de destination, **Importer**. Asimov n'a pas de fichier catalogue, donc CoED construit la liste lui-même : un admin clique une fois **Construire la liste** (une barre de progression montre les dossiers parcourus, les fichiers trouvés et le temps restant) ; CoED parcourt les dossiers en douceur (une page à la fois avec une pause, 20 à 40 minutes environ), garde la liste dans `cache/coed/asimov.json` (quelques Mo, jamais les disques) et recommence chaque semaine.
 
 <p align="center"><img src="docs/screenshots/fr-8-asimovlist.png" width="80%" alt="Asimov"></p>
 
@@ -411,6 +411,19 @@ Mêmes règles qu'Asimov : requêtes sortantes uniquement, rien n'est ouvert sur
 Le premier bouton de l'onglet **Archives**, **🔎 Partout**, cherche dans **toutes les listes à la fois** : Asimov, Brutal Deluxe, What is the 2gs?, le Doc Project et votre copie **CoGS Catalog Local**. Tapez au moins deux lettres ; la colonne **Source · dossier** dit d'où vient chaque réponse, et le menu des dossiers filtre par source. Les titres qui commencent par votre mot viennent en premier. **Importer** et **☆** marchent comme d'habitude, les documents s'**Ouvrent** dans le navigateur, et un titre du CoGS Catalog Local indique **Sur la carte** (il est déjà dans *Browse Catalog Local*). **✓ déjà chez vous** marque un titre que votre bibliothèque a déjà.
 
 La recherche lit seulement les listes déjà construites sur le NAS : rien ne part sur Internet pendant que vous tapez. Une liste pas encore construite est nommée au-dessus des résultats ; ouvrez le bouton de cette archive pour la construire.
+
+### 5.21 Archives ShrinkIt et « Ma copie » (1.16)
+
+**Les archives ShrinkIt s'ouvrent toutes seules.** Beaucoup de logiciels d'Asimov et du IIGS sont en `.shk`, `.sdk` ou `.bxy` (ShrinkIt, le zip de l'Apple II). La carte ne sait pas les lire, alors CoED les décompresse sur le NAS, d'où qu'elles viennent (envoi, glisser-déposer, **Depuis le web…**, **Importer** dans l'onglet Archives, fichier copié à la main dans la bibliothèque), en quelques secondes :
+
+* un **disque** archivé (un `.sdk`, ou un élément « Disk » dans un `.shk`) redevient un `.po`, bloc pour bloc ;
+* des **fichiers** archivés sont rangés sur un **nouveau disque ProDOS** (`.po`, 140 Ko, 800 Ko ou plus selon le besoin), avec leurs dossiers, types, aux types, dates et **forks de ressources** : GS/OS les voit comme si ShrinkIt les avait restaurés. Ce disque ne démarre pas tout seul : montez-le à côté de votre disque système.
+
+L'archive part à la corbeille. CoED lit le LZW/1, le LZW/2 (tous les ShrinkIt), le deflate et le bzip2 (NuLib2), en Python pur, rien à installer. Une archive qu'il ne sait pas ouvrir reste dans *Ignorés* avec la raison (CiderPress II prend alors le relais). Dans l'onglet Archives, ces fichiers affichent maintenant **~** au lieu de ✗.
+
+**Ma copie.** Les disques de la bibliothèque commune et du CoGS Catalog Local sont les mêmes pour tout le monde : la partie sauvegardée ou le meilleur score d'un ami atterrit sur le disque de tous. **Ma copie** (un bouton sur un disque sélectionné, et sur chaque ligne du CoGS Catalog Local) copie le disque dans **votre dossier perso** (ou `Copies` pour un compte qui n'en a pas). Sur la carte, il est sous **Y (Your source)** ; les sauvegardes et scores que la carte y écrit ne sont qu'à vous. L'interrupteur **Writable** du partage doit être allumé pour que la carte puisse sauvegarder.
+
+**Remplacer un disque est sans risque.** La carte garde les blocs déjà lus dans son cache en mémoire flash, rangés d'après la date du fichier (le `Last-Modified` envoyé par le partage). CoED s'assure qu'un disque remplacé sur place (envoi par-dessus, version restaurée) reçoit toujours une nouvelle date, même dans la même seconde : la carte va chercher les nouveaux blocs au lieu de servir les anciens.
 
 ---
 
