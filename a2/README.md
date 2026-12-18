@@ -7,6 +7,7 @@ A ProDOS 8 program for the ][+, the //e and the IIGS that browses CoED from the 
 | File | What it is |
 |:--|:--|
 | `coed.c` | the program: title screen, page display, selection bar, typed input, history, boot |
+| `screen.s` | one raw screen code at the cursor (MouseText frames in 80 columns) |
 | `cogs.s` | the card's registers (slot scan, one byte in, one byte out), ca65 |
 | `logo.h` | the `]CoED` mark in lo-res, made by `tools/mka2logo.py` |
 | `Makefile` | `make` builds `../coed/a2/COED.SYSTEM` with cc65 |

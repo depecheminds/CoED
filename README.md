@@ -442,6 +442,10 @@ A real Apple II program, **COED.SYSTEM**, to browse CoED from the machine, no ph
 
 **Where to get it.** CoED puts a **"CoED Apple II.po"** floppy (140 KB) at the top of the library by itself: on the Apple II, Browse Disks, pick it, Return. For a **real 5.25" floppy**, **CoGS card** tab, **CoED on the Apple II** box, **Download the COED.po floppy**, then write it with ADTPro (or copy it to a Floppy Emu). It holds ProDOS 2.4, taken from a disk of your library as compilations do (you need one: ProDOS 2.4.3 is in the Archives), COED.SYSTEM, and COED.CFG with the NAS address. If you delete it, CoED does not put it back.
 
+**80 columns.** With an 80-column card (a //e with an extended card, a IIc, a IIGS), COED.SYSTEM switches to 80 columns after the title screen: a top bar with the **path** (Menu > Library > Sheet), a **framed window**, **numbered choices** (type <kbd>1</kbd> to <kbd>9</kbd> to jump straight to one), and lists in columns: title, year, publisher, machine, times started. The frames are MouseText on an enhanced //e, a IIc or a IIGS, plain characters on an unenhanced //e. With no 80-column card (or on a ][+), everything stays in 40 columns. The menu offers **40-column screen** to go back to 40, and the floppy remembers it.
+
+<p align="center"><img src="docs/screenshots/en-a2-80-list.png" width="49%" alt="Library in 80 columns"> <img src="docs/screenshots/en-a2-80-sheet.png" width="49%" alt="Sheet in 80 columns"></p>
+
 **With accounts.** In the same box, everyone makes an **Apple II code** (4 to 8 digits). On the Apple, type your account name and this code, once: the floppy keeps a token in COED.CFG (on a write-protected floppy you type it each time). Changing or removing the code signs the Apple out. With no account, the Apple gets straight in, like the console, from the local network only.
 
 **Keys.** <kbd>↑</kbd> <kbd>↓</kbd> move the bar (on a ][+: <kbd>←</kbd> <kbd>→</kbd>), <kbd>Return</kbd> opens, <kbd>Esc</kbd> goes back. On a sheet: <kbd>S</kbd> starts, <kbd>F</kbd> favorite, <kbd>N</kbd> PLAY NEXT. In a list: <kbd>N</kbd> and <kbd>P</kbd> change page. Disk of the day: <kbd>A</kbd> offers another one.

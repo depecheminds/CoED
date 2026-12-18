@@ -27,7 +27,9 @@
  *   L|fr / L|en           the language of the program's own words
  *   R|target              open target in place of this page
  *   B|url                 boot this disk image now
- * A target is a path on the NAS ("/a2/..."), "!back", "!quit" or "!host".
+ * A target is a path on the NAS ("/a2/..."), the same with "=" first (it
+ * takes the place of the current page: next page of a list), "!back",
+ * "!quit", "!host" (ask the NAS address) or "!cols" (40/80 columns).
  *
  * by Emmanuel D. - MIT licence, like the rest of CoED.
  */
@@ -65,11 +67,17 @@ static char token[120];
 static char url[URL_MAX + 80];
 static char hist[HIST_MAX][URL_MAX];
 static unsigned char nhist;
-static char input[40];
+static char input[60];
 static unsigned char en;                /* 1: English words */
 static unsigned char iie;               /* a //e or later (lowercase) */
 static unsigned char gs;
 static unsigned char enh;               /* 65C02: enhanced //e, IIc, IIGS */
+static unsigned char cols = 40;         /* 80 with an 80-column card */
+static unsigned char mt;                /* MouseText on screen */
+void __fastcall__ cputraw(unsigned char c);
+static void mode40(void);
+static unsigned char can80;             /* an 80-column card is there */
+static unsigned char want40;            /* COLS=40 in COED.CFG */
 static unsigned char timed_out;
 static unsigned int http_status;
 static char msg[41];
@@ -169,6 +177,7 @@ static unsigned char fetch(const char *u)
     strcpy(h, "X-CoED-M: ");
     strcat(h, gs ? "gs" : (enh ? "2ee" : (iie ? "2e" : "2p")));
     strcat(h, en ? "\nX-CoED-L: en\n" : "\nX-CoED-L: fr\n");
+    strcat(h, can80 && !want40 ? "X-CoED-W: 80\n" : (can80 ? "X-CoED-W: 40/80\n" : "X-CoED-W: 40\n"));
     if (token[0]) {
         strcat(h, "X-CoED-A2: ");
         strcat(h, token);
@@ -290,6 +299,7 @@ static void boot(const char *u)
             sprintf(msg, W("La carte refuse ce disque (%u).", "The card refuses this disk (%u)."), r[0]);
         return;
     }
+    mode40();
     clrscr();
     gotoxy(0, 11);
     cputs(W("  Demarrage...", "  Starting..."));
@@ -329,6 +339,8 @@ static void cfg_load(void)
             strcpy(token, l + 6);
         else if (!strncmp(l, "LANG=EN", 7))
             en = 1;
+        else if (!strncmp(l, "COLS=40", 7))
+            want40 = 1;
     }
 }
 
@@ -339,7 +351,7 @@ static void cfg_save(void)
     f = fopen(CFG, "w");
     if (!f)
         return;                             /* write-protected floppy: fine */
-    fprintf(f, "HOST=%s\rTOKEN=%s\rLANG=%s\r", host, token, en ? "EN" : "FR");
+    fprintf(f, "HOST=%s\rTOKEN=%s\rLANG=%s\rCOLS=%s\r", host, token, en ? "EN" : "FR", want40 ? "40" : "80");
     fclose(f);
 }
 
@@ -355,18 +367,18 @@ static void up(char *s)
 /* a whole inverse row, text upper-cased (inverse has no lowercase) */
 static void bar(unsigned char y, const char *s, const char *right)
 {
-    static char b[41];
+    static char b[81];
     unsigned char n, r;
-    memset(b, ' ', 40);
-    b[40] = 0;
+    memset(b, ' ', cols);
+    b[cols] = 0;
     n = strlen(s);
-    if (n > 40)
-        n = 40;
+    if (n > cols)
+        n = cols;
     memcpy(b, s, n);
     if (right) {
         r = strlen(right);
-        if (r < 40 - n)
-            memcpy(b + 40 - r, right, r);
+        if (r < cols - n)
+            memcpy(b + cols - r, right, r);
     }
     up(b);
     gotoxy(0, y);
@@ -375,19 +387,53 @@ static void bar(unsigned char y, const char *s, const char *right)
     revers(0);
 }
 
+/* text from column x, w wide, padded with spaces */
+static void put_at(unsigned char x, unsigned char y, const char *s, unsigned char w, unsigned char inv)
+{
+    static char b[81];
+    unsigned char n = strlen(s);
+    if (n > w)
+        n = w;
+    memset(b, ' ', w);
+    memcpy(b, s, n);
+    b[w] = 0;
+    if (!iie || inv)
+        up(b);
+    gotoxy(x, y);
+    revers(inv);
+    cputs(b);
+    revers(0);
+}
+
 static void row(unsigned char y, const char *s)
 {
-    static char b[41];
-    unsigned char n = strlen(s);
-    if (n > 40)
-        n = 40;
-    memset(b, ' ', 40);
-    memcpy(b, s, n);
-    b[40] = 0;
-    if (!iie)
-        up(b);
-    gotoxy(0, y);
-    cputs(b);
+    put_at(0, y, s, cols, 0);
+}
+
+/* MouseText (enhanced //e, IIc, IIGS) or a plain character */
+#define MT_LEFT   0x5F      /* left vertical bar */
+#define MT_RIGHT  0x5A      /* right vertical bar */
+#define MT_OVER   0x4C      /* line at the top of the cell */
+#define MT_HLINE  0x53      /* line across the middle */
+#define MT_RET    0x4D      /* return arrow */
+static void glyph(unsigned char x, unsigned char y, unsigned char mtc, char plain)
+{
+    gotoxy(x, y);
+    if (mt)
+        cputraw(mtc);
+    else
+        cputc(plain);
+}
+
+static void hline(unsigned char x, unsigned char y, unsigned char n, unsigned char mtc, char plain)
+{
+    gotoxy(x, y);
+    while (n--) {
+        if (mt && mtc)
+            cputraw(mtc);
+        else
+            cputc(plain);
+    }
 }
 
 /* the title screen: lo-res logo over four lines of text */
@@ -417,10 +463,24 @@ static void title_screen(const char *status)
     cputs(iie ? "by Emmanuel D." : "BY EMMANUEL D.");
 }
 
+
 static void text_mode(void)
 {
     *(unsigned char *)0xC051 = 0;           /* TEXT */
+    cols = 40;
+    if (can80 && !want40 && videomode(VIDEOMODE_80COL) != -1)
+        cols = 80;
+    else if (can80)
+        videomode(VIDEOMODE_40COL);
+    mt = enh;
     clrscr();
+}
+
+static void mode40(void)
+{
+    if (cols == 80)
+        videomode(VIDEOMODE_40COL);
+    cols = 40;
 }
 
 /* ------------------------------------------------------------ pages */
@@ -468,59 +528,107 @@ static unsigned char is_item(char *l)
     return (l[0] == 'I' || l[0] == 'P' || l[0] == 'Q') && l[1] == '|';
 }
 
-#define BODY_TOP 2
-#define BODY_ROWS 19
+/* Layout. 40 columns: the page fills rows 2 to 20. 80 columns: a path
+   bar, a ruled line, a framed window (rows 3 to 20, text from column 4),
+   numbered items, the message and the key help under it. */
+static unsigned char body_top, body_rows, body_x, body_w;
 
 static unsigned char item_row[LINES_MAX];
+static unsigned char item_num[LINES_MAX];
 
 static void draw_line(unsigned char i, unsigned char sel)
 {
-    static char b[41];
-    static char lab[39];
+    static char b[81];
+    static char lab[78];
     char *l = line[i];
     unsigned char y = item_row[i];
     if (y == 0xFF)
         return;
     if (is_item(l)) {
         field(l, 1, lab, sizeof lab);
-        if (sel) {
-            strcpy(b, " ");
-            strcat(b, lab);
-            bar(y, b, 0);
+        if (cols == 80) {
+            if (item_num[i])
+                sprintf(b, " %u  %s", item_num[i], lab);
+            else
+                sprintf(b, "    %s", lab);
         } else {
-            strcpy(b, "  ");
+            strcpy(b, sel ? " " : "  ");
             strcat(b, lab);
-            row(y, b);
         }
-    } else if (l[0] == 'U') {
-        strcpy(b, " ");
-        strncat(b, l + 2, 38);
-        bar(y, b, 0);
+        put_at(body_x, y, b, body_w, sel);
+        if (cols == 80 && sel && mt) {
+            gotoxy(body_x + body_w - 2, y);
+            cputraw(MT_RET);
+        }
     } else {
         strcpy(b, " ");
-        strncat(b, l + 2, 38);
-        row(y, b);
+        strncat(b, l + 2, body_w - 2);
+        put_at(body_x, y, b, body_w, l[0] == 'U');
     }
 }
 
+/* the path: the titles of the pages that led here */
+static char htitle[HIST_MAX][24];
+
 static void draw_page(unsigned char sel)
 {
-    unsigned char i, y = BODY_TOP;
-    static char t[41];
+    unsigned char i, n, y;
+    static char t[81];
     clrscr();
-    strcpy(t, " ]CoED  ");
-    strncat(t, title ? title : "", 30);
-    bar(0, t, 0);
+    if (nhist) {
+        strncpy(htitle[nhist - 1], title ? title : "", 23);
+        htitle[nhist - 1][23] = 0;
+    }
+    body_top = 2;
+    body_rows = 19;
+    body_x = 0;
+    body_w = 40;
+    if (cols == 80) {
+        body_top = 3;
+        body_rows = 17;
+        body_x = 3;
+        body_w = 74;
+        strcpy(t, " ]CoED");
+        for (i = nhist > 4 ? nhist - 4 : 0; i < nhist; ++i) {
+            strcat(t, i == 0 ? " : " : " > ");
+            strcat(t, htitle[i]);
+        }
+        bar(0, t, W("BY EMMANUEL D. ", "BY EMMANUEL D. "));
+        hline(0, 1, 80, MT_HLINE, '-');
+        /* the window: underscores on top, bars down the sides, a line under */
+        hline(2, 2, 76, 0, '_');
+        for (y = 3; y < 20; ++y) {
+            glyph(2, y, MT_LEFT, '|');
+            glyph(77, y, MT_RIGHT, '|');
+        }
+        hline(2, 20, 76, MT_OVER, '-');
+    } else {
+        strcpy(t, " ]CoED  ");
+        strncat(t, title ? title : "", 30);
+        bar(0, t, 0);
+    }
+    y = body_top;
+    n = 0;
     for (i = 0; i < nlines; ++i) {
         char k = line[i][0];
         item_row[i] = 0xFF;
-        if ((k == 'T' || k == 'U' || is_item(line[i])) && y < BODY_TOP + BODY_ROWS)
+        item_num[i] = 0;
+        if ((k == 'T' || k == 'U' || is_item(line[i])) && y < body_top + body_rows) {
             item_row[i] = y++;
+            if (is_item(line[i]) && n < 9)
+                item_num[i] = ++n;
+        }
     }
     for (i = 0; i < nlines; ++i)
         draw_line(i, i == sel);
     row(22, msg);
-    bar(23, footer ? footer : W(" RETURN:OK  ESC:RETOUR", " RETURN:OK  ESC:BACK"), 0);
+    if (cols == 80) {
+        strcpy(t, footer ? footer : W(" RETURN:OK  ESC:RETOUR", " RETURN:OK  ESC:BACK"));
+        strcat(t, W("   1-9:CHOIX", "   1-9:PICK"));
+        bar(23, t, 0);
+    } else {
+        bar(23, footer ? footer : W(" RETURN:OK  ESC:RETOUR", " RETURN:OK  ESC:BACK"), 0);
+    }
 }
 
 /* a line of text typed at row 22; 0 when Esc */
@@ -547,7 +655,7 @@ static unsigned char ask(const char *prompt, unsigned char hide)
             --n;
             gotoxy(x + n, 22);
             cputc(' ');
-        } else if (c >= 0x20 && c < 0x7F && n < sizeof input - 1 && x + n < 39) {
+        } else if (c >= 0x20 && c < 0x7F && n < sizeof input - 1 && x + n < cols - 1) {
             input[n++] = c;
             gotoxy(x + n - 1, 22);
             cputc(hide ? '*' : c);
@@ -582,6 +690,7 @@ static void push_hist(const char *t)
 {
     if (nhist == HIST_MAX) {
         memmove(hist[0], hist[1], (HIST_MAX - 1) * URL_MAX);
+        memmove(htitle[0], htitle[1], (HIST_MAX - 1) * 24);
         --nhist;
     }
     strncpy(hist[nhist], t, URL_MAX - 1);
@@ -742,6 +851,16 @@ static void run(void)
                 continue;
             }
             t[0] = 0;
+            if (c >= '1' && c <= '9') {             /* a numbered item */
+                for (i = 0; i < nlines; ++i)
+                    if (item_num[i] == c - '0' && item_row[i] != 0xFF && cols == 80) {
+                        draw_line(sel, 0);
+                        sel = i;
+                        draw_line(sel, 1);
+                        c = 0x0D;
+                        break;
+                    }
+            }
             if (c == 0x1B) {
                 strcpy(t, "!back");
             } else if (c == 0x0D && sel != 0xFF) {
@@ -774,12 +893,25 @@ static void run(void)
                 continue;
             if (!strcmp(t, "!quit"))
                 return;
+            if (!strcmp(t, "!cols")) {
+                want40 = !want40;
+                cfg_save();
+                text_mode();
+                strcpy(t, hist[nhist - 1]);
+                go(t, 0);
+                break;
+            }
             if (!strcmp(t, "!host")) {
                 ask_host();
                 strcpy(t, "/a2/");
                 nhist = 0;
             }
-            go(t, strcmp(t, "!back") != 0);
+            if (t[0] == '=') {
+                strcpy(hist[nhist - 1], t + 1);
+                go(t + 1, 0);
+            } else {
+                go(t, strcmp(t, "!back") != 0);
+            }
             break;
         }
     }
@@ -792,6 +924,9 @@ int main(void)
     gs = get_ostype() >= APPLE_IIGS;
     enh = get_ostype() >= APPLE_IIEENH;
     allow_lowercase(iie);
+    can80 = iie && videomode(VIDEOMODE_80COL) != -1;
+    if (can80)
+        videomode(VIDEOMODE_40COL);
     cursor(0);
     cfg_load();
     title_screen(W(" Recherche de la carte CoGS...", " Looking for the CoGS card..."));
@@ -820,6 +955,8 @@ int main(void)
             ;
     }
     run();
-    text_mode();
+    mode40();
+    *(unsigned char *)0xC051 = 0;
+    clrscr();
     return 0;
 }

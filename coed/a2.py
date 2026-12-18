@@ -100,8 +100,10 @@ def wrap(s, n=W, most=6):
 
 
 class Page(object):
-    def __init__(self, lang, title=""):
+    def __init__(self, lang, title="", width=40):
         self.fr = lang != "en"
+        self.w = 72 if width == 80 else W           # text width inside the window
+        self.cols = width
         self.lines = ["COED1"]
         if title:
             self.h(title)
@@ -117,13 +119,17 @@ class Page(object):
         return self.add("H", ascii(t, 30))
 
     def t(self, s=""):
-        return self.add("T", ascii(s))
+        return self.add("T", ascii(s, self.w))
 
     def u(self, s):
-        return self.add("U", ascii(s))
+        return self.add("U", ascii(s, self.w))
+
+    def wrap(self, s, most=6):
+        for l in wrap(s, self.w, most):
+            self.t(l)
 
     def item(self, label, target):
-        return self.add("I", ascii(label, W), target)
+        return self.add("I", ascii(label, self.w - 4), target)
 
     def prompt(self, label, target, hide=False):
         return self.add("Q" if hide else "P", ascii(label, 28), target)
@@ -132,7 +138,7 @@ class Page(object):
         return self.add("K", c, target)
 
     def foot(self, s):
-        return self.add("F", ascii(s, 40))
+        return self.add("F", ascii(s, 60))
 
     def msg(self, s):
         return self.add("M", ascii(" " + s, 40))
@@ -249,9 +255,17 @@ def _mach_label(p, m):
             "8": p.T("Tout Apple II", "Any Apple II")}.get(m, p.T("Disque de donnees", "Data disk"))
 
 
-def _label(i, user):
+def _label(i, user, p=None):
     fav = (user or "*") in X.META.get(i.rel_path(), {}).get("fav", [])
-    tag = ("*" if fav else " ") + ("GS" if X.machine(i.path) == "gs" else "  ")
+    mach = X.machine(i.path)
+    if p is not None and p.cols == 80:
+        inf = M.info(i.rel_path())
+        m = {"gs": "IIGS", "8e": "//e enh.", "8": "8 bits"}.get(mach, "")
+        plays = X.META.get(i.rel_path(), {}).get("plays", 0)
+        return (ascii(i.display, 34).ljust(35) + ascii(inf.get("year", ""), 4).ljust(6) +
+                ascii(inf.get("pub", ""), 13).ljust(14) + m.ljust(9) + ("%3d" % plays if plays else "   ") +
+                (" *" if fav else ""))
+    tag = ("*" if fav else " ") + ("GS" if mach == "gs" else "  ")
     return ascii(i.display, W - 4).ljust(W - 3) + tag
 
 
@@ -262,11 +276,10 @@ def page_login(p, q, ip, user_count):
     name = q.get("u", "").strip()
     if not name:
         p.t()
-        for l in wrap(p.T("Entrez votre nom de compte CoED, puis votre code Apple II. Ce code se cree "
-                          "dans la console web, onglet Carte.",
-                          "Type your CoED account name, then your Apple II code. You make that code in "
-                          "the web console, Card tab."), most=6):
-            p.t(l)
+        p.wrap(p.T("Entrez votre nom de compte CoED, puis votre code Apple II. Ce code se cree "
+                   "dans la console web, onglet Carte.",
+                   "Type your CoED account name, then your Apple II code. You make that code in "
+                   "the web console, Card tab."), most=6)
         p.t()
         p.prompt(p.T("Nom du compte", "Account name"), "/a2/login?u=")
         p.item(p.T("Quitter", "Quit"), "!quit")
@@ -285,10 +298,9 @@ def page_login(p, q, ip, user_count):
     p.t(p.T("Compte : ", "Account: ") + name)
     if real and not has_pin(real):
         p.t()
-        for l in wrap(p.T("Ce compte n'a pas encore de code Apple II. Creez-le dans la console web, "
+        p.wrap(p.T("Ce compte n'a pas encore de code Apple II. Creez-le dans la console web, "
                           "onglet Carte.", "This account has no Apple II code yet. Make one in the "
-                          "web console, Card tab.")):
-            p.t(l)
+                          "web console, Card tab."))
     p.t()
     p.prompt(p.T("Code", "Code"), "/a2/login?u=%s&pin=" % q_enc(name), hide=True)
     p.item(p.T("Autre compte", "Another account"), "/a2/login")
@@ -314,10 +326,17 @@ def page_home(p, user, mach):
     p.item(p.T("Les plus joues", "Most played"), "/a2/list?k=top")
     p.t()
     p.item(p.T("In English", "En francais"), "/a2/lang?l=%s" % (p.fr and "en" or "fr"))
+    if p.cols == 80:
+        p.item(p.T("Ecran en 40 colonnes", "40-column screen"), "!cols")
+    elif p.can80:
+        p.item(p.T("Ecran en 80 colonnes", "80-column screen"), "!cols")
     if user:
         p.item(p.T("Se deconnecter", "Sign out"), "/a2/logout")
     p.item(p.T("Quitter", "Quit"), "!quit")
-    p.foot(p.T(" RETURN:OUVRIR  ESC:RETOUR   by E.D.", " RETURN:OPEN  ESC:BACK      by E.D."))
+    if p.cols == 80:
+        p.foot(p.T(" RETURN:OUVRIR  ESC:RETOUR", " RETURN:OPEN  ESC:BACK"))
+    else:
+        p.foot(p.T(" RETURN:OUVRIR  ESC:RETOUR   by E.D.", " RETURN:OPEN  ESC:BACK      by E.D."))
     return p
 
 
@@ -378,15 +397,18 @@ def page_list(p, q, user, mach):
         p.t({"fav": p.T("Aucun favori : F sur une fiche.", "No favorite yet: F on a sheet."),
              "next": p.T("Liste vide : ajoutez depuis une fiche.", "Empty: add from a sheet."),
              "q": p.T("Rien trouve.", "Nothing found.")}.get(k, p.T("Rien ici.", "Nothing here.")))
+    if rows and p.cols == 80:
+        p.t("   " + p.T("Titre", "Title").ljust(35) + p.T("Annee", "Year").ljust(6) +
+            p.T("Editeur", "Publisher").ljust(14) + "Machine".ljust(9) + p.T("Lanc.", "Plays"))
     base = "/a2/list?k=%s%s&p=" % (k, "&q=" + q_enc(qs) if qs else "")
     for i in rows[n * PER_PAGE:(n + 1) * PER_PAGE]:
-        p.item(_label(i, user), "/a2/disk?i=" + _key(i.rel_path()))
+        p.item(_label(i, user, p), "/a2/disk?i=" + _key(i.rel_path()))
     if n + 1 < pages:
-        p.item(p.T("> Page suivante", "> Next page"), base + str(n + 1))
-        p.key("N", base + str(n + 1))
+        p.item(p.T("> Page suivante", "> Next page"), "=" + base + str(n + 1))
+        p.key("N", "=" + base + str(n + 1))
     if n > 0:
-        p.item(p.T("< Page precedente", "< Previous page"), base + str(n - 1))
-        p.key("P", base + str(n - 1))
+        p.item(p.T("< Page precedente", "< Previous page"), "=" + base + str(n - 1))
+        p.key("P", "=" + base + str(n - 1))
     p.foot(p.T(" RETURN:FICHE N/P:PAGES ESC:RETOUR", " RETURN:SHEET N/P:PAGES ESC:BACK"))
     return p
 
@@ -399,8 +421,8 @@ def page_dirs(p, user, mach):
     p.h(p.T("PAR DOSSIER", "BY FOLDER"))
     p.t(p.T("%d dossier(s)" % len(count), "%d folder(s)" % len(count)))
     for f in sorted(count, key=lambda s: C.covers.norm(s))[:17]:
-        lab = ascii("/" + f if f else p.T("/ (racine)", "/ (top)"), W - 6)
-        p.item(lab.ljust(W - 5) + ("%4d" % count[f]), "/a2/list?k=dir&q=" + _key(f))
+        lab = ascii("/" + f if f else p.T("/ (racine)", "/ (top)"), p.w - 10)
+        p.item(lab.ljust(p.w - 9) + ("%4d" % count[f]), "/a2/list?k=dir&q=" + _key(f))
     if len(count) > 17:
         p.t(p.T("(+%d : voir la bibliotheque)" % (len(count) - 17), "(+%d: see the library)" % (len(count) - 17)))
     return p
@@ -411,7 +433,7 @@ def _sheet(p, i, user, mach):
     inf = M.info(rel)
     m = X.META.get(rel, {})
     mach_of = X.machine(i.path)
-    p.u(ascii(i.display))
+    p.u(i.display)
     bits = [b for b in (inf.get("year"), inf.get("pub")) if b]
     if bits:
         p.t(" - ".join(bits))
@@ -431,8 +453,7 @@ def _sheet(p, i, user, mach):
     note = m.get("note", "")
     if note:
         p.t()
-        for l in wrap(note, most=4):
-            p.t(l)
+        p.wrap(note, most=4)
     p.t()
 
 
@@ -489,7 +510,7 @@ def page_daily(p, q, user, mach, role):
     else:
         disc = d.get("disc") or {}
         p.t(p.T("A decouvrir :", "To discover:"))
-        p.u(ascii(d.get("name", "")))
+        p.u(d.get("name", ""))
         src = {"local": "CoGS Catalog Local", "asi": "Asimov", "bdx": "Brutal Deluxe",
                "w2gs": "What is the 2gs?"}.get(disc.get("src"), disc.get("src", ""))
         p.t(p.T("Source : ", "Source: ") + src)
@@ -497,9 +518,8 @@ def page_daily(p, q, user, mach, role):
         if bits:
             p.t(" - ".join(bits))
         p.t()
-        for l in wrap(p.T("Pas encore sur le NAS : importez-le depuis la console web, puis il sera ici.",
-                          "Not on the NAS yet: import it from the web console, then it will be here.")):
-            p.t(l)
+        p.wrap(p.T("Pas encore sur le NAS : importez-le depuis la console web, puis il sera ici.",
+                          "Not on the NAS yet: import it from the web console, then it will be here."))
         p.t()
     p.item(p.T("Un autre", "Another one"), "/a2/daily?n=1")
     p.key("A", "/a2/daily?n=1")
@@ -528,16 +548,16 @@ def reply(handler):
         return True
     lang = (handler.headers.get("X-CoED-L") or "fr").lower().startswith("en") and "en" or "fr"
     mach = (handler.headers.get("X-CoED-M") or "gs").lower()
+    wid = (handler.headers.get("X-CoED-W") or "40").strip()
     q = _q(handler)
     try:
-        body = page(path, q, lang, mach, handler, ip).body()
+        body = page(path, q, lang, mach, handler, ip, wid).body()
     except Exception as e:                   # an honest page beats a silent Apple
         import traceback
         traceback.print_exc()
         p = Page(lang, "ERREUR")
         p.t(p.T("CoED a eu un souci :", "CoED had a problem:"))
-        for l in wrap("%s: %s" % (e.__class__.__name__, e), most=4):
-            p.t(l)
+        p.wrap("%s: %s" % (e.__class__.__name__, e), most=4)
         p.item(p.T("Retour", "Back"), "!back")
         body = p.body()
     if len(body) > 4000:
@@ -552,8 +572,9 @@ def reply(handler):
     return True
 
 
-def page(path, q, lang, mach, handler, ip):
-    p = Page(lang)
+def page(path, q, lang, mach, handler, ip, wid="40"):
+    p = Page(lang, width=80 if wid == "80" else 40)
+    p.can80 = "80" in wid
     A = C.ACCOUNTS
     user, role = None, "admin"
     if A.enabled:

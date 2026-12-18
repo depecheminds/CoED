@@ -1549,8 +1549,8 @@ function a2Html(A) {
     <p><button class="btn" onclick="location.href='/dl/a2/COED.po'" ${A.donor ? "" : "disabled"}>${T("Télécharger la disquette COED.po (140 Ko)", "Download the COED.po floppy (140 KB)")}</button>
        <span class="mute">${T("NAS :", "NAS:")} ${esc(A.host)}</span></p>
     ${pin}
-    ${tip(`Touches : ${kbd("↑")} ${kbd("↓")} (sur un ][+ : ${kbd("←")} ${kbd("→")}) pour la barre, ${kbd("Return")} pour ouvrir, ${kbd("Esc")} pour revenir. Sur une fiche : ${kbd("D")} démarre, ${kbd("F")} favori, ${kbd("J")} À JOUER. Pour une vraie disquette, écrivez COED.po avec ADTPro ou un Floppy Emu. Toutes les pages viennent du NAS : une nouvelle version de CoED apporte de nouvelles pages sans refaire la disquette.`,
-          `Keys: ${kbd("↑")} ${kbd("↓")} (on a ][+: ${kbd("←")} ${kbd("→")}) move the bar, ${kbd("Return")} opens, ${kbd("Esc")} goes back. On a sheet: ${kbd("S")} starts, ${kbd("F")} favorite, ${kbd("N")} PLAY NEXT. For a real floppy, write COED.po with ADTPro or a Floppy Emu. Every page comes from the NAS: a new CoED brings new pages without a new floppy.`)}`;
+    ${tip(`Avec une carte 80 colonnes, l'écran passe en 80 colonnes (cadres MouseText, choix numérotés de 1 à 9). Touches : ${kbd("↑")} ${kbd("↓")} (sur un ][+ : ${kbd("←")} ${kbd("→")}) pour la barre, ${kbd("Return")} pour ouvrir, ${kbd("Esc")} pour revenir. Sur une fiche : ${kbd("D")} démarre, ${kbd("F")} favori, ${kbd("J")} À JOUER. Pour une vraie disquette, écrivez COED.po avec ADTPro ou un Floppy Emu. Toutes les pages viennent du NAS : une nouvelle version de CoED apporte de nouvelles pages sans refaire la disquette.`,
+          `With an 80-column card the screen goes to 80 columns (MouseText frames, choices numbered 1 to 9). Keys: ${kbd("↑")} ${kbd("↓")} (on a ][+: ${kbd("←")} ${kbd("→")}) move the bar, ${kbd("Return")} opens, ${kbd("Esc")} goes back. On a sheet: ${kbd("S")} starts, ${kbd("F")} favorite, ${kbd("N")} PLAY NEXT. For a real floppy, write COED.po with ADTPro or a Floppy Emu. Every page comes from the NAS: a new CoED brings new pages without a new floppy.`)}`;
 }
 async function paintA2() {
   if (!$("#a2Box")) return;
