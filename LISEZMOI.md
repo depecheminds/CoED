@@ -182,7 +182,7 @@ DSM **construit l'image** (une à trois minutes la première fois : Python, ffmp
 share up on port 8271
 Bonjour: announcing "CoGS NAS" as _cogs-share._tcp
 CoED: no account yet, open on the LAN only (create one in the Accounts tab)
-CoED 1.16.0: control panel on http://192.168.x.x:8272/
+CoED 1.17.0: control panel on http://192.168.x.x:8272/
 ```
 
 Ouvrez **`http://IP-du-NAS:8272/`** dans un navigateur. CoED est là. 🎉
@@ -424,6 +424,14 @@ L'archive part à la corbeille. CoED lit le LZW/1, le LZW/2 (tous les ShrinkIt),
 **Ma copie.** Les disques de la bibliothèque commune et du CoGS Catalog Local sont les mêmes pour tout le monde : la partie sauvegardée ou le meilleur score d'un ami atterrit sur le disque de tous. **Ma copie** (un bouton sur un disque sélectionné, et sur chaque ligne du CoGS Catalog Local) copie le disque dans **votre dossier perso** (ou `Copies` pour un compte qui n'en a pas). Sur la carte, il est sous **Y (Your source)** ; les sauvegardes et scores que la carte y écrit ne sont qu'à vous. L'interrupteur **Writable** du partage doit être allumé pour que la carte puisse sauvegarder.
 
 **Remplacer un disque est sans risque.** La carte garde les blocs déjà lus dans son cache en mémoire flash, rangés d'après la date du fichier (le `Last-Modified` envoyé par le partage). CoED s'assure qu'un disque remplacé sur place (envoi par-dessus, version restaurée) reçoit toujours une nouvelle date, même dans la même seconde : la carte va chercher les nouveaux blocs au lieu de servir les anciens.
+
+### 5.22 Quel Apple II, dépannage, activité en direct (1.17)
+
+**Pour quel Apple II est un disque.** CoED regarde dans chaque disque et l'écrit après le nom : **IIGS** (un disque GS/OS, ou seulement des programmes IIGS), **8 bits** (ProDOS 8 avec un programme : tous les Apple II qui ont assez de mémoire, ][+ compris) ou **//e enh.** (ProDOS 2.0, qui demande un //e amélioré, un IIc ou un IIGS). Un disque de données n'affiche rien. Le menu de filtre de l'onglet Disques a **Pour //e et ][+** et **IIGS seulement** : pratique pour les amis qui ont une machine 8 bits. C'est lu sur le disque lui-même, donc un jeu qui demande 128 Ko ou une souris n'est pas repéré ; l'onglet CoGS Catalog Local montre déjà la machine qu'a2cogs donne à chaque titre.
+
+**Si ça coince.** Le guide de premier démarrage (onglet Carte CoGS) se termine par les pannes que les propriétaires rencontrent le plus, d'après le manuel CoGS : pas de menu avec M (une CFFA3000 prend cette touche, utilisez C ; sur un //e ou un ][+ la carte ne démarre que depuis le slot de contrôleur de disque le plus haut, ou `PR#n`), le Wi-Fi (2,4 GHz, pas de WPA3 seul), une pause ou une erreur de lecture en plein démarrage (le partage ne répondait plus : sur un Synology, la mise en veille des disques est la cause habituelle), les titres IIGS sur une machine 8 bits, `system error $0201`, les disques montés mais absents du bureau, les programmes qui veulent une Uthernet, et le Support Snapshot à envoyer pour demander de l'aide.
+
+**Activité en direct.** Sous le guide, un encadré montre ce que la carte demande au NAS, seconde par seconde : un graphique de la dernière minute, le débit, les demandes par seconde, le temps de **réponse du NAS** (habituel, le pire une fois sur vingt, maximum), le **rythme de la carte** (l'écart habituel entre deux de ses demandes pendant un chargement), et les dernières demandes. Il dit ensuite quel côté semble lent : un NAS qui a mis plus de 2 secondes (ses disques qui se réveillent), ou un NAS qui répond tout de suite pendant que la carte demande lentement (son Wi-Fi, ou l'Apple II lui-même). CoED ne voit que le côté NAS : il ne peut pas mesurer le signal Wi-Fi de la carte. Tout reste en mémoire ; rien n'est écrit sur le disque.
 
 ---
 

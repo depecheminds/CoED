@@ -325,7 +325,7 @@ async function showLib() {
       <button class="btn needs-user" id="bTidy" title="${T("Proposer un dossier (Jeux, Utilitaires, IIGS…) pour chaque disque de ce dossier", "Suggest a folder (Games, Utilities, IIGS…) for each disk in this folder")}">${T("Ranger…", "Tidy up…")}</button>
       <span class="spacer"></span>
       <input type="text" id="q" placeholder="${T("Rechercher", "Search")}" value="${esc(Q)}" style="width:170px">
-      <select id="kind" title="${T("Filtrer par type", "Filter by kind")}">${[["all",T("Tout","All")],["fav",T("★ Favoris","★ Favorites")],["plays",T("▶ Les plus joués","▶ Most played")],["recent",T("⏱ Derniers lancés","⏱ Last played")],["disk",T("Disques","Disks")],["audio",T("Sons","Sound")],["picture",T("Images","Pictures")],["other",T("Ignorés","Skipped")]].map(([k,l]) => `<option value="${k}" ${k===KIND?"selected":""}>${l}</option>`).join("")}</select>
+      <select id="kind" title="${T("Filtrer par type", "Filter by kind")}">${[["all",T("Tout","All")],["fav",T("★ Favoris","★ Favorites")],["plays",T("▶ Les plus joués","▶ Most played")],["recent",T("⏱ Derniers lancés","⏱ Last played")],["disk",T("Disques","Disks")],["m8",T("Pour //e et ][+","For //e and ][+")],["mgs",T("IIGS seulement","IIGS only")],["audio",T("Sons","Sound")],["picture",T("Images","Pictures")],["other",T("Ignorés","Skipped")]].map(([k,l]) => `<option value="${k}" ${k===KIND?"selected":""}>${l}</option>`).join("")}</select>
       <button class="btn" id="bNext" title="${T("Choisir depuis l'iPhone les jeux qui attendent sur l'Apple II (catégorie > A JOUER)", "Pick from the iPhone the games waiting on the Apple II (> A JOUER category)")}">📲 ${T("À jouer", "Play next")}${S.next ? ` <b>${S.next}</b>` : ""}</button>
       <button class="btn" id="bWall" title="${T("Qui a joué à quoi cette semaine, parties et sauvegardes", "Who played what this week, plays and saves")}">🏆 ${T("Mur", "Wall")}</button>
       <button class="btn" id="bParty" title="${T("Plein écran pour la télé : ce que joue le IIGS en ce moment, en grand, avec sa boîte", "Full screen for the TV: what the IIGS is playing right now, big, with its box")}">📺 ${T("Soirée", "Party")}</button>
@@ -375,13 +375,20 @@ function paintTree() {
 }
 function filtered() {
   const q = Q.trim().toLowerCase();
-  let it = libItems().filter(x => under(x.folder, CUR) && (KIND === "all" ? (x.kind !== "other" || x.code) : KIND === "fav" ? (x.flags & 1) : KIND === "plays" || KIND === "recent" ? x.plays > 0 : x.kind === KIND));
+  let it = libItems().filter(x => under(x.folder, CUR) && (KIND === "all" ? (x.kind !== "other" || x.code) : KIND === "fav" ? (x.flags & 1) : KIND === "plays" || KIND === "recent" ? x.plays > 0 : KIND === "m8" ? x.mach === "8" || x.mach === "8e" : KIND === "mgs" ? x.mach === "gs" : x.kind === KIND));
   if (q) it = it.filter(x => (x.name + " " + x.file + " " + (x.volume||"") + " " + x.folder).toLowerCase().includes(q));
   const key = {name: x => x.name.toLowerCase(), size: x => -x.bytes, date: x => -(x.mtime||0), folder: x => (x.folder + "/" + x.name).toLowerCase()}[SORT];
   it.sort((a, b) => { const A = key(a), B = key(b); return A < B ? -1 : A > B ? 1 : 0; });
   if (KIND === "plays") it.sort((a, b) => b.plays - a.plays || b.played - a.played);
   if (KIND === "recent") it.sort((a, b) => b.played - a.played);
   return it;
+}
+const MACHS = () => ({gs: ["IIGS", T("Disque GS/OS ou programmes IIGS : il faut un IIGS", "GS/OS disk or IIGS programs: needs a IIGS")],
+  "8": ["8 bits", T("ProDOS 8 : tous les Apple II (][+, //e, IIGS) qui ont assez de mémoire", "ProDOS 8: every Apple II (][+, //e, IIGS) with enough memory")],
+  "8e": ["//e enh.", T("ProDOS 2.0 : il faut un //e amélioré (65C02), un IIc ou un IIGS ; pas de ][+", "ProDOS 2.0: needs an enhanced //e (65C02), a IIc or a IIGS; not a ][+")]});
+function machTag(x) {
+  const m = x.kind === "disk" && MACHS()[x.mach];
+  return m ? ` <span class="mute" title="${esc(m[1])}">· ${m[0]}</span>` : "";
 }
 function paintList() {
   const it = filtered();
@@ -393,7 +400,7 @@ function paintList() {
     const led = x.kind === "disk" ? `<span class="led" data-led="${esc(x.rel)}"></span>` : "";
     const extra = x.kind === "audio" ? mmss(x.secs) : x.kind === "picture" ? "SHR" : x.kind === "other" ? `<span class="warnc">${esc(whyText(x))}</span>` : (x.volume ? "/" + esc(x.volume) : "");
     h += `<tr class="row ${SEL && SEL.rel === x.rel && SEL.kind === x.kind ? "sel" : ""}${x.kind === "other" && x.code ? " skip" : ""}" data-i="${i}"><td>${led}</td><td>${iconFor(x)}</td><td>${x.boot ? "B" : ""}</td>
-      <td class="name" title="${esc(x.file)}">${x.flags & 1 ? '<span class="star">★</span> ' : ""}${esc(x.name)}${x.flags & 2 ? ' <span class="mute" title="' + T("Fiche avec des notes", "Has notes") + '">✎</span>' : ""}${(KIND === "plays" || KIND === "recent") && x.plays ? ` <span class="mute">▶${x.plays} · ${dt(x.played)}</span>` : ""}</td><td class="${x.kind === "other" ? "why" : "nowrap"}">${extra}</td><td class="num">${mb(x.bytes)}</td><td class="num">${x.blocks || ""}</td>
+      <td class="name" title="${esc(x.file)}">${x.flags & 1 ? '<span class="star">★</span> ' : ""}${esc(x.name)}${machTag(x)}${x.flags & 2 ? ' <span class="mute" title="' + T("Fiche avec des notes", "Has notes") + '">✎</span>' : ""}${(KIND === "plays" || KIND === "recent") && x.plays ? ` <span class="mute">▶${x.plays} · ${dt(x.played)}</span>` : ""}</td><td class="${x.kind === "other" ? "why" : "nowrap"}">${extra}</td><td class="num">${mb(x.bytes)}</td><td class="num">${x.blocks || ""}</td>
       <td class="mute">${esc(x.folder)}</td><td class="nowrap mute">${dt(x.mtime)}</td></tr>`;
   });
   if (!it.length) h += `<tr><td colspan="9" class="mute" style="padding:14px">${LIB.disks.length ? T("Rien ici.", "Nothing here.") : T("Aucune image disque. Créez-en une, ou déposez vos .po / .2mg / .hdv.", "No disk images yet. Create one, or drop your .po / .2mg / .hdv files here.")}</td></tr>`;
@@ -1526,6 +1533,9 @@ function localChkHtml() {
 function bindLocChk() { if ($("#locChkB")) $("#locChkB").onclick = e => watchCheck(e.target); }
 function showCard() {
   $("#main").innerHTML = win("w-guide", T("Premier démarrage de la carte CoGS", "First start of the CoGS card"), `<div class="help" id="guide">${guideHtml()}</div>`) +
+    win("w-act", T("Activité en direct", "Live activity"), `<div class="help"><div id="act">${T("Chargement…", "Loading…")}</div>
+    ${tip(`Ce que la carte demande au NAS, seconde par seconde : chaque lecture de blocs (la carte en prend 16 Ko d'un coup) et chaque écriture. <b>Réponse du NAS</b> : le temps que met le NAS à lire le disque et à envoyer les blocs. <b>Rythme de la carte</b> : l'écart habituel entre deux demandes de la carte pendant un chargement. Si le NAS répond vite mais que la carte demande lentement, le frein est plutôt du côté de son Wi-Fi (2,4 GHz, distance, murs ; un câble Ethernet aide) ou de l'Apple II lui-même. Si le NAS met plus de 2 secondes, c'est lui : souvent ses disques qui se réveillent. CoED ne voit que le côté NAS : il ne mesure pas le signal Wi-Fi de la carte.`,
+          `What the card asks of the NAS, second by second: each block read (the card takes 16 KB at a time) and each write. <b>NAS answer</b>: how long the NAS takes to read the disk and send the blocks. <b>Card's pace</b>: the usual gap between two requests from the card while it loads. If the NAS answers fast but the card asks slowly, the brake is more likely its Wi-Fi (2.4 GHz, distance, walls; an Ethernet cable helps) or the Apple II itself. If the NAS takes over 2 seconds, it is the NAS: often its disks waking up. CoED only sees the NAS side: it does not measure the card's Wi-Fi signal.`)}</div>`) +
     win("w-card", T("Brancher la carte CoGS sur ce partage", "Point the CoGS card at this share"), `<div class="help">
     <div id="fwBox">${fwHtml()}</div>
     <p><b>${T("▶ En ce moment sur le IIGS", "▶ Now on the IIGS")}</b></p><p id="nowFull"></p>
@@ -1552,6 +1562,9 @@ function showCard() {
   bindFw();
   paintNow();
   bindGuide();
+  paintActivity();
+  clearInterval(ACT_T);
+  ACT_T = setInterval(() => { if (TAB !== "card" || !$("#act")) return clearInterval(ACT_T); paintActivity(); }, 1500);
   clearInterval(GUIDE_T);
   GUIDE_T = setInterval(async () => {
     if (TAB !== "card" || !$("#guide")) return clearInterval(GUIDE_T);
@@ -1560,6 +1573,31 @@ function showCard() {
     const open = $$("#guide details[open]").map(d => d.dataset.s);
     $("#guide").innerHTML = guideHtml(open); bindGuide(); paintUpdates();
   }, 5000);
+}
+
+/* ============================================================ LIVE ACTIVITY */
+let ACT_T = null;
+function kbps(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + T(" Mo/s", " MB/s") : Math.round(b / 1024) + T(" Ko/s", " KB/s"); }
+function msTxt(v) { return v == null ? "–" : v < 10 ? v.toFixed(1) + " ms" : Math.round(v) + " ms"; }
+async function paintActivity() {
+  const el = $("#act"); if (!el) return;
+  let A; try { A = await api("/api/activity"); } catch (e) { return; }
+  if (!$("#act")) return;
+  const peak = Math.max(1, ...A.secs.map(s => s.b));
+  const bars = A.secs.map(s => `<i title="${kbps(s.b)} · ${s.n}" style="display:inline-block;width:${100 / A.window}%;height:${Math.max(s.b ? 4 : 1, Math.round(46 * s.b / peak))}px;background:currentColor;opacity:${s.b ? 0.9 : 0.25};vertical-align:bottom"></i>`).join("");
+  const p95 = A.ms.p95, gap = A.gap_ms;
+  let verdict;
+  if (!A.count) verdict = A.idle == null ? T("La carte n'a encore rien lu depuis le démarrage de CoED.", "The card has not read anything since CoED started.")
+                                         : T(`La carte ne lit rien en ce moment (dernière demande il y a ${Math.round(A.idle)} s).`, `The card is not reading right now (last request ${Math.round(A.idle)} s ago).`);
+  else if (A.slow_count) verdict = `<span class="warnc">${T(`Le NAS a mis plus de 2 s à répondre ${A.slow_count} fois en 10 minutes : ses disques sortaient sans doute de veille (voir « Si ça coince » ci-dessus).`, `The NAS took over 2 s to answer ${A.slow_count} time(s) in 10 minutes: its disks were probably waking up (see “If something goes wrong” above).`)}</span>`;
+  else if (p95 != null && p95 < 50 && gap != null && gap > 400) verdict = T("Le NAS répond vite, mais la carte demande lentement : regardez plutôt son Wi-Fi (ou ce que fait l'Apple II entre deux lectures).", "The NAS answers fast but the card asks slowly: look at its Wi-Fi instead (or at what the Apple II does between reads).");
+  else if (p95 != null && p95 < 50) verdict = T("Tout va vite côté NAS.", "All fast on the NAS side.");
+  else verdict = T("Le NAS répond un peu lentement (disque occupé ?).", "The NAS answers a bit slowly (busy volume?).");
+  el.innerHTML = `<div style="height:48px;display:flex;align-items:flex-end;border-bottom:1px solid currentColor;margin:4px 0">${bars}</div>
+    <p class="mute" style="margin:0">${T("60 dernières secondes, octets envoyés par le NAS", "last 60 seconds, bytes sent by the NAS")}</p>
+    <p><b>${T("Débit", "Throughput")}</b> ${kbps(A.rate)} · <b>${T("Demandes", "Requests")}</b> ${A.reqs.toFixed(1)}/s · <b>${T("Réponse du NAS", "NAS answer")}</b> ${msTxt(A.ms.p50)} ${T("en général", "typical")}, ${msTxt(p95)} ${T("au pire 1 fois sur 20", "worst 1 in 20")}, max ${msTxt(A.ms.max)} · <b>${T("Rythme de la carte", "Card's pace")}</b> ${msTxt(gap)} · <b>${T("Sur 60 s", "Over 60 s")}</b> ${A.reads} ${T("lecture(s)", "read(s)")}, ${A.writes} ${T("écriture(s)", "write(s)")}, ${mb(A.bytes)}</p>
+    <p>${verdict}</p>
+    ${A.last.length ? `<table class="list"><tr><th>${T("Il y a", "Ago")}</th><th></th><th>${T("Fichier", "File")}</th><th class="num">${T("Octets", "Bytes")}</th><th class="num">NAS</th></tr>${A.last.map(r => `<tr><td class="nowrap mute">${r.ago < 1 ? "<1" : Math.round(r.ago)} s</td><td>${r.kind === "w" ? T("écrit", "write") : T("lit", "read")}</td><td style="word-break:break-all">${esc(r.path)}</td><td class="num">${r.bytes}</td><td class="num nowrap">${msTxt(r.ms)}</td></tr>`).join("")}</table>` : ""}`;
 }
 
 /* ============================================================ FIRST START GUIDE */
@@ -1607,7 +1645,37 @@ function guideHtml(open) {
   const n = st.filter(x => x.done).length;
   return `<p>${n === st.length ? `<b>${T("Tout est prêt. Bon jeu !", "All set. Have fun!")}</b>` : T(`<b>${n} / ${st.length}</b> étapes faites. Les coches se mettent toutes seules quand CoED voit la carte.`, `<b>${n} / ${st.length}</b> steps done. The ticks appear by themselves when CoED sees the card.`)}</p>` +
     st.map((x, i) => `<details class="gstep${x.done ? " done" : ""}" data-s="${x.k}" ${(open ? open.includes(x.k) : i === next) ? "open" : ""}>
-      <summary>${x.done ? "✓" : i + 1 + "."} <b>${x.title}</b>${x.live ? ` <span class="${x.done ? "mute" : ""}">· ${x.live}</span>` : ""}</summary><p>${x.body}</p></details>`).join("");
+      <summary>${x.done ? "✓" : i + 1 + "."} <b>${x.title}</b>${x.live ? ` <span class="${x.done ? "mute" : ""}">· ${x.live}</span>` : ""}</summary><p>${x.body}</p></details>`).join("") +
+    `<details class="gstep" data-s="help" ${open && open.includes("help") ? "open" : ""}><summary>? <b>${T("Si ça coince", "If something goes wrong")}</b> <span class="mute">· ${T("les pannes les plus courantes, d'après le manuel CoGS", "the most common snags, from the CoGS manual")}</span></summary>${troubleHtml()}</details>`;
+}
+function troubleHtml() {
+  const rows = [
+    [T("Rien ne se passe en tenant M", "Nothing happens when holding M"),
+     T(`Avec une <b>CFFA3000</b> dans la machine, la touche ${kbd("M")} est à elle : tenez ${kbd("C")} à la place. Sur un <b>//e ou un ][+</b>, la carte ne démarre toute seule que si elle est dans le <b>slot le plus haut</b> parmi ceux qui ont un contrôleur de disque ; sinon tapez <code>PR#7</code> (le numéro de son slot). Sur un IIGS : slot sur <b>Your Card</b>.`,
+       `With a <b>CFFA3000</b> in the machine, the ${kbd("M")} key is taken: hold ${kbd("C")} instead. On a <b>//e or ][+</b>, the card only boots by itself from the <b>highest slot</b> holding a disk controller; otherwise type <code>PR#7</code> (its slot number). On a IIGS: slot set to <b>Your Card</b>.`)],
+    [T("Le Wi-Fi ne se connecte pas", "Wi-Fi will not join"),
+     T(`La carte ne voit que le <b>2,4 GHz</b> (un réseau 5 GHz seul n'apparaît pas) et refuse le WPA3 seul : WPA2 ou WPA2/WPA3 mixte. Mot de passe : majuscules comptées. ${kbd("F")} sur la page Wi-Fi oublie le réseau pour recommencer. Un câble Ethernet branché passe avant le Wi-Fi.`,
+       `The card only sees <b>2.4 GHz</b> (a 5 GHz-only network does not show up) and will not join WPA3-only: use WPA2 or WPA2/WPA3 mixed. Passwords are case sensitive. ${kbd("F")} on the Wi-Fi page forgets the network to start over. A plugged-in Ethernet cable wins over Wi-Fi.`)],
+    [T("Une pause de plusieurs secondes, ou une erreur de lecture, en plein démarrage", "A pause of several seconds, or a read error, mid-boot"),
+     T(`Le NAS n'a pas répondu à temps : la carte attend 8 secondes, redemande, puis signale une erreur. Et si le partage se tait une quinzaine de secondes, elle <b>vide ses lecteurs</b> (l'icône grisée sur le bureau). Sur un Synology, la cause la plus probable est la <b>mise en veille des disques</b> : DSM, Panneau de configuration, Matériel et alimentation, hibernation des disques. Désactivez-la, ou mettez un long délai. L'encadré « Activité en direct » ci-dessous montre les réponses lentes du NAS. Ensuite, remontez le disque depuis ${kbd("R")} (récents) ou ${kbd("Y")}.`,
+       `The NAS did not answer in time: the card waits 8 seconds, asks again, then reports an error. And if the share stays silent for about fifteen seconds, it <b>empties its drives</b> (the dimmed icon on the desktop). On a Synology the likely cause is <b>disk hibernation</b>: DSM, Control Panel, Hardware & Power, HDD Hibernation. Turn it off or set a long delay. The “Live activity” box below shows the NAS's slow answers. Then mount the disk again from ${kbd("R")} (recent) or ${kbd("Y")}.`)],
+    [T("Un jeu IIGS sur un //e ou un ][+", "A IIGS title on a //e or ][+"),
+     T(`Il ne démarrera pas. Dans l'onglet Disques, le filtre <b>Pour //e et ][+</b> ne garde que les disques ProDOS 8 ; « //e enh. » veut dire ProDOS 2.0, qui demande un //e amélioré (pas de ][+).`,
+       `It will not start. In the Disks tab, the <b>For //e and ][+</b> filter keeps only ProDOS 8 disks; “//e enh.” means ProDOS 2.0, which needs an enhanced //e (not a ][+).`)],
+    [T("IIGS : <code>system error $0201</code> au démarrage de GS/OS", "IIGS: <code>system error $0201</code> while GS/OS starts"),
+     T(`Moins de 1 Mo de mémoire : GS/OS ne tient pas. La carte va bien. Démarrez un disque 8 bits (Total Replay, par exemple) ou ajoutez une carte mémoire.`,
+       `Less than 1 MB of memory: GS/OS does not fit. The card is fine. Boot an 8-bit disk (Total Replay, say) or add a memory card.`)],
+    [T("Le disque est monté mais n'apparaît pas sur le bureau GS/OS", "The disk is mounted but not on the GS/OS desktop"),
+     T(`C'est un disque qui n'est ni ProDOS ni HFS (un jeu 5,25" avec son propre chargeur, par exemple). Il faut <b>démarrer</b> dessus : ${kbd("Return")} sur sa ligne dans Disk Drives le met en lecteur 1, puis redémarrez.`,
+       `It is neither ProDOS nor HFS (a 5.25" game with its own loader, say). <b>Boot</b> it instead: ${kbd("Return")} on its row in Disk Drives makes it drive 1, then restart.`)],
+    [T("Un programme 8 bits réclame une Uthernet", "An 8-bit program asks for an Uthernet"),
+     T(`ADTPro, les programmes IP65 et quelques autres cherchent la puce de l'Uthernet. La carte CoGS ne se fait pas passer pour elle, et aucun réglage n'y change rien.`,
+       `ADTPro, the IP65 programs and a few others look for the Uthernet's chip. The CoGS card does not pretend to be one, and no setting changes that.`)],
+    [T("Demander de l'aide", "Asking for help"),
+     T(`${kbd("0")} <b>About / Update</b>, puis ${kbd("D")} : le <b>Support Snapshot</b> tient sur un écran (firmware, identifiant, réseau, erreurs). Prenez-le en photo juste après le problème et envoyez-le à info@a2cogs.com avec une phrase sur ce que vous faisiez.`,
+       `${kbd("0")} <b>About / Update</b>, then ${kbd("D")}: the <b>Support Snapshot</b> fits on one screen (firmware, card ID, network, errors). Take a photo right after the problem and send it to info@a2cogs.com with a sentence on what you were doing.`)],
+  ];
+  return `<dl class="trouble">${rows.map(([q, a]) => `<dt><b>${q}</b></dt><dd>${a}</dd>`).join("")}</dl>`;
 }
 function bindGuide() { $$("#guide [data-gb]").forEach(b => b.onclick = backupDialog); }
 

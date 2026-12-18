@@ -24,6 +24,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import auth
+import activity
 import extras
 import watch
 import asimov
@@ -44,7 +45,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.16.0"
+VERSION = "1.17.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -124,7 +125,20 @@ def hook_handler():
                     traceback.print_exc()
             if name == "do_PUT":
                 extras.before_card_write(self)
-            return orig(self)
+            rng = self.headers.get("Range") if name == "do_GET" else None
+            if not rng and name != "do_PUT":
+                return orig(self)
+            t0 = time.time()
+            try:
+                return orig(self)
+            finally:
+                try:
+                    nb = activity.range_bytes(rng) if rng else int(self.headers.get("Content-Length") or 0)
+                    activity.note(self.client_address[0].replace("::ffff:", ""),
+                                  urllib.parse.unquote(self.path.split("?")[0]).strip("/"),
+                                  nb, time.time() - t0, "w" if name == "do_PUT" else "r")
+                except Exception:
+                    pass
         setattr(H, name, method)
     wrap("do_GET")
     wrap("do_PUT")
@@ -429,7 +443,8 @@ def library_view():
                           "read": now - L.last_read.get(rel, 0), "write": now - L.last_write.get(rel, 0),
                           "flags": extras.flags(rel, REQ.user), "cov": bool(covers.STATE.get(rel, {}).get("file")),
                           "plays": extras.META.get(rel, {}).get("plays", 0),
-                          "played": extras.META.get(rel, {}).get("played", 0)})
+                          "played": extras.META.get(rel, {}).get("played", 0),
+                          "mach": extras.machine(i.path)})
         tracks = []
         for kind, cat in (("audio", L.audio), ("picture", L.pictures)):
             for t in cat.tracks:
@@ -1675,6 +1690,8 @@ class Web(BaseHTTPRequestHandler):
                 return self.send(200, library_view())
             if path == "/api/live":
                 return self.send(200, live(int(q.get("since") or 0)))
+            if path == "/api/activity":
+                return self.send(200, activity.view())
             if path == "/api/sizes":
                 return self.send(200, [{"label": l, "blocks": b} for l, b in SIZES])
             if path == "/api/hub":

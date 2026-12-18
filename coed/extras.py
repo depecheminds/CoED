@@ -167,6 +167,52 @@ def convert(path):
     return dest
 
 
+MACH = {}           # path -> (mtime, size, "gs" | "8" | "8e" | "")
+_PRODOS_VER = re.compile(rb"PRODOS\s+(\d\.\d[\d.]*)")
+
+
+def machine(path):
+    """Which Apple II a disk is for, from what is on it:
+    "gs" a GS/OS disk (SYSTEM/START.GS.OS) or IIGS programs (S16) only,
+    "8e" ProDOS 8 2.0.x, which needs a 65C02 (enhanced //e, IIc, IIGS),
+    "8" ProDOS 8 with a .SYSTEM program: every Apple II with enough memory,
+    "" a data disk, or not a ProDOS volume."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return ""
+    c = MACH.get(path)
+    if c and c[0] == st.st_mtime and c[1] == st.st_size:
+        return c[2]
+    m = ""
+    try:
+        with prodos.Volume(path) as v:
+            root = v.entries(2)
+            names = {e["name"].upper(): e for e in root}
+            sd = names.get("SYSTEM")
+            if sd and sd["dir"] and "START.GS.OS" in {e["name"].upper() for e in v.entries(sd["key"])}:
+                m = "gs"
+            else:
+                sysf = [e for e in root if e["type"] == 0xFF and not e["dir"]]
+                s16 = [e for e in root if e["type"] == 0xB3 and not e["dir"]]
+                p = names.get("PRODOS")
+                if sysf and p and not p["dir"]:
+                    m = "8"
+                    try:
+                        _e, data = v.read_file("PRODOS")
+                        ver = _PRODOS_VER.search(bytes(b & 0x7F for b in data[:16384]))
+                        if ver and ver.group(1).startswith(b"2.0"):
+                            m = "8e"
+                    except Exception:
+                        pass
+                elif s16 and not sysf:
+                    m = "gs"
+    except Exception:
+        m = ""
+    MACH[path] = (st.st_mtime, st.st_size, m)
+    return m
+
+
 def why_code(path, ext):
     if ext not in EXPLAINED:
         return None
