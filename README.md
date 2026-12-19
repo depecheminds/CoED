@@ -114,7 +114,7 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 The CoGS card is driven **from the Apple II keyboard**. It has no network interface for remote administration, so no web page (CoED included) can:
 
 * choose the card's Wi-Fi, Ethernet or clock settings;
-* mount, boot or eject a disk on the Apple (that is Browse and Disk Drives on the card);
+* mount, boot or eject a disk on the Apple (that is Browse and Disk Drives on the card, or COED.SYSTEM on the Apple itself, 5.23);
 * clear the card's block cache (the `w` key on its USB console);
 * update the firmware or do a Factory Reset;
 * change the audio player's volume, equalizer or internet radio.
@@ -433,6 +433,27 @@ The archive goes to the trash. CoED reads LZW/1, LZW/2 (every ShrinkIt), deflate
 
 **Live activity.** Under the guide, a box shows what the card asks of the NAS, second by second: a bar chart of the last minute, throughput, requests per second, how long the **NAS** takes to answer (typical, worst one in twenty, max), the **card's pace** (the usual gap between two of its requests while loading), and the last requests. It then says which side looks slow: a NAS that took more than 2 seconds (disks waking up), or a NAS that answers at once while the card asks slowly (its Wi-Fi, or the Apple II itself). CoED only sees the NAS side: it cannot measure the card's Wi-Fi signal. Everything stays in memory; nothing is written to disk.
 
+### 5.23 CoED on the Apple II itself: COED.SYSTEM (1.18)
+
+<p align="center"><img src="docs/screenshots/en-a2-title.png" width="49%" alt="COED.SYSTEM title screen"> <img src="docs/screenshots/en-a2-menu.png" width="49%" alt="Menu"><br>
+<img src="docs/screenshots/en-a2-list.png" width="49%" alt="Library"> <img src="docs/screenshots/en-a2-sheet.png" width="49%" alt="Game sheet"></p>
+
+A real Apple II program, **COED.SYSTEM**, to browse CoED from the machine, no phone or computer needed: the library A to Z, folders, **your favorites**, **PLAY NEXT**, **game sheets** (year, publisher, genre, machine, times started, your note), the **disk of the day**, search, newest and most played. **Return** on "Start this disk" and the card boots the game right away. It runs on the **][+, //e and IIGS** (40 columns, uppercase on a ][+) and only shows each machine the disks it can start.
+
+**Where to get it.** CoED puts a **"CoED Apple II.po"** floppy (140 KB) at the top of the library by itself: on the Apple II, Browse Disks, pick it, Return. For a **real 5.25" floppy**, **CoGS card** tab, **CoED on the Apple II** box, **Download the COED.po floppy**, then write it with ADTPro (or copy it to a Floppy Emu). It holds ProDOS 2.4, taken from a disk of your library as compilations do (you need one: ProDOS 2.4.3 is in the Archives), COED.SYSTEM, and COED.CFG with the NAS address. If you delete it, CoED does not put it back.
+
+**80 columns.** With an 80-column card (a //e with an extended card, a IIc, a IIGS), COED.SYSTEM switches to 80 columns after the title screen: a top bar with the **path** (Menu > Library > Sheet), a **framed window**, **numbered choices** (type <kbd>1</kbd> to <kbd>9</kbd> to jump straight to one), and lists in columns: title, year, publisher, machine, times started. The frames are MouseText on an enhanced //e, a IIc or a IIGS, plain characters on an unenhanced //e. With no 80-column card (or on a ][+), everything stays in 40 columns. The menu offers **40-column screen** to go back to 40, and the floppy remembers it.
+
+<p align="center"><img src="docs/screenshots/en-a2-80-list.png" width="49%" alt="Library in 80 columns"> <img src="docs/screenshots/en-a2-80-sheet.png" width="49%" alt="Sheet in 80 columns"></p>
+
+**With accounts.** In the same box, everyone makes an **Apple II code** (4 to 8 digits). On the Apple, type your account name and this code, once: the floppy keeps a token in COED.CFG (on a write-protected floppy you type it each time). Changing or removing the code signs the Apple out. With no account, the Apple gets straight in, like the console, from the local network only.
+
+**Keys.** <kbd>↑</kbd> <kbd>↓</kbd> move the bar (on a ][+: <kbd>←</kbd> <kbd>→</kbd>), <kbd>Return</kbd> opens, <kbd>Esc</kbd> goes back. On a sheet: <kbd>S</kbd> starts, <kbd>F</kbd> favorite, <kbd>N</kbd> PLAY NEXT. In a list: <kbd>N</kbd> and <kbd>P</kbd> change page. Disk of the day: <kbd>A</kbd> offers another one.
+
+**How it works.** COED.SYSTEM is a small screen terminal: it asks for `/a2/…` pages on ACIM's port, through the CoGS card (one HTTP command that keeps the answer on the card, then reads it in pieces), and CoED makes them as a few lines of text. So every feature lives on the NAS: **a new CoED brings new pages without a new floppy**. The program finds the NAS in COED.CFG, else in the card's catalog source, else it asks for the address. Starting a game puts its address in the card's drive 1, as Browse does: to come back to CoED, boot the COED floppy again (or pick it from the card's Recent list). Sources (cc65) are in [`a2/`](a2/).
+
+**Honest limits.** Tested in a 6502 emulator with a software model of the card, not on a real CoGS card yet. No archive import from the Apple (the console does that), no box covers on screen, and an account's favorites are that account's.
+
 ---
 
 ## 6. Accounts and roles
@@ -645,6 +666,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * **ACIM** (`cim.py`, `img2shr.py`) by Rob Perissi, MIT License, [github.com/rperissi/acim](https://github.com/rperissi/acim). Not included in this repository: the Dockerfile downloads it at build time.
 * **CoGS** and a2cogs.com belong to the CoGS project, see [a2cogs.com](https://a2cogs.com/). CoED is an unofficial companion and is not endorsed by it. Questions about the card itself go to the CoGS project, not here.
 * **apple2js** (the ▶ Try emulator) by Will Scullin and contributors, MIT License, [github.com/whscullin/apple2js](https://github.com/whscullin/apple2js). Not included in this repository: the Dockerfile builds it from a pinned commit.
+* **cc65** (the C compiler and runtime inside COED.SYSTEM), zlib License, [cc65.github.io](https://cc65.github.io/). ProDOS 2.4 is not in this repository: CoED copies it from a disk of your own library.
 * **Font**: glyphs from the Adafruit GFX Library classic 5×7 font, © 2012 Adafruit Industries, BSD License.
 * Apple II, IIGS, ProDOS and GS/OS are trademarks of Apple Inc. This project is not affiliated with Apple.
 

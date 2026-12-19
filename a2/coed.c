@@ -1,0 +1,962 @@
+/*
+ * COED.SYSTEM - browse CoED from the Apple II itself.
+ *
+ * A ProDOS 8 program for the ][+, the //e and the IIGS, built with cc65.
+ * It is a small "screen terminal": CoED, on the NAS, draws every page
+ * (menus, lists, game sheets) as a few lines of plain text, and this
+ * program shows them, moves the selection bar, asks for text, and boots
+ * the disk you pick. All the features live on the NAS, so a new CoED
+ * brings new pages without a new floppy.
+ *
+ * The pages come through the CoGS card: one HTTP command with RETAIN (the
+ * card keeps the body), then STREAM_READ on handle 2 to pull it in pieces
+ * (CoGS Technical Reference, chapters 4 and 9). That way works the same
+ * from a real floppy and from a disk the card itself serves.
+ *
+ * Page format, one line each, "kind|fields":
+ *   COED1                 first line, always
+ *   H|title               the title in the top bar
+ *   T|text                a line of text      U|text  a heading (inverse)
+ *   I|label|target        an item: Return opens target
+ *   P|prompt|target       an item that asks for text, appended to target
+ *   Q|prompt|target       the same, typed text hidden (a PIN)
+ *   K|c|target            hot key c opens target
+ *   F|text                the key help in the bottom bar
+ *   M|text                a message above the bottom bar
+ *   S|token               keep this session token ("S|" forgets it)
+ *   L|fr / L|en           the language of the program's own words
+ *   R|target              open target in place of this page
+ *   B|url                 boot this disk image now
+ * A target is a path on the NAS ("/a2/..."), the same with "=" first (it
+ * takes the place of the current page: next page of a list), "!back",
+ * "!quit", "!host" (ask the NAS address) or "!cols" (40/80 columns).
+ *
+ * by Emmanuel D. - MIT licence, like the rest of CoED.
+ */
+#include <apple2.h>
+#include <conio.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "logo.h"
+
+#define VERSION "1.0"
+
+/* cogs.s */
+extern unsigned char cogs_slot;
+unsigned char cogs_find(void);
+void __fastcall__ cogs_put(unsigned char b);
+unsigned char cogs_avail(void);
+unsigned char cogs_rd(void);
+unsigned char cogs_link(void);
+
+/* ------------------------------------------------------------ state */
+
+#define PAGE_MAX 4000
+#define LINES_MAX 48
+#define HIST_MAX 10
+#define URL_MAX 200
+
+static char page[PAGE_MAX + 1];
+static char *line[LINES_MAX];
+static unsigned char nlines;
+static unsigned char rbuf[64];          /* small replies */
+static char host[64];                   /* "192.168.1.50:8271" */
+static char token[120];
+static char url[URL_MAX + 80];
+static char hist[HIST_MAX][URL_MAX];
+static unsigned char nhist;
+static char input[60];
+static unsigned char en;                /* 1: English words */
+static unsigned char iie;               /* a //e or later (lowercase) */
+static unsigned char gs;
+static unsigned char enh;               /* 65C02: enhanced //e, IIc, IIGS */
+static unsigned char cols = 40;         /* 80 with an 80-column card */
+static unsigned char mt;                /* MouseText on screen */
+void __fastcall__ cputraw(unsigned char c);
+static void mode40(void);
+static unsigned char can80;             /* an 80-column card is there */
+static unsigned char want40;            /* COLS=40 in COED.CFG */
+static unsigned char timed_out;
+static unsigned int http_status;
+static char msg[41];
+static char *footer;
+static char *title;
+
+#define CFG "COED.CFG"
+
+/* ------------------------------------------------------------ words */
+
+static const char *W(const char *fr, const char *eng)
+{
+    return en ? eng : fr;
+}
+
+/* ------------------------------------------------------------ the card */
+
+/* about 20 s at 1 MHz: the card always answers, this only guards a fault */
+static unsigned char getb(void)
+{
+    unsigned int a;
+    unsigned char b;
+    for (b = 0; b < 40; ++b) {
+        for (a = 0; a < 20000; ++a) {
+            if (cogs_avail())
+                return cogs_rd();
+        }
+    }
+    timed_out = 1;
+    return 0;
+}
+
+static void send_frame(unsigned char op, const unsigned char *p, unsigned int n)
+{
+    unsigned int i;
+    cogs_put(op);
+    cogs_put((unsigned char)n);
+    cogs_put((unsigned char)(n >> 8));
+    for (i = 0; i < n; ++i)
+        cogs_put(p[i]);
+}
+
+/* Read one frame: its opcode, its length in *n; the first `cap` payload
+   bytes go to dst, the rest is skipped. */
+static unsigned char recv_frame(unsigned char *dst, unsigned int cap, unsigned int *n)
+{
+    unsigned char op, lo;
+    unsigned int len, i;
+    timed_out = 0;
+    op = getb();
+    lo = getb();
+    len = lo | ((unsigned int)getb() << 8);
+    for (i = 0; i < len && !timed_out; ++i) {
+        lo = getb();
+        if (i < cap)
+            dst[i] = lo;
+    }
+    *n = len;
+    return op;
+}
+
+/* Wait for the reply `op`, skipping the events in front of it. */
+static unsigned char wait_reply(unsigned char op, unsigned char *dst, unsigned int cap, unsigned int *n)
+{
+    unsigned char got;
+    do {
+        got = recv_frame(dst, cap, n);
+        if (timed_out)
+            return 0;
+        if (got == 0x93 && dst[0] == 0xFF)
+            return 0;                       /* the card refused the frame */
+    } while (got != op);
+    return 1;
+}
+
+/* GET url with RETAIN, then pull the body through handle 2 into page[].
+   0 on success, else a short reason in msg. */
+static unsigned char fetch(const char *u)
+{
+    static unsigned char req[URL_MAX + 200];
+    unsigned int n, k, hl, got, total;
+    unsigned char idle = 0;
+    unsigned char op, ul;
+    char *h;
+
+    ul = (unsigned char)strlen(u);
+    n = 0;
+    req[n++] = 0;                           /* socket 0 */
+    req[n++] = 0x04;                        /* RETAIN */
+    req[n++] = 3;
+    memcpy(req + n, "GET", 3);
+    n += 3;
+    req[n++] = ul;
+    memcpy(req + n, u, ul);
+    n += ul;
+    h = (char *)req + n + 2;
+    strcpy(h, "X-CoED-M: ");
+    strcat(h, gs ? "gs" : (enh ? "2ee" : (iie ? "2e" : "2p")));
+    strcat(h, en ? "\nX-CoED-L: en\n" : "\nX-CoED-L: fr\n");
+    strcat(h, can80 && !want40 ? "X-CoED-W: 80\n" : (can80 ? "X-CoED-W: 40/80\n" : "X-CoED-W: 40\n"));
+    if (token[0]) {
+        strcat(h, "X-CoED-A2: ");
+        strcat(h, token);
+        strcat(h, "\n");
+    }
+    hl = strlen(h);
+    req[n++] = (unsigned char)hl;
+    req[n++] = (unsigned char)(hl >> 8);
+    n += hl;
+    req[n++] = 0;                           /* no body */
+    req[n++] = 0;
+    send_frame(0x20, req, n);
+
+    for (;;) {
+        op = recv_frame(rbuf, sizeof rbuf, &k);
+        if (timed_out) {
+            strcpy(msg, W("La carte ne repond pas.", "The card does not answer."));
+            return 1;
+        }
+        if (op == 0x95 && rbuf[0] == 0)
+            break;
+        if (op == 0x93 && (rbuf[0] == 0 || rbuf[0] == 0xFF)) {
+            switch (rbuf[1]) {
+            case 1: strcpy(msg, W("Pas de reseau (Wi-Fi ?)", "No network (Wi-Fi?)")); break;
+            case 3: strcpy(msg, W("Le NAS ne repond pas.", "The NAS does not answer.")); break;
+            case 4: strcpy(msg, W("Le NAS refuse (CoED arrete ?)", "The NAS refuses (CoED off?)")); break;
+            case 9: strcpy(msg, W("Page trop grande.", "Page too big.")); break;
+            default: sprintf(msg, W("Erreur de la carte %u", "Card error %u"), rbuf[1]);
+            }
+            return 1;
+        }
+    }
+    http_status = rbuf[1] | ((unsigned int)rbuf[2] << 8);
+    total = rbuf[3] | ((unsigned int)rbuf[4] << 8);
+    if (rbuf[5] || rbuf[6] || total > PAGE_MAX)
+        total = PAGE_MAX;
+
+    got = 0;
+    for (;;) {
+        req[0] = 2;                         /* handle 2: the retained body */
+        req[1] = 0x00;
+        req[2] = 0x04;                      /* up to 1024 bytes a read */
+        send_frame(0x71, req, 3);
+        /* the reply: F1, length, then handle, result, flags, level, len(2), data */
+        timed_out = 0;
+        do {
+            op = getb();
+            k = getb();
+            k |= (unsigned int)getb() << 8;
+            if (op != 0xF1) {               /* an event in front: skip it */
+                while (k-- && !timed_out)
+                    getb();
+            }
+        } while (op != 0xF1 && !timed_out);
+        for (n = 0; n < 6 && n < k; ++n)
+            rbuf[n] = getb();
+        hl = k > 6 ? k - 6 : 0;
+        for (n = 0; n < hl; ++n) {
+            ul = getb();
+            if (got < PAGE_MAX)
+                page[got++] = ul;
+        }
+        if (timed_out) {
+            strcpy(msg, W("Lecture interrompue.", "Read interrupted."));
+            return 1;
+        }
+        if (rbuf[1] != 0 || (rbuf[2] & 2) || got >= total)
+            break;                          /* error, END, or all of it */
+        if (hl == 0 && ++idle > 50)
+            break;
+    }
+    page[got] = 0;
+    return 0;
+}
+
+/* Ask the card for a stored URL (CAT_URL_GET $5A, VOL_URL_GET $54):
+   its host:port into out when it is a LAN share, not a2cogs.com. */
+static unsigned char host_from(unsigned char op, char *out)
+{
+    static unsigned char r[200];
+    unsigned int n;
+    unsigned char len, i, j;
+    char *s;
+    send_frame(op, 0, 0);
+    if (!wait_reply(op | 0x80, r, sizeof r - 1, &n) || n < 1)
+        return 0;
+    len = r[0];
+    if (len > n - 1)
+        len = (unsigned char)(n - 1);
+    r[1 + len] = 0;
+    s = (char *)r + 1;
+    if (strncmp(s, "http://", 7) != 0)
+        return 0;                           /* https: a2cogs.com, not the NAS */
+    s += 7;
+    for (i = 0; s[i] && s[i] != '/' && i < 60; ++i)
+        ;
+    if (!i)
+        return 0;
+    for (j = 0; j < i; ++j)
+        out[j] = s[j];
+    out[i] = 0;
+    return 1;
+}
+
+/* Boot a disk image: unit 1 of the card takes the URL, then the card's
+   slot ROM starts it, as PR#n would. */
+static void boot(const char *u)
+{
+    static unsigned char r[260];
+    unsigned int n;
+    unsigned char ul = (unsigned char)strlen(u);
+    r[0] = ul;
+    memcpy(r + 1, u, ul);
+    send_frame(0x53, r, ul + 1);
+    if (!wait_reply(0xD3, r, 4, &n) || r[0] != 0) {
+        if (r[0] == 20)
+            strcpy(msg, W("Ce disque est deja monte ailleurs.", "That disk is mounted on another unit."));
+        else
+            sprintf(msg, W("La carte refuse ce disque (%u).", "The card refuses this disk (%u)."), r[0]);
+        return;
+    }
+    mode40();
+    clrscr();
+    gotoxy(0, 11);
+    cputs(W("  Demarrage...", "  Starting..."));
+    /* text page 1, 40 columns, primary characters: what a boot expects */
+    *(unsigned char *)0xC051 = 0;
+    *(unsigned char *)0xC054 = 0;
+    *(unsigned char *)0xC00E = 0;
+    *(unsigned char *)0xC00C = 0;
+    *(unsigned char *)0xC000 = 0;
+    ((void (*)(void))(0xC000u | ((unsigned int)cogs_slot << 8)))();
+}
+
+/* ------------------------------------------------------------ COED.CFG */
+
+/* HOST=, TOKEN=, LANG= lines. CoED writes HOST when it makes the floppy. */
+static void cfg_load(void)
+{
+    static char b[300];
+    char *l, *e;
+    unsigned int n;
+    FILE *f = fopen(CFG, "rb");
+    if (!f)
+        return;
+    n = fread(b, 1, sizeof b - 1, f);
+    fclose(f);
+    b[n] = 0;
+    /* ProDOS text ends lines with CR; accept LF too */
+    for (l = b; *l; l = e) {
+        for (e = l; *e && *e != '\r' && *e != '\n'; ++e)
+            ;
+        if (*e)
+            *e++ = 0;
+        n = strlen(l);
+        if (!strncmp(l, "HOST=", 5) && n - 5 < sizeof host)
+            strcpy(host, l + 5);
+        else if (!strncmp(l, "TOKEN=", 6) && n - 6 < sizeof token)
+            strcpy(token, l + 6);
+        else if (!strncmp(l, "LANG=EN", 7))
+            en = 1;
+        else if (!strncmp(l, "COLS=40", 7))
+            want40 = 1;
+    }
+}
+
+static void cfg_save(void)
+{
+    FILE *f;
+    _filetype = PRODOS_T_TXT;
+    f = fopen(CFG, "w");
+    if (!f)
+        return;                             /* write-protected floppy: fine */
+    fprintf(f, "HOST=%s\rTOKEN=%s\rLANG=%s\rCOLS=%s\r", host, token, en ? "EN" : "FR", want40 ? "40" : "80");
+    fclose(f);
+}
+
+/* ------------------------------------------------------------ screen */
+
+static void up(char *s)
+{
+    for (; *s; ++s)
+        if (*s >= 'a' && *s <= 'z')
+            *s -= 32;
+}
+
+/* a whole inverse row, text upper-cased (inverse has no lowercase) */
+static void bar(unsigned char y, const char *s, const char *right)
+{
+    static char b[81];
+    unsigned char n, r;
+    memset(b, ' ', cols);
+    b[cols] = 0;
+    n = strlen(s);
+    if (n > cols)
+        n = cols;
+    memcpy(b, s, n);
+    if (right) {
+        r = strlen(right);
+        if (r < cols - n)
+            memcpy(b + cols - r, right, r);
+    }
+    up(b);
+    gotoxy(0, y);
+    revers(1);
+    cputs(b);
+    revers(0);
+}
+
+/* text from column x, w wide, padded with spaces */
+static void put_at(unsigned char x, unsigned char y, const char *s, unsigned char w, unsigned char inv)
+{
+    static char b[81];
+    unsigned char n = strlen(s);
+    if (n > w)
+        n = w;
+    memset(b, ' ', w);
+    memcpy(b, s, n);
+    b[w] = 0;
+    if (!iie || inv)
+        up(b);
+    gotoxy(x, y);
+    revers(inv);
+    cputs(b);
+    revers(0);
+}
+
+static void row(unsigned char y, const char *s)
+{
+    put_at(0, y, s, cols, 0);
+}
+
+/* MouseText (enhanced //e, IIc, IIGS) or a plain character */
+#define MT_LEFT   0x5F      /* left vertical bar */
+#define MT_RIGHT  0x5A      /* right vertical bar */
+#define MT_OVER   0x4C      /* line at the top of the cell */
+#define MT_HLINE  0x53      /* line across the middle */
+#define MT_RET    0x4D      /* return arrow */
+static void glyph(unsigned char x, unsigned char y, unsigned char mtc, char plain)
+{
+    gotoxy(x, y);
+    if (mt)
+        cputraw(mtc);
+    else
+        cputc(plain);
+}
+
+static void hline(unsigned char x, unsigned char y, unsigned char n, unsigned char mtc, char plain)
+{
+    gotoxy(x, y);
+    while (n--) {
+        if (mt && mtc)
+            cputraw(mtc);
+        else
+            cputc(plain);
+    }
+}
+
+/* the title screen: lo-res logo over four lines of text */
+static void title_screen(const char *status)
+{
+    unsigned char r, x;
+    unsigned char *p;
+    static const unsigned int rowaddr[8] = {
+        0x400, 0x480, 0x500, 0x580, 0x600, 0x680, 0x700, 0x780 };
+    clrscr();
+    for (r = 0; r < 20; ++r) {              /* blank lo-res */
+        p = (unsigned char *)(rowaddr[r & 7] + (r >> 3) * 40);
+        for (x = 0; x < 40; ++x)
+            p[x] = 0;
+    }
+    for (r = 0; r < LOGO_ROWS; ++r) {
+        p = (unsigned char *)(rowaddr[(r + 5) & 7] + ((r + 5) >> 3) * 40);
+        memcpy(p, logo[r], 40);
+    }
+    *(unsigned char *)0xC056 = 0;           /* LORES */
+    *(unsigned char *)0xC053 = 0;           /* MIXED */
+    *(unsigned char *)0xC050 = 0;           /* GRAPHICS */
+    row(20, "");
+    row(21, status);
+    row(22, "");
+    gotoxy(25, 23);
+    cputs(iie ? "by Emmanuel D." : "BY EMMANUEL D.");
+}
+
+
+static void text_mode(void)
+{
+    *(unsigned char *)0xC051 = 0;           /* TEXT */
+    cols = 40;
+    if (can80 && !want40 && videomode(VIDEOMODE_80COL) != -1)
+        cols = 80;
+    else if (can80)
+        videomode(VIDEOMODE_40COL);
+    mt = enh;
+    clrscr();
+}
+
+static void mode40(void)
+{
+    if (cols == 80)
+        videomode(VIDEOMODE_40COL);
+    cols = 40;
+}
+
+/* ------------------------------------------------------------ pages */
+
+static void parse(void)
+{
+    char *s = page;
+    nlines = 0;
+    while (*s && nlines < LINES_MAX) {
+        line[nlines++] = s;
+        while (*s && *s != '\n')
+            ++s;
+        if (*s) {
+            if (s > page && s[-1] == '\r')
+                s[-1] = 0;
+            *s++ = 0;
+        }
+    }
+}
+
+/* field k (0 = the kind letter) of line l, copied into out */
+static char *field(char *l, unsigned char k, char *out, unsigned char cap)
+{
+    unsigned char n = 0;
+    while (k && *l) {
+        if (*l++ == '|')
+            --k;
+    }
+    while (*l && *l != '|' && n < cap - 1)
+        out[n++] = *l++;
+    out[n] = 0;
+    return out;
+}
+
+static char *rest(char *l, unsigned char k)
+{
+    while (k && *l)
+        if (*l++ == '|')
+            --k;
+    return l;
+}
+
+static unsigned char is_item(char *l)
+{
+    return (l[0] == 'I' || l[0] == 'P' || l[0] == 'Q') && l[1] == '|';
+}
+
+/* Layout. 40 columns: the page fills rows 2 to 20. 80 columns: a path
+   bar, a ruled line, a framed window (rows 3 to 20, text from column 4),
+   numbered items, the message and the key help under it. */
+static unsigned char body_top, body_rows, body_x, body_w;
+
+static unsigned char item_row[LINES_MAX];
+static unsigned char item_num[LINES_MAX];
+
+static void draw_line(unsigned char i, unsigned char sel)
+{
+    static char b[81];
+    static char lab[78];
+    char *l = line[i];
+    unsigned char y = item_row[i];
+    if (y == 0xFF)
+        return;
+    if (is_item(l)) {
+        field(l, 1, lab, sizeof lab);
+        if (cols == 80) {
+            if (item_num[i])
+                sprintf(b, " %u  %s", item_num[i], lab);
+            else
+                sprintf(b, "    %s", lab);
+        } else {
+            strcpy(b, sel ? " " : "  ");
+            strcat(b, lab);
+        }
+        put_at(body_x, y, b, body_w, sel);
+        if (cols == 80 && sel && mt) {
+            gotoxy(body_x + body_w - 2, y);
+            cputraw(MT_RET);
+        }
+    } else {
+        strcpy(b, " ");
+        strncat(b, l + 2, body_w - 2);
+        put_at(body_x, y, b, body_w, l[0] == 'U');
+    }
+}
+
+/* the path: the titles of the pages that led here */
+static char htitle[HIST_MAX][24];
+
+static void draw_page(unsigned char sel)
+{
+    unsigned char i, n, y;
+    static char t[81];
+    clrscr();
+    if (nhist) {
+        strncpy(htitle[nhist - 1], title ? title : "", 23);
+        htitle[nhist - 1][23] = 0;
+    }
+    body_top = 2;
+    body_rows = 19;
+    body_x = 0;
+    body_w = 40;
+    if (cols == 80) {
+        body_top = 3;
+        body_rows = 17;
+        body_x = 3;
+        body_w = 74;
+        strcpy(t, " ]CoED");
+        for (i = nhist > 4 ? nhist - 4 : 0; i < nhist; ++i) {
+            strcat(t, i == 0 ? " : " : " > ");
+            strcat(t, htitle[i]);
+        }
+        bar(0, t, W("BY EMMANUEL D. ", "BY EMMANUEL D. "));
+        hline(0, 1, 80, MT_HLINE, '-');
+        /* the window: underscores on top, bars down the sides, a line under */
+        hline(2, 2, 76, 0, '_');
+        for (y = 3; y < 20; ++y) {
+            glyph(2, y, MT_LEFT, '|');
+            glyph(77, y, MT_RIGHT, '|');
+        }
+        hline(2, 20, 76, MT_OVER, '-');
+    } else {
+        strcpy(t, " ]CoED  ");
+        strncat(t, title ? title : "", 30);
+        bar(0, t, 0);
+    }
+    y = body_top;
+    n = 0;
+    for (i = 0; i < nlines; ++i) {
+        char k = line[i][0];
+        item_row[i] = 0xFF;
+        item_num[i] = 0;
+        if ((k == 'T' || k == 'U' || is_item(line[i])) && y < body_top + body_rows) {
+            item_row[i] = y++;
+            if (is_item(line[i]) && n < 9)
+                item_num[i] = ++n;
+        }
+    }
+    for (i = 0; i < nlines; ++i)
+        draw_line(i, i == sel);
+    row(22, msg);
+    if (cols == 80) {
+        strcpy(t, footer ? footer : W(" RETURN:OK  ESC:RETOUR", " RETURN:OK  ESC:BACK"));
+        strcat(t, W("   1-9:CHOIX", "   1-9:PICK"));
+        bar(23, t, 0);
+    } else {
+        bar(23, footer ? footer : W(" RETURN:OK  ESC:RETOUR", " RETURN:OK  ESC:BACK"), 0);
+    }
+}
+
+/* a line of text typed at row 22; 0 when Esc */
+static unsigned char ask(const char *prompt, unsigned char hide)
+{
+    unsigned char n = 0, c, x;
+    static char p[41];
+    strncpy(p, prompt, 30);
+    p[30] = 0;
+    strcat(p, ": ");
+    row(22, p);
+    x = strlen(p);
+    input[0] = 0;
+    for (;;) {
+        gotoxy(x + n, 22);
+        cursor(1);
+        c = cgetc();
+        cursor(0);
+        if (c == 0x1B)
+            return 0;
+        if (c == 0x0D)
+            break;
+        if ((c == 0x08 || c == 0x7F) && n) {
+            --n;
+            gotoxy(x + n, 22);
+            cputc(' ');
+        } else if (c >= 0x20 && c < 0x7F && n < sizeof input - 1 && x + n < cols - 1) {
+            input[n++] = c;
+            gotoxy(x + n - 1, 22);
+            cputc(hide ? '*' : c);
+        }
+        input[n] = 0;
+    }
+    input[n] = 0;
+    return 1;
+}
+
+static void append_encoded(char *dst, const char *s)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    char *d = dst + strlen(dst);
+    for (; *s; ++s) {
+        unsigned char c = *s;
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+            c == '-' || c == '.' || c == '_') {
+            *d++ = c;
+        } else {
+            *d++ = '%';
+            *d++ = hex[c >> 4];
+            *d++ = hex[c & 15];
+        }
+    }
+    *d = 0;
+}
+
+static void go(const char *target, unsigned char push);
+
+static void push_hist(const char *t)
+{
+    if (nhist == HIST_MAX) {
+        memmove(hist[0], hist[1], (HIST_MAX - 1) * URL_MAX);
+        memmove(htitle[0], htitle[1], (HIST_MAX - 1) * 24);
+        --nhist;
+    }
+    strncpy(hist[nhist], t, URL_MAX - 1);
+    hist[nhist][URL_MAX - 1] = 0;
+    ++nhist;
+}
+
+static void ask_host(void)
+{
+    text_mode();
+    bar(0, " ]CoED", 0);
+    gotoxy(0, 3);
+    cputs(W(" Adresse de CoED sur le NAS,\r\n avec le port d'ACIM, par exemple\r\n 192.168.1.50:8271",
+            " CoED's address on the NAS,\r\n with ACIM's port, for example\r\n 192.168.1.50:8271"));
+    if (ask(W("Adresse", "Address"), 0) && input[0]) {
+        strcpy(host, input);
+        cfg_save();
+    }
+}
+
+/* Load target into page[], follow R| redirects. */
+static unsigned char load(const char *target)
+{
+    unsigned char i, redirect = 0;
+    static char t[URL_MAX];
+    strncpy(t, target, URL_MAX - 1);
+    t[URL_MAX - 1] = 0;
+    for (;;) {
+        strcpy(url, "http://");
+        strcat(url, host);
+        strcat(url, t);
+        row(22, W(" Un instant...", " One moment..."));
+        msg[0] = 0;
+        if (fetch(url))
+            return 0;
+        parse();
+        if (!nlines || strncmp(line[0], "COED1", 5)) {
+            sprintf(msg, W("Reponse inattendue (HTTP %u).", "Unexpected answer (HTTP %u)."), http_status);
+            return 0;
+        }
+        title = 0;
+        footer = 0;
+        redirect = 0;
+        for (i = 1; i < nlines; ++i) {
+            char *l = line[i];
+            if (l[1] != '|')
+                continue;
+            switch (l[0]) {
+            case 'H': title = l + 2; break;
+            case 'F': footer = l + 2; break;
+            case 'M': strncpy(msg, l + 2, 40); msg[40] = 0; break;
+            case 'S': strncpy(token, l + 2, sizeof token - 1); cfg_save(); break;
+            case 'L': en = l[2] == 'e'; break;
+            case 'B': boot(l + 2); break;
+            case 'R': strncpy(t, l + 2, URL_MAX - 1); redirect = 1; break;
+            }
+        }
+        if (!redirect)
+            break;
+        if (nhist)
+            strcpy(hist[nhist - 1], t);
+    }
+    return 1;
+}
+
+/* When the NAS cannot be reached: a page of our own. */
+static void offline_page(void)
+{
+    sprintf(page, "COED1\nH|%s\nT|\nT|%s\nT|NAS : %s\nT|\nI|%s|/a2/\nI|%s|!host\nI|%s|!quit\n",
+            W("PAS DE REPONSE", "NO ANSWER"), msg, host,
+            W("Reessayer", "Try again"), W("Changer l'adresse du NAS", "Change the NAS address"),
+            W("Quitter", "Quit"));
+    parse();
+    title = line[1] + 2;
+    footer = 0;
+    nhist = 1;
+    strcpy(hist[0], "/a2/");
+}
+
+static unsigned char first_item(void)
+{
+    unsigned char i;
+    for (i = 0; i < nlines; ++i)
+        if (is_item(line[i]) && item_row[i] != 0xFF)
+            return i;
+    return 0xFF;
+}
+
+static void go(const char *target, unsigned char push)
+{
+    if (!strcmp(target, "!back")) {
+        if (nhist > 1)
+            --nhist;
+        target = hist[nhist - 1];
+        push = 0;
+    } else if (push) {
+        push_hist(target);
+    }
+    if (!load(push || nhist == 0 ? target : hist[nhist - 1])) {
+        static char keep[41];
+        strcpy(keep, msg);
+        if (push && nhist > 1) {
+            /* keep the error, show the page we came from */
+            --nhist;
+            if (load(hist[nhist - 1])) {
+                strcpy(msg, keep);
+                return;
+            }
+            strcpy(msg, keep);
+        }
+        offline_page();
+        msg[0] = 0;
+    }
+}
+
+static void run(void)
+{
+    unsigned char sel, i, c, k;
+    static char t[URL_MAX];
+    static char f[40];
+    char *l;
+
+    push_hist("/a2/");
+    if (!load("/a2/")) {                /* while the title screen is up */
+        offline_page();
+        msg[0] = 0;
+    }
+    text_mode();
+    for (;;) {
+        draw_page(0xFF);
+        sel = first_item();
+        if (sel != 0xFF)
+            draw_line(sel, 1);
+        for (;;) {
+            c = cgetc();
+            msg[0] = 0;
+            if (c == 0x0B || c == 0x08) {           /* up, or left on a ][+ */
+                for (i = sel; i > 0 && sel != 0xFF;) {
+                    --i;
+                    if (is_item(line[i]) && item_row[i] != 0xFF) {
+                        draw_line(sel, 0);
+                        sel = i;
+                        draw_line(sel, 1);
+                        break;
+                    }
+                }
+                continue;
+            }
+            if (c == 0x0A || c == 0x15) {           /* down, or right */
+                for (i = sel + 1; i < nlines && sel != 0xFF; ++i) {
+                    if (is_item(line[i]) && item_row[i] != 0xFF) {
+                        draw_line(sel, 0);
+                        sel = i;
+                        draw_line(sel, 1);
+                        break;
+                    }
+                }
+                continue;
+            }
+            t[0] = 0;
+            if (c >= '1' && c <= '9') {             /* a numbered item */
+                for (i = 0; i < nlines; ++i)
+                    if (item_num[i] == c - '0' && item_row[i] != 0xFF && cols == 80) {
+                        draw_line(sel, 0);
+                        sel = i;
+                        draw_line(sel, 1);
+                        c = 0x0D;
+                        break;
+                    }
+            }
+            if (c == 0x1B) {
+                strcpy(t, "!back");
+            } else if (c == 0x0D && sel != 0xFF) {
+                l = line[sel];
+                strncpy(t, rest(l, 2), URL_MAX - 1);
+                t[URL_MAX - 1] = 0;
+                if (l[0] == 'P' || l[0] == 'Q') {
+                    if (!ask(field(l, 1, f, sizeof f), l[0] == 'Q')) {
+                        row(22, "");
+                        continue;
+                    }
+                    append_encoded(t, input);
+                }
+            } else {
+                if (c >= 'a' && c <= 'z')
+                    c -= 32;
+                for (i = 1; i < nlines; ++i) {
+                    l = line[i];
+                    k = l[2];
+                    if (k >= 'a' && k <= 'z')
+                        k -= 32;
+                    if (l[0] == 'K' && l[1] == '|' && k == c && l[3] == '|') {
+                        strncpy(t, l + 4, URL_MAX - 1);
+                        t[URL_MAX - 1] = 0;
+                        break;
+                    }
+                }
+            }
+            if (!t[0])
+                continue;
+            if (!strcmp(t, "!quit"))
+                return;
+            if (!strcmp(t, "!cols")) {
+                want40 = !want40;
+                cfg_save();
+                text_mode();
+                strcpy(t, hist[nhist - 1]);
+                go(t, 0);
+                break;
+            }
+            if (!strcmp(t, "!host")) {
+                ask_host();
+                strcpy(t, "/a2/");
+                nhist = 0;
+            }
+            if (t[0] == '=') {
+                strcpy(hist[nhist - 1], t + 1);
+                go(t + 1, 0);
+            } else {
+                go(t, strcmp(t, "!back") != 0);
+            }
+            break;
+        }
+    }
+}
+
+int main(void)
+{
+    unsigned char s;
+    iie = get_ostype() >= APPLE_IIE;
+    gs = get_ostype() >= APPLE_IIGS;
+    enh = get_ostype() >= APPLE_IIEENH;
+    allow_lowercase(iie);
+    can80 = iie && videomode(VIDEOMODE_80COL) != -1;
+    if (can80)
+        videomode(VIDEOMODE_40COL);
+    cursor(0);
+    cfg_load();
+    title_screen(W(" Recherche de la carte CoGS...", " Looking for the CoGS card..."));
+    s = cogs_find();
+    if (!s) {
+        title_screen(W(" Pas de carte CoGS dans ce Apple II.", " No CoGS card in this Apple II."));
+        cgetc();
+        text_mode();
+        return 0;
+    }
+    if (!host[0] && !host_from(0x5A, host) && !host_from(0x54, host)) {
+        ask_host();
+        if (!host[0]) {
+            text_mode();
+            return 0;
+        }
+    } else {
+        static char st[41];
+        sprintf(st, W(" Carte en slot %u, NAS %s", " Card in slot %u, NAS %s"), s, host);
+        title_screen(st);
+    }
+    if (!cogs_link()) {
+        unsigned int w;
+        title_screen(W(" Attente du reseau...", " Waiting for the network..."));
+        for (w = 0; w < 60000u && !cogs_link(); ++w)
+            ;
+    }
+    run();
+    mode40();
+    *(unsigned char *)0xC051 = 0;
+    clrscr();
+    return 0;
+}
