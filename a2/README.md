@@ -1,6 +1,6 @@
 # COED.SYSTEM: CoED on the Apple II
 
-🇫🇷 Le navigateur CoED pour l'Apple II lui-même. Ce dossier contient ses sources ; le programme compilé est dans `coed/a2/COED.SYSTEM`, et CoED en fait une disquette de 140 Ko (voir la section 5.23 du [LISEZMOI](../LISEZMOI.md)).
+🇫🇷 Le navigateur CoED pour l'Apple II lui-même. Ce dossier contient ses sources ; le programme compilé est `a2/COED.SYSTEM`, livré avec CoED dans `coed/a2bin.py`, et CoED en fait une disquette de 140 Ko (voir la section 5.23 du [LISEZMOI](../LISEZMOI.md)).
 
 A ProDOS 8 program for the ][+, the //e and the IIGS that browses CoED from the machine and boots the disk you pick, through the CoGS card. User guide: section 5.23 of the [README](../README.md).
 
@@ -10,7 +10,7 @@ A ProDOS 8 program for the ][+, the //e and the IIGS that browses CoED from the 
 | `screen.s` | one raw screen code at the cursor (MouseText frames in 80 columns) |
 | `cogs.s` | the card's registers (slot scan, one byte in, one byte out), ca65 |
 | `logo.h` | the `]CoED` mark in lo-res, made by `tools/mka2logo.py` |
-| `Makefile` | `make` builds `../coed/a2/COED.SYSTEM` with cc65 |
+| `Makefile` | `make` builds `COED.SYSTEM` with cc65 and packs it into `../coed/a2bin.py` (base64: "Update now" only fetches source-like files) |
 
 **Thin client.** Every page is made by `coed/a2.py` on the NAS and sent as a few lines of ASCII (`kind|fields`, described at the top of `coed.c`). The Apple shows them, moves the bar, asks for text and boots. So the menus grow with CoED, and the floppy stays the same.
 
