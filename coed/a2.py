@@ -42,7 +42,6 @@ C = None             # the coed module
 X = None             # extras
 M = None             # more
 HERE = os.path.dirname(os.path.abspath(__file__))
-BIN = os.path.join(HERE, "a2", "COED.SYSTEM")
 STATE_PATH = None
 STATE = {}
 LOCK = threading.Lock()
@@ -671,8 +670,9 @@ def _file_raw(name, ftype, aux, access=0xC3):
 
 def program():
     """COED.SYSTEM without cc65's AppleSingle header."""
-    with open(BIN, "rb") as f:
-        data = f.read()
+    import base64
+    import a2bin
+    data = base64.b64decode("".join(a2bin.DATA))
     if data[:4] == b"\x00\x05\x16\x00":
         n = struct.unpack(">H", data[24:26])[0]
         for k in range(n):
