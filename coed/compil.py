@@ -53,7 +53,8 @@ def ent_name(raw):
 
 def _ver24(data):
     t = bytes(c & 0x7F for c in data)
-    m = re.search(rb"PRODOS\s+(2\.4(?:\.\d+)?)", t)
+    # "PRODOS 2.4.x" or, in the real 2.4.3, "ProDOS 8 v2.4.3"
+    m = re.search(rb"(?i)PRODOS\s+(?:8\s+V)?(2\.4(?:\.\d+)?)", t)
     return m.group(1).decode() if m else ""
 
 
