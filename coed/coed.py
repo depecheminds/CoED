@@ -46,7 +46,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.18.1"
+VERSION = "1.18.2"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -155,7 +155,7 @@ def hook_handler():
 
 EN = [
     ("code : 4 à 8 chiffres", "code: 4 to 8 digits"),
-    ("aucun disque ProDOS 2.4 dans la bibliothèque", "no disk with ProDOS 2.4 in the library"),
+    ("ProDOS 2.4 introuvable, et son téléchargement a échoué : réessayez dans 10 minutes", "ProDOS 2.4 not found, and downloading it failed: try again in 10 minutes"),
     ("GitHub ne répond pas", "GitHub does not answer"),
     ("cette version demande une reconstruction", "this version needs the Docker image rebuilt"),
     ("déjà à jour", "already up to date"), ("rien à annuler", "nothing to undo"),
@@ -1705,7 +1705,7 @@ class Web(BaseHTTPRequestHandler):
                 try:
                     data = a2.floppy()
                 except prodos.ProdosError:
-                    raise Bad("aucun disque ProDOS 2.4 dans la bibliothèque")
+                    raise Bad("ProDOS 2.4 introuvable, et son téléchargement a échoué : réessayez dans 10 minutes")
                 return self.send(200, data, "application/octet-stream",
                                  [("Content-Disposition", "attachment; filename=COED.po")])
             if path == "/api/activity":

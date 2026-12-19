@@ -640,18 +640,65 @@ def page(path, q, lang, mach, handler, ip, wid="40"):
 
 # ------------------------------------------------------------ the floppy
 
-def _donor():
-    """A library disk with ProDOS 2.4 on it, for the floppy's PRODOS."""
+# ProDOS 2.4.3 from the ProDOS-8 project's own release repository (the
+# prodos8.com site), pinned to a commit and checked by SHA-256, for a
+# library that has no ProDOS 2.4 disk of its own.
+P243_URL = ("https://raw.githubusercontent.com/ProDOS-8/ProDOS8-Releases/"
+            "a95e84426af6b61045b02f9128ea25eb51a0470a/ProDOS_2_4_3.po")
+P243_SHA = "398d333cb2ab92df9f8bb2cf64b946f2567116910eb8359cf4bdee5d4194f0fa"
+P243 = {"error": ""}
+
+
+def _p243_path():
+    return os.path.join(os.path.dirname(STATE_PATH), "ProDOS_2_4_3.po")
+
+
+def fetch_prodos():
+    """Download ProDOS 2.4.3 once into the CoED data folder. -> path or None."""
+    p = _p243_path()
+    if os.path.isfile(p):
+        return p
+    try:
+        import urllib.request
+        req = urllib.request.Request(P243_URL, headers={"User-Agent": "CoED/%s" % C.VERSION})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            data = r.read(400000)
+        if hashlib.sha256(data).hexdigest() != P243_SHA:
+            P243["error"] = "checksum"
+            return None
+        tmp = p + ".tmp"
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, p)
+        P243["error"] = ""
+        C.weblog("ProDOS 2.4.3 downloaded for the Apple II floppy")
+        return p
+    except Exception as e:
+        P243["error"] = str(e)[:120]
+        return None
+
+
+def _donor(fetch=True):
+    """The disk the floppy takes ProDOS from: the official ProDOS 2.4.3
+    that CoED downloads once (the same bytes on every NAS), else a disk
+    of the library that holds ProDOS 2.4."""
+    p = _p243_path()
+    if os.path.isfile(p):
+        return p
+    if fetch and fetch_prodos():
+        return p
     best = None
     for i in _images():
         if os.path.splitext(i.path)[1].lower() not in (".po", ".2mg", ".hdv"):
+            continue
+        if os.path.basename(i.path) == LIB_NAME:
             continue
         info = C._inspect(i.path, i.rel_path())
         if info and info.get("prodos24"):
             k = (info.get("quit"), info["prodos24"])
             if best is None or k > best[0]:
                 best = (k, i.path)
-    return best and best[1]
+    return best[1] if best else None
 
 
 def _file_raw(name, ftype, aux, access=0xC3):
@@ -757,5 +804,5 @@ def loop():
 
 def view(user):
     return {"pin": bool(user and has_pin(user)), "accounts": C.ACCOUNTS.enabled,
-            "donor": bool(_donor()), "file": LIB_NAME, "host": host_guess(),
+            "donor": bool(_donor(fetch=False)), "prodos_error": P243["error"], "file": LIB_NAME, "host": host_guess(),
             "in_library": os.path.exists(os.path.join(C.lib().root, LIB_NAME)) if C.lib() else False}

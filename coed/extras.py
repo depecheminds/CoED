@@ -168,7 +168,7 @@ def convert(path):
 
 
 MACH = {}           # path -> (mtime, size, "gs" | "8" | "8e" | "")
-_PRODOS_VER = re.compile(rb"PRODOS\s+(\d\.\d[\d.]*)")
+_PRODOS_VER = re.compile(rb"(?i)PRODOS\s+(?:8\s+V)?(\d\.\d[\d.]*)")
 
 
 def machine(path):
