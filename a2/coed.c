@@ -932,7 +932,7 @@ int main(void)
     title_screen(W(" Recherche de la carte CoGS...", " Looking for the CoGS card..."));
     s = cogs_find();
     if (!s) {
-        title_screen(W(" Pas de carte CoGS dans ce Apple II.", " No CoGS card in this Apple II."));
+        title_screen(W(" Pas de carte CoGS dans cet Apple II.", " No CoGS card in this Apple II."));
         cgetc();
         text_mode();
         return 0;
