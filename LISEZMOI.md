@@ -468,6 +468,15 @@ Un vrai programme Apple II, **COED.SYSTEM**, pour parcourir CoED depuis la machi
 
 **Sauvegarder les réglages.** Dans la fenêtre **Sauvegarde…** (onglet Disques), **Télécharger les réglages** donne un petit .zip avec ce qui fait votre CoED : comptes, notes et favoris, fiches de jeux, A JOUER, playlists et stations, envies, le choix de sauvegarde, la carte vue, l'état de COED.SYSTEM, les captures et écrans titres, et les réglages ACIM de la bibliothèque. Pas les disques eux-mêmes (la sauvegarde et Hyper Backup s'en chargent). **Restaurer des réglages…** remet un tel fichier (administrateurs seulement) : CoED vérifie d'abord chaque nom dedans, garde les réglages actuels dans `settings-before-restore.zip`, puis redémarre. Quand la sauvegarde automatique est active, elle garde aussi une copie des réglages dans le dossier de sauvegarde à chaque changement.
 
+### 5.25 Le style Moderne, pour travailler (1.20)
+
+L'écran vert du //e et le Finder du IIGS sont amusants, mais après une heure à ranger des disques ils fatiguent, et la police en pixels n'est pas toujours facile à lire. **Moderne** est un troisième style fait pour ça : la police du système de votre ordinateur ou de l'iPhone, un vrai contraste, de l'espace, des fenêtres en cartes nettes, un bleu franc pour l'onglet choisi et le bouton principal. Il est **clair ou sombre comme l'appareil** (il suit le mode sombre de macOS, Windows, iOS ou iPadOS), et il marche sur iPhone et iPad comme les deux autres.
+
+Pour le choisir, cliquez **//e**, **IIGS** ou **Aa** en haut à droite (ou le logo en haut à gauche) : la fenêtre **Apparence** montre les trois avec un petit aperçu. Un clic et c'est appliqué. Le choix est gardé dans le navigateur, donc chaque ordinateur, iPhone ou iPad garde le sien : Moderne sur le Mac où vous travaillez, le Finder du IIGS sur l'iPad à côté de l'Apple II, par exemple. Rien ne change sur la carte ni sur le NAS. Les styles //e (avec son phosphore VERT / AMBRE / BLANC) et IIGS sont toujours là, sans changement.
+
+<img src="docs/screenshots/fr-pro-lib.png" width="49%" alt="Style Moderne, l'onglet Disques"> <img src="docs/screenshots/fr-pro-dark-lib.png" width="49%" alt="Style Moderne, sombre">
+<img src="docs/screenshots/fr-pro-looks.png" width="49%" alt="La fenêtre Apparence"> <img src="docs/screenshots/m-fr-iphone-pro-lib.png" width="24%" alt="Style Moderne sur iPhone">
+
 ---
 
 ## 6. Comptes et rôles
@@ -527,7 +536,7 @@ CoED comprend le proxy : il lit la vraie adresse du visiteur dans `X-Forwarded-F
 
 ## 8. Visite de chaque écran
 
-Chaque écran commence par une courte explication (le bouton `? AIDE` les masque quand vous connaissez le chemin). En haut à droite : **Style 8-bit / STYLE IIGS**, phosphore **VERT / AMBRE / BLANC**, **FR / EN**.
+Chaque écran commence par une courte explication (le bouton `? AIDE` les masque quand vous connaissez le chemin). En haut à droite : **Aa / //e / IIGS** ouvre la fenêtre **Apparence** (Moderne, Apple //e ou IIGS, voir 5.25), phosphore **VERT / AMBRE / BLANC** dans le style //e, **FR / EN**.
 
 | | |
 |:--:|:--:|

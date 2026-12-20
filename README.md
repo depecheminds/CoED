@@ -468,6 +468,15 @@ A real Apple II program, **COED.SYSTEM**, to browse CoED from the machine, no ph
 
 **Back up the settings.** In the **Backup…** window (Disks tab), **Download the settings** gives a small .zip with what makes your CoED yours: accounts, notes and favorites, game sheets, PLAY NEXT, playlists and stations, wishes, the backup choice, the card seen, COED.SYSTEM's state, captures and title screens, and the library's ACIM settings. Not the disks themselves (the backup and Hyper Backup take care of those). **Restore settings…** puts such a file back (admins only): CoED checks every name in it first, keeps the current settings as `settings-before-restore.zip`, then restarts. When the automatic backup is on, it also keeps a copy of the settings in the backup folder each time they change.
 
+### 5.25 The Modern look, for work (1.20)
+
+The //e green screen and the IIGS Finder are fun, but after an hour of sorting disks they get tiring, and the pixel font is not always easy to read. **Modern** is a third look made for that: the system font of your computer or iPhone, real contrast, roomy spacing, windows as clean cards, a clear blue for the selected tab and the main button. It is **light or dark like the device** (it follows the dark mode setting of macOS, Windows, iOS or iPadOS), and it works on the iPhone and the iPad like the other two.
+
+To choose it, click **//e**, **IIGS** or **Aa** at the top right (or the logo at the top left): the **Look** window shows the three with a small preview. Click one and it applies at once. The choice is kept in the browser, so each computer, iPhone or iPad keeps its own: Modern on the Mac you work on, the IIGS Finder on the iPad by the Apple II, for example. Nothing changes on the card or on the NAS. The //e (with its GREEN / AMBER / WHITE phosphor) and the IIGS looks are still there, unchanged.
+
+<img src="docs/screenshots/en-pro-lib.png" width="49%" alt="Modern look, the Disks tab"> <img src="docs/screenshots/en-pro-dark-lib.png" width="49%" alt="Modern look, dark">
+<img src="docs/screenshots/en-pro-looks.png" width="49%" alt="The Look window"> <img src="docs/screenshots/m-en-iphone-pro-lib.png" width="24%" alt="Modern look on an iPhone">
+
 ---
 
 ## 6. Accounts and roles
@@ -527,7 +536,7 @@ CoED understands the proxy: it reads the visitor's real address from `X-Forwarde
 
 ## 8. A tour of every screen
 
-Each screen opens with a short explanation (the `? TIPS` button hides them once you know the way). Top right: **IIGS LOOK / 8-bit look**, **GREEN / AMBER / WHITE** phosphor, **FR / EN**.
+Each screen opens with a short explanation (the `? TIPS` button hides them once you know the way). Top right: **Aa / //e / IIGS** opens the **Look** window (Modern, Apple //e or IIGS, see 5.25), **GREEN / AMBER / WHITE** phosphor in the //e look, **FR / EN**.
 
 | | |
 |:--:|:--:|

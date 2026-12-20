@@ -86,11 +86,35 @@ const ico = (gs, t8) => IC[gs] + `<span class="ico8">${t8}</span>`;
 const iconFor = d => d.kind === "audio" ? ico("note","♪") : d.kind === "picture" ? ico("pic","☼") : d.kind === "other" ? ico("doc","·") : d.blocks > 1600 ? ico("hd","▬") : ico("floppy","◘");
 
 /* ------------------------------------------------------------ chrome: theme, language, tips */
+/* Three looks: "8" = Apple //e green screen, "gs" = IIGS Finder,
+   "pro" = Modern (1.20), plain and readable for long work sessions. */
+const LOOKS = ["pro", "8", "gs"];
 function setTheme(t) {
+  if (!LOOKS.includes(t)) t = "8";
   document.body.classList.toggle("t8", t === "8");
   document.body.classList.toggle("tgs", t === "gs");
+  document.body.classList.toggle("tpro", t === "pro");
   localStorage.coedTheme = t;
+  const dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = t === "pro" ? (dark ? "#1a1d22" : "#ffffff") : t === "gs" ? "#ffffff" : "#000000";
   paintChrome();
+}
+const lookName = t => ({pro: T("Moderne", "Modern"), "8": "Apple //e", gs: "Apple IIGS"})[t];
+async function lookDialog() {
+  const cur = localStorage.coedTheme || "8";
+  const sw = {
+    pro: `<div class="sw spro"><i>CoED · ${T("Disques", "Disks")}</i><i><b>${T("Mes disques", "My disks")}</b><br>Total Replay · 32 Mo</i></div>`,
+    "8": `<div class="sw s8"><i>COED  ${T("DISQUES", "DISKS")}</i><i>]CATALOG<br>TOTAL REPLAY  32M</i></div>`,
+    gs: `<div class="sw sgs"><i>CoED  ${T("Disques", "Disks")}</i><i>Total Replay 32M</i></div>`};
+  const desc = {pro: T("Sobre et lisible, pour travailler. Clair ou sombre selon l'appareil.", "Plain and readable, for work. Light or dark like the device."),
+    "8": T("L'écran vert (ou ambre, ou blanc) de l'Apple //e.", "The green (or amber, or white) Apple //e screen."),
+    gs: T("Le Finder du IIGS, noir et blanc avec un peu de couleur.", "The IIGS Finder, black and white with a touch of color.")};
+  const h = `<div class="looks">${LOOKS.map(k => `<button class="look${k === cur ? " on" : ""}" data-look="${k}">${sw[k]}<div class="ln">${lookName(k)}</div><div class="ld">${desc[k]}</div></button>`).join("")}</div>
+    <p class="mute" style="margin:12px 0 0">${T("Le choix est gardé dans ce navigateur : chaque ordinateur, iPhone ou iPad garde le sien. Le logo en haut à gauche rouvre ce choix.", "The choice is kept in this browser: each computer, iPhone or iPad keeps its own. The logo at the top left opens this choice again.")}</p>`;
+  const p = dialog(T("Apparence", "Look"), h, [{label: T("Fermer", "Close"), primary: true, value: null}]);
+  $$("#dlgB .look").forEach(b => b.onclick = () => { setTheme(b.dataset.look); $$("#dlgB .look").forEach(x => x.classList.toggle("on", x === b)); });
+  await p;
 }
 const PHOS = ["green","amber","white"];
 function setPhos(p) { PHOS.forEach(x => document.body.classList.remove(x)); if (p !== "green") document.body.classList.add(p); localStorage.coedPhos = p; paintChrome(); }
@@ -117,16 +141,16 @@ function paintChrome() {
   $("#ver").style.cursor = can("admin") ? "pointer" : "";
   $("#ver").onclick = () => updateDialog();
   $("#sigver").textContent = v ? " · v" + v : "";
-  const gs = localStorage.coedTheme === "gs";
   paintLogo();
-  $("#logo").title = T("Changer de style", "Switch look");
+  $("#logo").title = T("Changer d'apparence", "Change the look");
   const two = (long, short) => `<span class="long">${long}</span><span class="short">${short}</span>`;
-  $("#themeBtn").innerHTML = gs ? two(T("Style 8-bit", "8-bit look"), "//e") : two(T("STYLE IIGS", "IIGS LOOK"), "IIGS");
-  $("#themeBtn").title = T("Écran vert d'Apple //e ou Finder du IIGS", "Apple //e green screen or IIGS Finder");
+  const look = LOOKS.includes(localStorage.coedTheme) ? localStorage.coedTheme : "8";
+  $("#themeBtn").innerHTML = two(T("Apparence : ", "Look: ") + lookName(look), look === "pro" ? "Aa" : look === "gs" ? "IIGS" : "//e");
+  $("#themeBtn").title = T("Apparence : Moderne, Apple //e ou IIGS", "Look: Modern, Apple //e or IIGS");
   const p = localStorage.coedPhos || "green";
   $("#phosBtn").textContent = {green: T("VERT","GREEN"), amber: T("AMBRE","AMBER"), white: T("BLANC","WHITE")}[p];
   $("#phosBtn").title = T("Couleur du phosphore du moniteur", "Monitor phosphor color");
-  $("#phosBtn").classList.toggle("hidden", gs);
+  $("#phosBtn").classList.toggle("hidden", look !== "8");
   $("#langBtn").textContent = LANG === "fr" ? "EN" : "FR";
   $("#langBtn").title = LANG === "fr" ? "Switch to English" : "Passer en français";
   const tips = localStorage.coedTips !== "0";
@@ -140,8 +164,8 @@ function paintChrome() {
   $("#copyUrl").textContent = T("Copier", "Copy");
   document.title = (S.app || ME.app || "CoED") + " · CoGS";
 }
-$("#themeBtn").onclick = () => setTheme(localStorage.coedTheme === "gs" ? "8" : "gs");
-$("#logo").onclick = () => setTheme(localStorage.coedTheme === "gs" ? "8" : "gs");
+$("#themeBtn").onclick = () => lookDialog();
+$("#logo").onclick = () => lookDialog();
 $("#phosBtn").onclick = () => setPhos(PHOS[(PHOS.indexOf(localStorage.coedPhos || "green") + 1) % 3]);
 $("#langBtn").onclick = () => setLang(LANG === "fr" ? "en" : "fr");
 $("#moreBtn").onclick = e => { e.stopPropagation(); $("#menubar").classList.toggle("open"); };
@@ -1931,14 +1955,14 @@ function showHelp() {
       <dd>${T(`1. Créez des comptes (onglet Comptes) : sans compte, CoED refuse tout accès venant d'Internet. 2. Le plus simple et le plus sûr : <b>Tailscale</b> sur le NAS et chez vos amis (réseau privé chiffré, rien à ouvrir sur la box). 3. Sinon, un <b>proxy inversé HTTPS</b> du NAS (DSM : Portail de connexion > Avancé > Proxy inversé) vers le port 8272, avec un certificat Let's Encrypt. N'ouvrez <b>jamais</b> le port 8271 d'ACIM sur Internet. Le détail est dans le README du projet.`,
            `1. Create accounts (Accounts tab): with no account, CoED refuses every connection from the internet. 2. Simplest and safest: <b>Tailscale</b> on the NAS and at your friends' (encrypted private network, nothing to open on the router). 3. Otherwise, an <b>HTTPS reverse proxy</b> on the NAS (DSM: Login Portal > Advanced > Reverse Proxy) to port 8272, with a Let's Encrypt certificate. <b>Never</b> open ACIM's port 8271 to the internet. Details are in the project README.`)}</dd>
       <dt>${T("Styles", "Looks")}</dt>
-      <dd>${T("En haut à droite : <b>STYLE IIGS</b> passe au Finder du IIGS, <b>Style 8-bit</b> revient à l'écran vert de l'Apple //e ; VERT / AMBRE / BLANC change le phosphore ; FR / EN change la langue ; ? AIDE masque ces explications.", "Top right: <b>IIGS LOOK</b> switches to the IIGS Finder, <b>8-bit look</b> back to the Apple //e green screen; GREEN / AMBER / WHITE changes the phosphor; FR / EN switches language; ? TIPS hides these explanations.")}</dd>
+      <dd>${T("En haut à droite : <b>Aa</b>, <b>//e</b> ou <b>IIGS</b> (ou le logo) ouvre le choix d'apparence : <b>Moderne</b> (sobre et lisible, clair ou sombre selon l'appareil), l'écran vert de l'<b>Apple //e</b> ou le Finder du <b>IIGS</b> ; VERT / AMBRE / BLANC change le phosphore du //e ; FR / EN change la langue ; ? AIDE masque ces explications.", "Top right: <b>Aa</b>, <b>//e</b> or <b>IIGS</b> (or the logo) opens the look picker: <b>Modern</b> (plain and readable, light or dark like the device), the <b>Apple //e</b> green screen or the <b>IIGS</b> Finder; GREEN / AMBER / WHITE changes the //e phosphor; FR / EN switches language; ? TIPS hides these explanations.")}</dd>
     </dl>
   </div>`);
 }
 
 /* ------------------------------------------------------------ boot */
 function splash() {
-  if (sessionStorage.coedSplash || localStorage.coedTheme === "gs") return;
+  if (sessionStorage.coedSplash || (localStorage.coedTheme || "8") !== "8") return;
   sessionStorage.coedSplash = 1;
   const s = $("#splash"); s.style.display = "block";
   const lines = ["", "            APPLE ][  +  CoGS", "", "  SLOT CHECK ... $A2 FOUND", "  ACIM IMAGE MANAGER ... OK", "  LOADING " + (ME.app || "CoED").toUpperCase() + " ...", "", "]RUN COED"];
