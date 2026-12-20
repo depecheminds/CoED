@@ -436,8 +436,13 @@ function paintMosaic(it, t) {
 const WHY = {
   prodos: () => T("ProDOS rangé en ordre DOS : CoED le convertit tout seul en .po dans quelques secondes", "ProDOS stored in DOS order: CoED turns it into a .po by itself within seconds"),
   dos33: () => T("disquette DOS 3.3 : la carte est un lecteur de blocs ProDOS, DOS 3.3 ne peut pas démarrer dessus", "DOS 3.3 floppy: the card is a ProDOS block drive, DOS 3.3 cannot boot from it"),
-  nib: () => T("image « nibble » : la piste brute pour les émulateurs, pas des blocs", "nibble image: the raw track for emulators, not blocks"),
-  woz: () => T("image WOZ (copie au flux magnétique, souvent protégée) : pas des blocs", "WOZ image (flux-level copy, often copy-protected): not blocks"),
+  nib: () => T("image « nibble » : CoED essaie de la lire secteur par secteur pour en faire un .po, dans quelques secondes", "nibble image: CoED tries to read it sector by sector into a .po, within seconds"),
+  woz: () => T("image WOZ : CoED essaie de la lire secteur par secteur pour en faire un .po, dans quelques secondes", "WOZ image: CoED tries to read it sector by sector into a .po, within seconds"),
+  bits_protected: () => T("disquette protégée contre la copie (ou abîmée) : des secteurs ne se lisent pas, la carte ne pourra pas la lancer", "copy-protected (or damaged) floppy: some sectors cannot be read, the card will not run it"),
+  bits_dos33: () => T("disquette DOS 3.3 lue sans erreur, mais la carte ne démarre pas DOS 3.3", "DOS 3.3 floppy, read without error, but the card does not start DOS 3.3"),
+  bits_d13: () => T("DOS 3.2 (13 secteurs) : trop ancien pour la carte", "DOS 3.2 (13 sectors): too old for the card"),
+  bits_notprodos: () => T("lue sans erreur, mais pas un disque ProDOS (format maison d'un jeu ?)", "read without error, but not a ProDOS disk (a game's own format?)"),
+  bits_bad: () => T("fichier que CoED n'a pas pu lire", "file CoED could not read"),
   shrinkit: () => T("archive ShrinkIt : CoED la décompresse toute seule en .po dans quelques secondes", "ShrinkIt archive: CoED unpacks it into a .po by itself within seconds"),
   shrinkit_bad: () => T("archive que CoED n'a pas pu ouvrir : essayez CiderPress II", "archive CoED could not open: try CiderPress II"),
   d13: () => T("DOS 3.2 (13 secteurs) : trop ancien pour la carte", "DOS 3.2 (13 sectors): too old for the card"),
@@ -445,13 +450,15 @@ const WHY = {
 };
 const WHYMORE = {
   dos33: () => T("Pour l'utiliser : ouvrez-la avec CiderPress II, copiez ses fichiers sur un disque ProDOS (créez-en un ici), puis déposez ce .po.", "To use it: open it in CiderPress II, copy its files to a ProDOS disk (make one here), then drop that .po."),
-  nib: () => T("CiderPress II sait la convertir en .po si c'est un disque ProDOS.", "CiderPress II can turn it into a .po if it is a ProDOS disk."),
-  woz: () => T("Si c'est un disque ProDOS non protégé, CiderPress II peut en sortir un .po. Les jeux protégés ne marcheront pas depuis la carte.", "If it is an unprotected ProDOS disk, CiderPress II can save a .po from it. Copy-protected games will not run from the card."),
+  bits_protected: () => T("▶ Essayer peut souvent la lancer quand même. Cherchez une version « cracked » sur Asimov pour la carte.", "▶ Try can often run it anyway. Look for a “cracked” version on Asimov for the card."),
+  bits_dos33: () => T("Pour l'utiliser : ouvrez-la avec CiderPress II, copiez ses fichiers sur un disque ProDOS (créez-en un ici), puis déposez ce .po.", "To use it: open it in CiderPress II, copy its files to a ProDOS disk (make one here), then drop that .po."),
+  bits_notprodos: () => T("▶ Essayer peut la lancer.", "▶ Try can run it."),
 };
 function whyText(x) {
   if (x.code && WHY[x.code]) return WHY[x.code]() + (x.detail ? ` (${x.detail})` : "");
   const e = (x.file.split(".").pop() || "").toLowerCase();
-  if (["dsk","do","woz","nib"].includes(e)) return T("DOS 3.3 / nibble : la carte ne monte que l'ordre ProDOS", "DOS 3.3 / nibble: the card mounts ProDOS order only");
+  if (["dsk","do"].includes(e)) return T("DOS 3.3 : la carte ne monte que l'ordre ProDOS", "DOS 3.3: the card mounts ProDOS order only");
+  if (["woz","nib"].includes(e)) return T("image de piste brute : CoED essaie d'en faire un .po", "raw track image: CoED tries to turn it into a .po");
   if (["mp3","m4a","wav","aif","aiff","flac","ogg"].includes(e)) return T("son en attente de conversion (ou échec)", "sound waiting for conversion (or failed)");
   if (["jpg","jpeg","png","gif","webp","bmp"].includes(e)) return T("image en attente de conversion (ou échec)", "picture waiting for conversion (or failed)");
   if (["po","hdv","2mg"].includes(e)) return T("image disque illisible", "unreadable disk image");
@@ -620,8 +627,6 @@ function putFile(url, file, onp) {
 async function uploadFiles(files, folder, to) {
   if (!files.length) return;
   if (!to) {
-    const bad = files.filter(f => /\.(dsk|do|woz|nib)$/i.test(f.name));
-    if (bad.length && !await confirmBox(T("Format non servi", "Format not served"), T(`<p>${bad.map(f => esc(f.name)).join(", ")} : la carte ne monte que des images en ordre ProDOS (.po, .2mg, .hdv). Ces fichiers seront copiés mais ignorés. CiderPress II sait les convertir.</p>`, `<p>${bad.map(f => esc(f.name)).join(", ")}: the card mounts ProDOS-order images only (.po, .2mg, .hdv). These files will be copied but skipped. CiderPress II can convert them.</p>`), T("Copier quand même", "Copy anyway"))) return;
     const big = files.filter(f => /\.(po|hdv|2mg)$/i.test(f.name) && f.size > 33554432 + 64);
     if (big.length) await alertBox(T("Trop gros", "Too big"), T(`<p>${big.map(f => esc(f.name)).join(", ")} dépasse 32 Mo, la limite d'un volume ProDOS.</p>`, `<p>${big.map(f => esc(f.name)).join(", ")} is over 32 MB, the ProDOS volume limit.</p>`));
   }
@@ -664,17 +669,91 @@ async function catalog(rel, dir) {
     const lock = (e.access & 0x02) ? " " : "*";
     const nm = e.dir ? `<a href="#" data-d="${esc(e.name)}">${esc(pad(e.name, 15))}</a>` : `<a href="#" data-f="${esc(e.name)}" title="${T("Extraire", "Extract")}">${esc(pad(e.name, 15))}</a>`;
     const sub = (e.type === 0x06 || e.type === 0x04 || e.type === 0xFC ? "A=$" : "$") + e.aux.toString(16).toUpperCase().padStart(4, "0");
-    h += `${lock}${nm} ${pad(e.type_name, 5)}${padl(e.blocks, 7)}  ${pad(e.modified || "<NO DATE>", 17)}${padl(e.dir ? "" : e.eof, 9)} ${e.dir ? "" : sub}\n`;
+    const del = can("user") ? ` <a href="#" class="mute" data-x="${esc(e.name)}" title="${T("Supprimer du disque", "Delete from the disk")}">✕</a>` : "";
+    h += `${lock}${nm} ${pad(e.type_name, 5)}${padl(e.blocks, 7)}  ${pad(e.modified || "<NO DATE>", 17)}${padl(e.dir ? "" : e.eof, 9)} ${pad(e.dir ? "" : sub, 7)}${del}\n`;
   });
   if (!c.entries.length) h += T(" (vide)\n", " (empty)\n");
   h += `\nBLOCKS FREE:${padl(c.free, 6)}   BLOCKS USED:${padl(c.total - c.free, 6)}   TOTAL BLOCKS:${padl(c.total, 6)}</div>` +
-    tip("Comme <b>CATALOG</b> sous ProDOS. Cliquez un dossier pour y entrer, un fichier pour le télécharger. Le nom téléchargé garde le type ProDOS (<code>#TTAAAA</code>) que CiderPress II sait relire. Un <code>*</code> devant le nom : fichier verrouillé.",
-        "Like <b>CATALOG</b> in ProDOS. Click a folder to open it, a file to download it. The downloaded name keeps the ProDOS type (<code>#TTAAAA</code>) that CiderPress II reads back. A <code>*</code> before a name: locked file.");
-  const p = dialog("] CATALOG", h, [{label:T("Fermer","Close"), primary:true, value:null}]);
+    tip("Comme <b>CATALOG</b> sous ProDOS. Cliquez un dossier pour y entrer, un fichier pour le lire : programme BASIC listé, texte, image haute résolution ou Super Hi-Res affichée, sinon son contenu en hexadécimal, avec un bouton pour le télécharger. Le nom téléchargé garde le type ProDOS (<code>#TTAAAA</code>) que CiderPress II sait relire. Un <code>*</code> devant le nom : fichier verrouillé.",
+        "Like <b>CATALOG</b> in ProDOS. Click a folder to open it, a file to read it: a BASIC program listed, text, a hi-res or Super Hi-Res picture shown, or else its contents in hex, with a button to download it. The downloaded name keeps the ProDOS type (<code>#TTAAAA</code>) that CiderPress II reads back. A <code>*</code> before a name: locked file.");
+  h += tip("<b>Changer le disque</b> : <b>Ajouter un fichier</b> le copie dans ce dossier du disque (un .txt devient un TXT ProDOS, une photo .jpg / .png une image Super Hi-Res, un nom à la CiderPress <code>NOM#TTAAAA</code> garde son type), <b>Nouveau dossier</b> en crée un, ✕ supprime un fichier ou un dossier vide. CoED garde d'abord une version du disque (Fiche, Versions) et refuse tant que la carte s'en sert. Les Utilisateurs ne changent que les disques de leur dossier perso. <b>Vérifier</b> contrôle la santé du volume.",
+      "<b>Change the disk</b>: <b>Add a file</b> copies it into this folder of the disk (a .txt becomes a ProDOS TXT, a .jpg / .png photo a Super Hi-Res picture, a CiderPress-style <code>NAME#TTAAAA</code> keeps its type), <b>New folder</b> makes one, ✕ deletes a file or an empty folder. CoED keeps a version of the disk first (Card, Versions) and refuses while the card uses it. Users only change the disks in their personal folder. <b>Check</b> tests the volume's health.");
+  const p = dialog("] CATALOG", h, [{label: T("Vérifier", "Check"), value: "check"}, ...(can("user") ? [{label: T("Ajouter un fichier…", "Add a file…"), value: "add"}, {label: T("Nouveau dossier…", "New folder…"), value: "mkdir"}] : []), {label:T("Fermer","Close"), primary:true, value:null}]);
+  $$("#dlgB [data-x]").forEach(a => a.onclick = async e => {
+    e.preventDefault(); closeDialog(null);
+    const path = (dir ? dir + "/" : "") + a.dataset.x;
+    if (await confirmBox(T("Supprimer du disque ?", "Delete from the disk?"), T(`<p>« ${esc(path)} » sera effacé du disque. Une version du disque d'avant est gardée (Fiche, Versions).</p>`, `<p>“${esc(path)}” will be erased from the disk. A version of the disk from before is kept (Card, Versions).</p>`), T("Supprimer", "Delete"))) {
+      try { await act("disk/delete", {rel, path}, T("Supprimé.", "Deleted.")); } catch (err) {}
+    }
+    catalog(rel, dir);
+  });
+  p.then(async v => {
+    if (v === "check") return checkDisk(rel, dir);
+    if (v === "mkdir") {
+      const name = await dialog(T("Nouveau dossier sur le disque", "New folder on the disk"), `<p>${T("Nom ProDOS : 15 caractères, une lettre d'abord, puis lettres, chiffres, points.", "ProDOS name: 15 characters, a letter first, then letters, digits, dots.")}</p><input type="text" id="pIn" maxlength="15">`, [{label: T("Annuler", "Cancel"), value: null}, {label: T("Créer", "Make"), primary: true, collect: () => $("#pIn").value.trim()}]);
+      if (name) { try { await act("disk/mkdir", {rel, dir, name}, T("Dossier créé.", "Folder made.")); } catch (err) {} }
+      return catalog(rel, dir);
+    }
+    if (v === "add") {
+      const f = $("#filePick"); f.value = "";
+      f.onchange = async () => {
+        for (const file of Array.from(f.files)) {
+          try { const r = await putFile("/api/upload?to=disk&rel=" + encodeURIComponent(rel) + "&dir=" + encodeURIComponent(dir) + "&name=" + encodeURIComponent(file.name), file, () => {}); toast(T(`Ajouté : ${r.name}`, `Added: ${r.name}`)); }
+          catch (err) { toast(file.name + " : " + err.message); }
+        }
+        catalog(rel, dir);
+      };
+      f.click();
+    }
+  });
   $$("#dlgB [data-d]").forEach(a => a.onclick = e => { e.preventDefault(); closeDialog(null); catalog(rel, (dir ? dir + "/" : "") + a.dataset.d); });
   $$("#dlgB [data-up]").forEach(a => a.onclick = e => { e.preventDefault(); closeDialog(null); catalog(rel, dir.split("/").slice(0, -1).join("/")); });
-  $$("#dlgB [data-f]").forEach(a => a.onclick = e => { e.preventDefault(); location.href = "/api/extract?rel=" + encodeURIComponent(rel) + "&file=" + encodeURIComponent((dir ? dir + "/" : "") + a.dataset.f); });
+  $$("#dlgB [data-f]").forEach(a => a.onclick = e => { e.preventDefault(); closeDialog(null); viewFile(rel, dir, a.dataset.f); });
   return p;
+}
+const DCHK = (x) => ({
+  range: T(`${esc(x.path)} : pointe vers le bloc ${x.n}, au-delà de la fin du volume`, `${esc(x.path)}: points to block ${x.n}, past the end of the volume`),
+  twice: T(`${esc(x.path)} et ${esc(x.other)} se partagent le bloc ${x.n}`, `${esc(x.path)} and ${esc(x.other)} share block ${x.n}`),
+  chain: T(`${esc(x.path)} : chaîne du dossier abîmée au bloc ${x.n}`, `${esc(x.path)}: directory chain broken at block ${x.n}`),
+  header: T(`${esc(x.path)} : en-tête de dossier illisible (bloc ${x.n})`, `${esc(x.path)}: unreadable directory header (block ${x.n})`),
+  dirloop: T(`${esc(x.path)} : dossier en boucle ou hors du volume`, `${esc(x.path)}: directory loops or lies outside the volume`),
+  storage: T(`${esc(x.path)} : type de stockage inconnu (${x.n})`, `${esc(x.path)}: unknown storage type (${x.n})`),
+  used: T(`${esc(x.path)} : compte ${x.n} blocs au lieu de ${x.want}`, `${esc(x.path)}: counts ${x.n} blocks instead of ${x.want}`),
+  count: T(`${esc(x.path)} : annonce ${x.n} fichier(s), en contient ${x.want}`, `${esc(x.path)}: says ${x.n} file(s), holds ${x.want}`),
+  parent: T(`${esc(x.path)} : lien vers le dossier parent faux`, `${esc(x.path)}: wrong link to its parent folder`),
+  unmarked: T(`<b>${x.n} bloc(s) utilisés mais marqués libres</b> : ProDOS pourrait écrire par-dessus`, `<b>${x.n} block(s) in use but marked free</b>: ProDOS could write over them`),
+  lost: T(`${x.n} bloc(s) marqués occupés que rien n'utilise (place perdue)`, `${x.n} block(s) marked used that nothing owns (lost space)`),
+}[x.code] || esc(x.code));
+async function checkDisk(rel, dir) {
+  let r;
+  try { r = await act("disk/check", {rel}); } catch (e) { return; }
+  const list = (a) => a.length ? `<ul>${a.map(x => `<li>${DCHK(x)}</li>`).join("")}</ul>` : "";
+  const head = `<p>/${esc(r.volume)} · ${r.files} ${T("fichier(s)", "file(s)")} · ${r.dirs} ${T("dossier(s)", "folder(s)")} · ${r.free} / ${r.total} ${T("blocs libres", "blocks free")}</p>`;
+  const body = r.healthy ? `<p><b>${T("Disque en bonne santé.", "Disk in good health.")}</b></p>` :
+    (r.nproblems ? `<p class="warnc"><b>${T("Problèmes graves, non réparés (deviner perdrait des données) :", "Serious problems, not repaired (guessing would lose data):")}</b></p>${list(r.problems)}<p>${T("Copiez d'abord les fichiers qui comptent (Catalog, Télécharger), ou ouvrez le disque dans CiderPress II.", "Copy the files that matter first (Catalog, Download), or open the disk in CiderPress II.")}</p>` : "") +
+    (r.nfixes ? `<p><b>${T("Réparable sans risque :", "Safe to repair:")}</b></p>${list(r.fixes)}` : "");
+  const btns = [{label: T("Retour au catalogue", "Back to the catalog"), value: "back"}, {label: T("Fermer", "Close"), primary: !r.repairable, value: null}];
+  if (r.repairable && can("user")) btns.push({label: T("Réparer", "Repair"), primary: true, value: "fix"});
+  const v = await dialog(T("Vérifier le disque", "Check the disk"), head + body, btns);
+  if (v === "back") return catalog(rel, dir);
+  if (v === "fix") {
+    try { const x = await act("disk/repair", {rel}, T("Disque réparé. Une version d'avant est gardée.", "Disk repaired. A version from before is kept.")); if (!x.after.healthy) checkDisk(rel, dir); } catch (e) {}
+  }
+}
+async function viewFile(rel, dir, name) {
+  const file = (dir ? dir + "/" : "") + name, qs = "?rel=" + encodeURIComponent(rel) + "&file=" + encodeURIComponent(file);
+  let v;
+  try { v = await api("/api/view" + qs); } catch (e) { return alertBox(name, esc(e.message)); }
+  const head = `<p class="mute">${esc(v.type)} · $${v.aux.toString(16).toUpperCase().padStart(4, "0")} · ${v.eof} ${T("octets", "bytes")} · ${{basic: "Applesoft BASIC", text: T("texte", "text"), hgr: T("image haute résolution", "hi-res picture"), shr: T("image Super Hi-Res", "Super Hi-Res picture"), hex: T("contenu brut (hexadécimal)", "raw contents (hex)")}[v.kind] || ""}</p>`;
+  const body = v.kind === "hgr" || v.kind === "shr" ? `<canvas id="vwC" style="width:100%;max-width:640px;image-rendering:pixelated"></canvas>`
+    : `<div style="white-space:pre;overflow:auto;max-height:60vh">${esc(v.text || "")}</div>`;
+  const p = dialog(name, head + body, [{label: T("Télécharger", "Download"), value: "dl"}, {label: T("Retour au catalogue", "Back to the catalog"), value: "back"}, {label: T("Fermer", "Close"), primary: true, value: null}]);
+  if (v.kind === "hgr" || v.kind === "shr") {
+    fetch("/api/view/raw" + qs).then(r => r.arrayBuffer()).then(b => { const cv = $("#vwC"); if (cv) v.kind === "shr" ? drawSHR(cv, b, 32256) : drawHGR(cv, b); });
+  }
+  const r = await p;
+  if (r === "dl") location.href = "/api/extract" + qs;
+  else if (r === "back") catalog(rel, dir);
 }
 
 /* -------- audio & pictures */
@@ -978,7 +1057,7 @@ const ATIP = () => ({all: tip(`Une recherche dans <b>toutes les listes à la foi
              `The <b>Apple II Documentation Project</b> (mirrors.apple2.org.za mirror) gathers manuals, books, schematics and card notes. It publishes the list of all its files (index.txt): CoED reads it in a single request, every week. <b>Open</b> reads the document in the browser, from the mirror. Manuals whose name holds one of your games' names also show in its card.`)}[ASRC] || "");
 const AFIT = () => ({ok: ["✓", T("La carte la monte telle quelle", "The card mounts it as is")],
                      maybe: ["~", T("Utilisable si c'est du ProDOS : CoED convertit le .dsk / .do, ouvre le .zip / .gz et les archives ShrinkIt (.shk, .sdk, .bxy)", "Usable if it holds ProDOS: CoED converts the .dsk / .do, unpacks the .zip / .gz and ShrinkIt archives (.shk, .sdk, .bxy)")],
-                     no: ["✗", T("Pas pour la carte (.nib, .woz…) : ▶ Essayer ou CiderPress II", "Not for the card (.nib, .woz…): ▶ Try or CiderPress II")],
+                     no: ["✗", T("Pas pour la carte (.bny, .dc…) : ▶ Essayer ou CiderPress II", "Not for the card (.bny, .dc…): ▶ Try or CiderPress II")],
                      doc: ["📖", T("Document : s'ouvre dans le navigateur", "Document: opens in the browser")]});
 async function showAsimov() {
   if (!LIB) await loadLib();
@@ -994,8 +1073,8 @@ async function showAsimov() {
     ${ASRC === "bdx" ? tip(`<b>Brutal Deluxe</b> (brutaldeluxe.fr) conserve trois grandes collections : <b>IIGS</b> (les collections GS), <b>France</b> (≈ 150 éditeurs français, un dossier chacun) et <b>Underground</b> (≈ 100 groupes de crackers et de démos). Même principe qu'Asimov : CoED parcourt les dossiers en douceur (requêtes sortantes seulement, rien n'est ouvert sur le NAS), garde la liste et la rafraîchit chaque semaine. Le menu des dossiers filtre par collection, ou par éditeur / groupe.`,
           `<b>Brutal Deluxe</b> (brutaldeluxe.fr) keeps three big collections: <b>IIGS</b> (the GS collections), <b>France</b> (≈ 150 French publishers, one folder each) and <b>Underground</b> (≈ 100 crack and demo groups). Same idea as Asimov: CoED walks the folders gently (outbound requests only, nothing on the NAS is opened), keeps the list and refreshes it weekly. The folder menu filters by collection, or by publisher / group.`) : ""}
     <div ${ASRC !== "asi" ? 'style="display:none"' : ""}>
-    ${tip(`<b>Asimov</b> (ftp.apple.asimov.net, miroir mirrors.apple2.org.za) garde des dizaines de milliers d'images disque Apple II. Il n'a pas de catalogue : CoED parcourt ses dossiers une fois (≈ 20 à 40 minutes, sans le surcharger), garde la liste sur le NAS (quelques Mo, pas les disques) et la rafraîchit chaque semaine. Cherchez, filtrez, puis <b>Importer</b> : le NAS télécharge le fichier dans le dossier choisi, comme « Depuis le web ». Colonne <b>Carte</b> : ✓ la carte le monte tel quel (.po, .2mg, .hdv) ; ~ utilisable si c'est du ProDOS (CoED convertit les .dsk / .do, ouvre les .zip et les archives ShrinkIt .shk / .sdk / .bxy) ; ✗ pas pour la carte (.nib, .woz), mais ▶ Essayer peut souvent le lancer.`,
-          `<b>Asimov</b> (ftp.apple.asimov.net, mirror mirrors.apple2.org.za) holds tens of thousands of Apple II disk images. It has no catalog: CoED walks its folders once (≈ 20 to 40 minutes, gently), keeps the list on the NAS (a few MB, not the disks) and refreshes it every week. Search, filter, then <b>Import</b>: the NAS downloads the file into the folder you pick, like “From the web”. <b>Card</b> column: ✓ the card mounts it as is (.po, .2mg, .hdv); ~ usable if it holds ProDOS (CoED converts .dsk / .do, unpacks .zip and ShrinkIt .shk / .sdk / .bxy archives); ✗ not for the card (.nib, .woz), though ▶ Try can often run it.`)}</div>
+    ${tip(`<b>Asimov</b> (ftp.apple.asimov.net, miroir mirrors.apple2.org.za) garde des dizaines de milliers d'images disque Apple II. Il n'a pas de catalogue : CoED parcourt ses dossiers une fois (≈ 20 à 40 minutes, sans le surcharger), garde la liste sur le NAS (quelques Mo, pas les disques) et la rafraîchit chaque semaine. Cherchez, filtrez, puis <b>Importer</b> : le NAS télécharge le fichier dans le dossier choisi, comme « Depuis le web ». Colonne <b>Carte</b> : ✓ la carte le monte tel quel (.po, .2mg, .hdv) ; ~ utilisable si c'est du ProDOS (CoED convertit les .dsk / .do, ouvre les .zip et les archives ShrinkIt .shk / .sdk / .bxy, lit les .woz / .nib non protégés) ; ✗ pas pour la carte (.bny, .dc…), mais ▶ Essayer peut souvent le lancer.`,
+          `<b>Asimov</b> (ftp.apple.asimov.net, mirror mirrors.apple2.org.za) holds tens of thousands of Apple II disk images. It has no catalog: CoED walks its folders once (≈ 20 to 40 minutes, gently), keeps the list on the NAS (a few MB, not the disks) and refreshes it every week. Search, filter, then <b>Import</b>: the NAS downloads the file into the folder you pick, like “From the web”. <b>Card</b> column: ✓ the card mounts it as is (.po, .2mg, .hdv); ~ usable if it holds ProDOS (CoED converts .dsk / .do, unpacks .zip and ShrinkIt .shk / .sdk / .bxy archives, reads unprotected .woz / .nib); ✗ not for the card (.bny, .dc…), though ▶ Try can often run it.`)}</div>
     <div id="asiSum"></div>
     <div class="toolbar">
       <input type="text" id="aQ" placeholder="${T("Rechercher (ex. : lode runner)", "Search (e.g. lode runner)")}" value="${esc(AQ)}" style="width:220px">
@@ -1568,6 +1647,7 @@ async function paintA2() {
 }
 function showCard() {
   $("#main").innerHTML = win("w-guide", T("Premier démarrage de la carte CoGS", "First start of the CoGS card"), `<div class="help" id="guide">${guideHtml()}</div>`) +
+    win("w-checks", T("Vérification avec la vraie carte", "Check with the real card"), `<div class="help"><div id="checks">${T("Chargement…", "Loading…")}</div></div>`) +
     win("w-a2", T("CoED sur l'Apple II", "CoED on the Apple II"), `<div class="help" id="a2Box">${a2Html(null)}</div>`) +
     win("w-act", T("Activité en direct", "Live activity"), `<div class="help"><div id="act">${T("Chargement…", "Loading…")}</div>
     ${tip(`Ce que la carte demande au NAS, seconde par seconde : chaque lecture de blocs (la carte en prend 16 Ko d'un coup) et chaque écriture. <b>Réponse du NAS</b> : le temps que met le NAS à lire le disque et à envoyer les blocs. <b>Rythme de la carte</b> : l'écart habituel entre deux demandes de la carte pendant un chargement. Si le NAS répond vite mais que la carte demande lentement, le frein est plutôt du côté de son Wi-Fi (2,4 GHz, distance, murs ; un câble Ethernet aide) ou de l'Apple II lui-même. Si le NAS met plus de 2 secondes, c'est lui : souvent ses disques qui se réveillent. CoED ne voit que le côté NAS : il ne mesure pas le signal Wi-Fi de la carte.`,
@@ -1599,7 +1679,7 @@ function showCard() {
   paintNow();
   bindGuide();
   paintA2();
-  paintActivity();
+  paintActivity(); paintChecks();
   clearInterval(ACT_T);
   ACT_T = setInterval(() => { if (TAB !== "card" || !$("#act")) return clearInterval(ACT_T); paintActivity(); }, 1500);
   clearInterval(GUIDE_T);
@@ -1608,8 +1688,36 @@ function showCard() {
     if (dlgResolve) return;
     try { S = await api("/api/status"); } catch (e) { return; }
     const open = $$("#guide details[open]").map(d => d.dataset.s);
-    $("#guide").innerHTML = guideHtml(open); bindGuide(); paintUpdates();
+    $("#guide").innerHTML = guideHtml(open); bindGuide(); paintUpdates(); paintChecks();
   }, 5000);
+}
+
+/* ============================================================ CARD CHECKS */
+const CHECKS = () => ({
+  seen: [T("La carte parle au NAS", "The card talks to the NAS"), T(`${kbd("7")} Image/Audio Source, ${kbd("S")}, choisir ce NAS.`, `${kbd("7")} Image/Audio Source, ${kbd("S")}, pick this NAS.`)],
+  hub: [T("Catégories des disques", "Disk categories"), T(`${kbd("3")} Browse Disks, puis ${kbd("Y")} : vos dossiers marqués ][.`, `${kbd("3")} Browse Disks, then ${kbd("Y")}: your folders marked ][.`)],
+  boot: [T("Lecture d'un disque", "A disk read"), T(`Dans Y, ${kbd("Return")} sur un disque : la carte démarre dessus.`, `In Y, ${kbd("Return")} on a disk: the card boots it.`)],
+  write: [T("Écriture sur un disque", "A write to a disk"), T("Sauvegardez une partie, ou copiez un fichier sur un disque depuis le Finder du IIGS (le partage doit être en écriture).", "Save a game, or copy a file onto a disk from the IIGS Finder (the share must be writable).")],
+  next: [T("La catégorie « > A JOUER »", "The “> A JOUER” category"), T("Ajoutez un disque à « À jouer » depuis la console, puis Browse Disks, Y, « > A JOUER » (la carte relit les catégories quand on rechoisit la source, touche 7).", "Add a disk to “Play next” from the console, then Browse Disks, Y, “> A JOUER” (the card reads the categories again when you pick the source again, key 7).")],
+  audio_hub: [T("Catégories des sons", "Sound categories"), T("IIGS : CoGS Config, Browse Audio, Y.", "IIGS: CoGS Config, Browse Audio, Y.")],
+  playlist: [T("Une playlist « PL … »", "A “PL …” playlist"), T("Créez une playlist dans l'onglet Sons, puis Browse Audio, Y, « PL … ».", "Make a playlist in the Sound tab, then Browse Audio, Y, “PL …”.")],
+  audio: [T("Un morceau joué", "A track played"), T("Browse Audio, un morceau, Return.", "Browse Audio, a track, Return.")],
+  stations: [T("Les radios de CoED", "CoED's stations"), T("Enregistrez une radio dans l'onglet Sons, puis Browse Audio, R.", "Save a station in the Sound tab, then Browse Audio, R.")],
+  pictures: [T("Une image affichée", "A picture shown"), T("IIGS : Browse Pictures, Y, une image, Return.", "IIGS: Browse Pictures, Y, a picture, Return.")],
+  local: [T("Le CoGS Catalog Local", "The CoGS Catalog Local"), T(`Browse Disks, ${kbd("C")} (la source C doit pointer sur ce NAS).`, `Browse Disks, ${kbd("C")} (source C must point at this NAS).`)],
+  files: [T("Le dossier files", "The files folder"), T("Un programme qui lit le dossier files du partage (RetroWrite II, CoGS Web…).", "A program that reads the share's files folder (RetroWrite II, CoGS Web…).")],
+  a2: [T("COED.SYSTEM sur l'Apple II", "COED.SYSTEM on the Apple II"), T("Démarrez la disquette « CoED Apple II » et parcourez la bibliothèque.", "Boot the “CoED Apple II” floppy and browse the library.")],
+});
+async function paintChecks() {
+  const el = $("#checks"); if (!el) return;
+  let V; try { V = await api("/api/checks"); } catch (e) { return; }
+  if (!$("#checks")) return;
+  const L = CHECKS();
+  el.innerHTML = `<p>${V.done === V.total ? `<b>${T("Tout a été vu au moins une fois avec la vraie carte.", "Everything has been seen at least once with the real card.")}</b>` : T(`<b>${V.done} / ${V.total}</b> fonctions déjà utilisées par une vraie carte. Elles se cochent toutes seules : il suffit de se servir de la carte.`, `<b>${V.done} / ${V.total}</b> features already used by a real card. They tick themselves: just use the card.`)}</p>
+    <table class="list">${V.items.map(x => { const l = L[x.key] || [x.key, ""]; return `<tr><td class="nowrap">${x.done ? "✓" : "○"}</td><td><b>${l[0]}</b>${x.done ? ` <span class="mute">· ${T("la première fois le", "first on")} ${dt(x.first)}, ${x.n}×</span>` : `<br><span class="mute">${l[1]}</span>`}</td></tr>`; }).join("")}</table>
+    ${tip("Seules les demandes d'une vraie carte comptent (elles se présentent comme « CoGS/… ») : ouvrir la console ou l'émulateur ne coche rien. Si une ligne reste vide alors que vous l'avez essayée, c'est un bug : notez l'heure, l'onglet Journal montre ce que la carte a demandé.", "Only requests from a real card count (they introduce themselves as “CoGS/…”): opening the console or the emulator ticks nothing. If a line stays empty after you tried it, that is a bug: note the time, the Log tab shows what the card asked for.")}
+    <p><button class="btn needs-admin" id="chkReset">${T("Tout décocher", "Clear all")}</button></p>`;
+  $("#chkReset").onclick = async () => { if (await confirmBox(T("Tout décocher ?", "Clear all?"), T("<p>Les coches repartent de zéro, pour refaire le tour après une mise à jour.</p>", "<p>The ticks start over, to go round again after an update.</p>"), T("Décocher", "Clear"))) { await act("checks/reset", {}); paintChecks(); } };
 }
 
 /* ============================================================ LIVE ACTIVITY */
@@ -1727,7 +1835,10 @@ async function backupDialog() {
       <label>${T("Quoi", "What")}</label><select id="bkSc"><option value="written" ${B.scope !== "all" ? "selected" : ""}>${T("Les disques modifiés par la carte", "The disks the card changed")}</option><option value="all" ${B.scope === "all" ? "selected" : ""}>${T("Toute la bibliothèque (disques)", "The whole library (disks)")}</option></select>
       <label>${T("Dossier", "Folder")}</label><select id="bkDir">${(B.choices || []).map(d => `<option ${d === B.dir ? "selected" : ""}>${esc(d)}</option>`).join("")}</select>
     </div>
-    <p class="mute" id="bkSt"></p>`,
+    <p class="mute" id="bkSt"></p>
+    <p><b>${T("Les réglages de CoED", "CoED's own settings")}</b> : ${T("comptes, fiches, notes, favoris, fiches de jeu, playlists, radios, « À jouer », mur, catégories de la bibliothèque, écrans titres. Chaque passage de la sauvegarde en laisse une copie, <code>coed-settings.zip</code>, dans le dossier ci-dessus.", "accounts, disk cards, notes, favorites, game sheets, playlists, stations, “Play next”, wall, library categories, title screens. Every backup pass leaves a copy, <code>coed-settings.zip</code>, in the folder above.")}</p>
+    <p><button class="btn needs-admin" id="bkSetDl">${T("Télécharger les réglages", "Download the settings")}</button> <button class="btn needs-admin" id="bkSetUp">${T("Restaurer des réglages…", "Restore settings…")}</button></p>
+    <p class="mute">${T("Le fichier contient les mots de passe des comptes (chiffrés) : gardez-le pour vous.", "The file holds the accounts' passwords (hashed): keep it to yourself.")}</p>`,
     [{label: T("Fermer", "Close"), value: null}, {label: T("Sauvegarder maintenant", "Back up now"), value: "now"},
      {label: T("Enregistrer", "Save"), primary: true, collect: () => ({on: !!$("#bkOn").value, scope: $("#bkSc").value, dir: $("#bkDir").value})}]);
   const paint = () => {
@@ -1740,6 +1851,8 @@ async function backupDialog() {
       (rows.length ? "<br>" + T("Dernières copies : ", "Last copies: ") + rows.join(" · ") : "");
   };
   paint();
+  $("#bkSetDl").onclick = () => location.href = "/dl/settings";
+  $("#bkSetUp").onclick = () => restoreSettings();
   const v = await r;
   if (!v) return;
   if (v === "now") {
@@ -1748,6 +1861,20 @@ async function backupDialog() {
   }
   S.backup = await act("backup/config", v, v.on ? T("Sauvegarde activée.", "Backup on.") : T("Sauvegarde arrêtée.", "Backup off."));
   if ($("#guide")) { $("#guide").innerHTML = guideHtml(); bindGuide(); }
+}
+
+function restoreSettings() {
+  const f = $("#filePick"); f.value = "";
+  f.onchange = async () => {
+    const file = f.files[0]; if (!file) return;
+    if (!await confirmBox(T("Restaurer ces réglages ?", "Restore these settings?"), T(`<p>Les comptes, fiches, playlists, radios et catégories de « ${esc(file.name)} » remplacent ceux d'aujourd'hui. Les disques ne bougent pas. Les réglages actuels sont d'abord gardés dans <code>settings-before-restore.zip</code> (dossier de CoED). CoED redémarre ensuite : rechargez la page dans quelques secondes.</p>`, `<p>The accounts, cards, playlists, stations and categories in “${esc(file.name)}” replace today's. Disks are not touched. The current settings are kept first in <code>settings-before-restore.zip</code> (CoED's folder). CoED then restarts: reload the page in a few seconds.</p>`), T("Restaurer", "Restore"))) return;
+    try {
+      const r = await putFile("/api/upload?to=settings&name=settings.zip", file, () => {});
+      toast(T(`${r.files} fichier(s) remis en place. CoED redémarre…`, `${r.files} file(s) put back. CoED restarts…`));
+      setTimeout(() => location.reload(), 6000);
+    } catch (e) { toast(T("Restauration refusée : ", "Restore refused: ") + e.message); }
+  };
+  f.click();
 }
 
 /* ============================================================ ACCOUNTS */
@@ -1795,7 +1922,7 @@ function showHelp() {
       <dt>${T("Mon disque n'a pas de B", "My disk has no B")}</dt>
       <dd>${T("Le B veut dire que le volume contient un système (PRODOS ou un fichier .SYSTEM). Un disque de données ou une image vierge n'en a pas : montez-le depuis un autre disque qui démarre.", "The B means the volume holds a system (PRODOS or a .SYSTEM file). A data disk or a blank image has none: mount it after booting another disk.")}</dd>
       <dt>${T("Mon fichier .dsk n'apparaît pas", "My .dsk file does not show")}</dt>
-      <dd>${T("La carte ne monte que des images en ordre ProDOS : .po, .2mg, .hdv. Les .dsk, .do (DOS 3.3), .woz et .nib sont listés dans « Ignorés ». Convertissez-les avec CiderPress II.", "The card mounts ProDOS-order images only: .po, .2mg, .hdv. .dsk, .do (DOS 3.3), .woz and .nib files are listed under “Skipped”. Convert them with CiderPress II.")}</dd>
+      <dd>${T("La carte ne monte que des images en ordre ProDOS : .po, .2mg, .hdv. CoED convertit tout seul les .dsk / .do qui contiennent du ProDOS, les archives ShrinkIt et les .woz / .nib non protégés. Ce qui reste (DOS 3.3, disquettes protégées) est listé dans « Ignorés », avec la raison.", "The card mounts ProDOS-order images only: .po, .2mg, .hdv. CoED converts by itself .dsk / .do holding ProDOS, ShrinkIt archives and unprotected .woz / .nib. What is left (DOS 3.3, copy-protected floppies) is listed under “Skipped”, with the reason.")}</dd>
       <dt>${T("J'ai remplacé un disque et la carte voit l'ancien", "I replaced a disk and the card sees the old one")}</dt>
       <dd>${T(`Même nom et même taille : la carte peut garder les anciens blocs en cache. Éteignez-la un moment, ou utilisez un autre nom.`, `Same name and same size: the card may keep the old blocks cached. Power it off for a while, or use a new name.`)}</dd>
       <dt>${T("Sauvegarder avant un essai", "Back up before trying something")}</dt>

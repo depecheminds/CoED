@@ -32,6 +32,7 @@ import zlib
 
 import prodos
 import shrinkit
+import woz
 
 C = None            # the coed module, set by init()
 
@@ -99,10 +100,12 @@ def analyze(path):
             data = f.read(SIZE_525 * 2) if size <= 64 * 1024 * 1024 else b""
     except OSError:
         return {"kind": "unknown"}
-    if head in (b"WOZ1", b"WOZ2") or ext == "woz":
-        return {"kind": "woz"}
-    if ext == "nib" or size in (232960, 223440):
-        return {"kind": "nib"}
+    if head in (b"WOZ1", b"WOZ2") or ext in ("woz", "nib") or size in (232960, 223440):
+        k = "woz" if head in (b"WOZ1", b"WOZ2") or ext == "woz" else "nib"
+        bad = BITS_FAIL.get(path)
+        if bad and bad[0] == os.path.getmtime(path) and bad[1] == size:
+            return {"kind": "bits_" + bad[2], "detail": bad[3]}
+        return {"kind": k}
     if ext in ("shk", "sdk", "bxy", "bny"):
         bad = SHK_FAIL.get(path)
         if bad and bad[0] == os.path.getmtime(path) and bad[1] == size:
@@ -222,7 +225,7 @@ def why_code(path, ext):
 def why_detail(path, ext):
     if ext not in EXPLAINED:
         return ""
-    return analyze(path).get("detail", "") if ext in shrinkit.EXT else ""
+    return analyze(path).get("detail", "") if ext in shrinkit.EXT + ("woz", "nib") else ""
 
 
 SHK_FAIL = {}        # path -> (mtime, size, why): archives CoED could not open, not retried
@@ -265,6 +268,69 @@ def unshrink(path):
     return made
 
 
+BITS_FAIL = {}       # path -> (mtime, size, code, detail): .woz / .nib CoED could not turn into a .po
+
+
+def prodos_to_dos_order(po):
+    out = bytearray(len(po))
+    for t in range(len(po) // TRACK):
+        base = t * TRACK
+        for p in range(16):
+            d = PRODOS_TO_DOS[p]
+            out[base + d * SECTOR:base + (d + 1) * SECTOR] = po[base + p * SECTOR:base + (p + 1) * SECTOR]
+    return bytes(out)
+
+
+def unbits(path):
+    """A .woz / .nib in the library -> a .po beside it when it holds an
+    unprotected ProDOS disk; the original goes to the trash. Returns the new
+    path, or None (and remembers why, shown under "Skipped")."""
+    st = os.stat(path)
+    kind = "woz" if os.path.splitext(path)[1].lower() != ".nib" else "nib"
+    code, detail = None, ""
+    try:
+        if st.st_size > 16 * 1024 * 1024:
+            raise woz.WozError("fichier trop gros")
+        with open(path, "rb") as f:
+            data = f.read()
+        if data[:4] in (b"WOZ1", b"WOZ2"):
+            kind = "woz"
+        r = woz.convert(data, kind)
+    except (woz.WozError, struct.error, IndexError, ValueError, OSError) as e:
+        r = {"po": None, "why": str(e) or e.__class__.__name__}
+    po = r.get("po")
+    vol = prodos_volume_name(po) if po else None
+    if r["why"] is None and vol:
+        dest = C.unique(os.path.splitext(path)[0] + ".po")
+        tmp = os.path.join(os.path.dirname(dest), "." + os.path.basename(dest) + ".conv")
+        with open(tmp, "wb") as f:
+            f.write(po)
+        os.replace(tmp, dest)
+        C.own(dest)
+        C.to_trash(path)
+        try:
+            moved(C.rel_of(path), C.rel_of(dest))
+        except Exception:
+            pass
+        C.weblog("converted %s -> %s (/%s, %s read sector by sector; original in the trash)"
+                 % (C.rel_of(path), os.path.basename(dest), vol, kind.upper()))
+        return dest
+    if r["why"] == "d13":
+        code = "d13"
+    elif po and is_dos33(prodos_to_dos_order(po)):
+        code = "dos33"
+    elif r["why"] == "protected":
+        code, detail = "protected", "%d/560" % r.get("missing", 0)
+    elif po:
+        code = "notprodos"
+    else:
+        code, detail = "bad", r["why"]
+    BITS_FAIL[path] = (st.st_mtime, st.st_size, code, detail)
+    VERDICTS.pop(path, None)
+    C.weblog("kept %s as is: %s %s" % (C.rel_of(path), code, detail))
+    return None
+
+
 def auto_convert_pass():
     if os.environ.get("COED_AUTO_CONVERT", "1") == "0":
         return 0
@@ -274,7 +340,16 @@ def auto_convert_pass():
     with L.lock:
         files = [f.path for f in getattr(L, "all_files", []) if f.ext() in CONVERTIBLE]
         shk = [f.path for f in getattr(L, "all_files", []) if f.ext() in shrinkit.EXT]
+        bits = [f.path for f in getattr(L, "all_files", []) if f.ext() in ("woz", "nib")]
     n = 0
+    for p in bits:
+        if not os.path.isfile(p) or verdict(p)["kind"] not in ("woz", "nib"):
+            continue
+        try:
+            if unbits(p):
+                n += 1
+        except Exception as e:
+            C.weblog("could not convert %s: %s" % (C.rel_of(p), e))
     for p in shk:
         if not os.path.isfile(p) or verdict(p)["kind"] != "shrinkit":
             continue
@@ -298,10 +373,10 @@ def auto_convert_pass():
 
 JOBS = {}
 JOBS_LOCK = threading.Lock()
-IMPORT_EXT = ("po", "2mg", "hdv", "dsk", "do", "zip", "gz", "shk", "sdk", "bxy",
+IMPORT_EXT = ("po", "2mg", "hdv", "dsk", "do", "zip", "gz", "shk", "sdk", "bxy", "woz", "nib",
               "mp3", "m4a", "wav", "aif", "aiff", "flac", "ogg",
               "jpg", "jpeg", "png", "gif", "webp", "bmp")
-ZIP_KEEP = ("po", "2mg", "hdv", "dsk", "do", "shk", "sdk", "bxy")
+ZIP_KEEP = ("po", "2mg", "hdv", "dsk", "do", "shk", "sdk", "bxy", "woz", "nib")
 
 
 def _private(host):
@@ -380,7 +455,7 @@ def peek(url):
                 dirs.append({"name": name, "url": full})
             continue
         ext = os.path.splitext(name)[1][1:].lower()
-        if ext in IMPORT_EXT or ext in ("bny", "nib", "woz"):
+        if ext in IMPORT_EXT or ext == "bny":
             files.append({"name": name, "url": full, "ok": ext in IMPORT_EXT})
     return {"kind": "dir", "url": base, "dirs": dirs[:300], "files": files[:500]}
 
