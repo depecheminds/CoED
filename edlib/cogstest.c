@@ -13,20 +13,13 @@
 
 #include "edcogs.h"
 #include "cardtest.h"
+#include "edscreen.h"
 
 static unsigned char en;
-static unsigned char lower;             /* the machine shows small letters */
 
 static const char *W(const char *fr, const char *eng)
 {
     return en ? eng : fr;
-}
-
-static void say(unsigned char x, unsigned char y, const char *s)
-{
-    gotoxy(x, y);
-    for (; *s; ++s)
-        cputc(lower ? *s : toupper(*s));
 }
 
 static void blank(unsigned char y)
@@ -34,50 +27,50 @@ static void blank(unsigned char y)
     cclearxy(0, y, 40);
 }
 
-/* state (5) name (10) detail (24): one line a step */
+/* state, name, detail: one line a step. A failed step gets a solid block
+   in front: inverse letters are hard to read on a real green screen. */
 static void line(unsigned char i)
 {
     unsigned char y = i + 4;
     blank(y);
-    revers(ct[i].state == CT_FAIL);
     switch (ct[i].state) {
-    case CT_WAIT: say(1, y, "..."); break;
-    case CT_OK:   say(1, y, "OK"); break;
-    case CT_FAIL: say(1, y, W("NON", "NO")); break;
-    case CT_INFO: say(1, y, "-"); break;
+    case CT_WAIT: ed_say(2, y, "..."); break;
+    case CT_OK:   ed_say(2, y, "OK"); break;
+    case CT_FAIL: ed_block(0, y); ed_say(2, y, W("NON", "NO")); break;
+    case CT_INFO: ed_say(2, y, "-"); break;
     }
-    revers(0);
-    say(5, y, ct_name(i, en));
-    say(15, y, ct[i].text);
+    ed_say(6, y, ct_name(i, en));
+    ed_say(16, y, ct[i].text);
 }
 
 static void frame(void)
 {
     unsigned char i;
     clrscr();
-    say(1, 0, W("CoED - Test de la carte CoGS", "CoED - CoGS card test"));
-    chlinexy(0, 1, 40);
-    say(1, 2, "NAS :");
-    say(7, 2, ct_host[0] ? ct_host : "?");
+    ed_head(W("Test de la carte CoGS", "CoGS card test"));
+    ed_say(1, 2, "NAS :");
+    ed_say(7, 2, ct_host[0] ? ct_host : "?");
     for (i = 0; i < CT_STEPS; ++i)
         line(i);
-    chlinexy(0, 21, 40);
-    say(1, 22, W("R Refaire  N NAS  L English  Q Quitter",
-                 "R Redo  N NAS  L Francais  Q Quit"));
-    say(24, 23, "(c) Emmanuel D.");
+    ed_line(21);
+    ed_say(1, 22, W("R Refaire  N NAS  L English  Q Quitter",
+                    "R Redo  N NAS  L Français  Q Quit"));
+    if (!en && ed_lower)
+        ed_say(1, 23, ed_accents ? "A Accents : oui" : "A Accents : non");
+    ed_say(25, 23, "(c) Emmanuel D.");
 }
 
 static void verdict(void)
 {
     const char *l[3];
     unsigned char ok = ct_verdict(en, &l[0], &l[1], &l[2]);
-    say(7, 2, ct_host[0] ? ct_host : "?");
-    revers(1);
-    say(1, 15, ok ? W(" TOUT VA BIEN ", " ALL IS WELL ") : W(" A VOIR ", " TO CHECK "));
-    revers(0);
-    say(1, 17, l[0]);
-    say(1, 18, l[1]);
-    say(1, 19, l[2]);
+    ed_say(7, 2, ct_host[0] ? ct_host : "?");
+    if (!ok)
+        ed_block(0, 15);
+    ed_say(2, 15, ok ? W("TOUT VA BIEN", "ALL IS WELL") : W("À VOIR", "TO CHECK"));
+    ed_say(2, 17, l[0]);
+    ed_say(2, 18, l[1]);
+    ed_say(2, 19, l[2]);
 }
 
 /* type the NAS address; Return alone keeps the old one */
@@ -88,7 +81,7 @@ static void ask_host(void)
     char c;
     for (c = 15; c < 20; ++c)
         blank(c);
-    say(1, 15, W("Adresse du NAS (ex. 192.168.1.50:8271)", "NAS address (e.g. 192.168.1.50:8271)"));
+    ed_say(1, 15, W("Adresse du NAS (ex. 192.168.1.50:8271)", "NAS address (e.g. 192.168.1.50:8271)"));
     cursor(1);
     for (;;) {
         gotoxy(1 + n, 17);
@@ -104,7 +97,7 @@ static void ask_host(void)
             cputcxy(1 + n, 17, ' ');
         } else if (n < 32 && (isalnum(c) || c == '.' || c == ':' || c == '-')) {
             b[n] = tolower(c);
-            cputcxy(1 + n, 17, lower ? b[n] : toupper(c));
+            cputcxy(1 + n, 17, ed_lower ? b[n] : toupper(c));
             ++n;
         }
     }
@@ -120,16 +113,19 @@ int main(void)
     char l[8];
     char c;
     unsigned char again = 1;
-    lower = get_ostype() >= APPLE_IIE;
+    ed_screen();
     en = ed_cfg("LANG", l, sizeof l) && !strcmp(l, "en");
     ed_cfg("HOST", ct_host, sizeof ct_host);
     for (;;) {
         if (again) {
-            memset(ct, 0, sizeof ct);
-            for (c = 0; c < CT_STEPS; ++c)
-                ct[c].state = CT_SKIP;
-            frame();
-            ct_run(en, line);
+            if (again == 1) {
+                memset(ct, 0, sizeof ct);
+                for (c = 0; c < CT_STEPS; ++c)
+                    ct[c].state = CT_SKIP;
+            }
+            frame();                    /* 2, accents: same results */
+            if (again == 1)
+                ct_run(en, line);
         }
         verdict();
         again = 1;
@@ -138,11 +134,14 @@ int main(void)
             break;
         if (c == 'L')
             en = !en;
-        else if (c == 'N')
+        else if (c == 'A' && ed_lower && !en) {
+            ed_accents = !ed_accents;
+            again = 2;
+        } else if (c == 'N')
             ask_host();
         else if (c != 'R')
             again = 0;
     }
-    clrscr();
+    ed_screen_end();
     return 0;
 }

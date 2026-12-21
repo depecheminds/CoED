@@ -182,19 +182,19 @@ const char *ed_error(unsigned char code, unsigned char english)
     static char s[24];
     switch (code) {
     case 0:  return "OK";
-    case 1:  return english ? "no network" : "pas de reseau";
+    case 1:  return english ? "no network" : "pas de réseau";
     case 2:  return english ? "name not found (DNS)" : "nom introuvable (DNS)";
-    case 3:  return english ? "no answer" : "pas de reponse";
-    case 4:  return english ? "connection refused" : "connexion refusee";
-    case 5:  return english ? "TLS failed" : "echec TLS";
-    case 6:  return english ? "certificate refused" : "certificat refuse";
+    case 3:  return english ? "no answer" : "pas de réponse";
+    case 4:  return english ? "connection refused" : "connexion refusée";
+    case 5:  return english ? "TLS failed" : "échec TLS";
+    case 6:  return english ? "certificate refused" : "certificat refusé";
     case 9:  return english ? "too big" : "trop gros";
     case 11: return english ? "not supported" : "non pris en charge";
-    case 15: return english ? "card busy" : "carte occupee";
+    case 15: return english ? "card busy" : "carte occupée";
     case ED_NOCARD:  return english ? "no card" : "aucune carte";
     case ED_BUSY:    return english ? "radio playing" : "radio en cours";
     case ED_TIMEOUT: return english ? "card silent" : "carte muette";
-    case ED_FRAME:   return english ? "garbled answer" : "reponse incoherente";
+    case ED_FRAME:   return english ? "garbled answer" : "réponse incohérente";
     case ED_NOSLOT:  return english ? "no slot" : "pas de slot";
     case ED_OLD:     return english ? "firmware too old" : "firmware trop ancien";
     }

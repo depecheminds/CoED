@@ -8,6 +8,7 @@ A small library that lets an Apple II program talk to the CoGS card and to CoED,
 |:--|:--|
 | `edcogs.s`, `edcogs.inc` | the card, in plain 6502 (ca65): no zero page, no ROM, DOS or ProDOS call, so it fits any program. Must run from RAM. |
 | `edcogs_c.s`, `edcogs.c`, `edcogs.h` | the same for cc65 C, plus: the NAS address, `COED.CFG`, errors in words (French and English) |
+| `edscreen.c`, `edscreen.h`, `edglyph.s` | the look the ED programs share: the `]CoED` header with its block, solid lines, French accents (as COED.SYSTEM) |
 | `cardtest.c`, `cardtest.h` | the card test, without a screen: a program runs it and shows the results its own way |
 | `cogstest.c` | `COGSTEST.SYSTEM`, that test with a 40-column screen, for the ][+, the //e and the IIGS |
 | `example.s` | a complete assembly program that prints a CoED page |
@@ -27,7 +28,7 @@ if (ed_open() == 0 && ed_nas(host)) {          /* the card, then CoED's address 
 }
 ```
 
-`cl65 -t apple2 -C apple2-system.cfg -O myapp.c edcogs.s edcogs_c.s edcogs.c`, or `make lib` and link `edcogs.lib`. `ed_request("PUT", url, headers, data, length)` sends data: the whole request (URL, headers, data) must fit 2048 bytes. `ed_call` sends any other command of the card that answers with one frame.
+`cl65 -t apple2 -C apple2-system.cfg -O myapp.c edcogs.s edcogs_c.s edcogs.c` (and `edscreen.c edglyph.s` for the look), or `make lib` and link `edcogs.lib`. `ed_request("PUT", url, headers, data, length)` sends data: the whole request (URL, headers, data) must fit 2048 bytes. `ed_call` sends any other command of the card that answers with one frame.
 
 To act for a CoED account, add the header line `X-CoED-A2: <token>\n`, with the `TOKEN=` value of `COED.CFG` (COED.SYSTEM writes it there after the sign-in): `ed_cfg("TOKEN", buf, sizeof buf)`.
 
@@ -44,10 +45,10 @@ See the top of `edcogs.s` and `example.s`. Fill the variables, `jsr`, then test 
 
 ## The card test
 
-Slot, dialog and firmware, chips (a SHA-256 whose result is known, two random draws), supply voltage and temperature, network and signal, internet, an HTTPS page, the NAS, CoED; then a verdict and what to do. `R` runs it again, `N` changes the NAS address (until you quit), `L` switches between French and English, `Q` quits. For internet it contacts a2cogs.com, the card's own catalog site.
+Slot, dialog and firmware, chips (a SHA-256 whose result is known, two random draws), supply voltage and temperature, network and signal, internet, an HTTPS page, the NAS, CoED; then a verdict and what to do. `R` runs it again, `N` changes the NAS address (until you quit), `L` switches between French and English, `A` turns the accents on or off (`ACC=1` in `COED.CFG` starts with them), `Q` quits. For internet it contacts a2cogs.com, the card's own catalog site.
 
 In another program: `ct_run(english, show)`, where `show(step)` draws `ct[step]`, then `ct_verdict(...)`. `cogstest.c` is the example.
 
-**Tested** in the 6502 emulator only (`make test`), including against a real CoED. Not yet on a real Apple II, nor with a real card: the model knows the card's protocol, not its bus timing.
+**Tested** in the 6502 emulator (`make test`), including against a real CoED. On a real Apple IIc, the first version of the floppy booted and gave its "no slot" verdict. Not yet with a real card: the model knows the card's protocol, not its bus timing.
 
 The card's rules follow the official [CoGS SDK](https://github.com/rperissi/cogs-sdk) (MIT, © 2026 Rob Perissi).

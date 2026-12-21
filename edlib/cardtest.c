@@ -26,7 +26,7 @@ static unsigned char r[80];
 static unsigned int got;
 
 static const char *const names[2][CT_STEPS] = {
-    { "Carte", "Dialogue", "Puces", "Courant", "Reseau", "Signal",
+    { "Carte", "Dialogue", "Puces", "Courant", "Réseau", "Signal",
       "Internet", "HTTPS", "NAS", "CoED" },
     { "Card", "Dialog", "Chips", "Power", "Network", "Signal",
       "Internet", "HTTPS", "NAS", "CoED" }
@@ -94,7 +94,7 @@ static void power(void)
     unsigned int mv;
     int c;
     if (ed_call(0x01, 0, 0, r, 17, &got) || got < 17) {
-        put(CT_POWER, en ? "not reported" : "non mesure");
+        put(CT_POWER, en ? "not reported" : "non mesuré");
         end(CT_POWER, CT_SKIP);
         return;
     }
@@ -130,7 +130,7 @@ static unsigned char network(void)
     end(CT_NET, CT_OK);
     n = r[28];
     if (!n) {
-        put(CT_SIGNAL, en ? "network cable" : "cable reseau");
+        put(CT_SIGNAL, en ? "network cable" : "câble réseau");
     } else {
         if (n > 32)
             n = 32;
@@ -151,12 +151,12 @@ static unsigned char reach(unsigned char step, const char *host, unsigned int po
     static unsigned int ms;
     unsigned char e = ed_reach(host, port, &ms);
     if (e == ED_OLD || e == 11) {
-        put(step, en ? "not measured" : "non mesure");
+        put(step, en ? "not measured" : "non mesuré");
         end(step, CT_SKIP);
         return 1;
     }
     if (!e)
-        sprintf(ct[step].text, en ? "answers in %u ms" : "repond en %u ms", ms);
+        sprintf(ct[step].text, en ? "answers in %u ms" : "répond en %u ms", ms);
     return judge(step, e);
 }
 
@@ -172,7 +172,7 @@ static void https(void)
     if (e == 9)
         e = 0;                          /* a page over 32 KB came: TLS works */
     if (!e) {
-        put(CT_TLS, en ? "secure page received" : "page chiffree recue");
+        put(CT_TLS, en ? "secure page received" : "page chiffrée reçue");
     }
     judge(CT_TLS, e);
 }
@@ -188,7 +188,7 @@ static void coed(void)
     if (!e && ed_status == 200) {
         e = ed_body(r, 8, &got);
         if (!e && got >= 5 && !memcmp(r, "COED1", 5)) {
-            put(CT_COED, en ? "ready" : "pret");
+            put(CT_COED, en ? "ready" : "prêt");
             judge(CT_COED, 0);
             return;
         }
@@ -265,58 +265,58 @@ unsigned char ct_verdict(unsigned char english, const char **a, const char **b,
 {
     static const char *const v[][2][3] = {
 #define V_NOSLOT 0
-        { { "Cet Apple IIc n'a pas de slot :", "la carte CoGS se teste dans un ][+,",
+        { { "Cet Apple IIc n'a pas de slot :", "la carte CoGS se teste dans un II+,",
             "un //e ou un IIGS." },
-          { "This Apple IIc has no slot:", "the CoGS card needs a ][+, a //e",
+          { "This Apple IIc has no slot:", "the CoGS card needs a II+, a //e",
             "or a IIGS." } },
 #define V_NOCARD 1
-        { { "Aucune carte CoGS trouvee.", "Eteignez, enfoncez bien la carte.",
+        { { "Aucune carte CoGS trouvée.", "Eteignez, enfoncez bien la carte.",
             "IIGS : slot sur Your Card." },
           { "No CoGS card found.", "Power off and seat the card firmly.",
             "IIGS: set the slot to Your Card." } },
 #define V_BUSY 2
-        { { "La carte joue la radio.", "Arretez la musique, puis R.", "" },
+        { { "La carte joue la radio.", "Arrêtez la musique, puis R.", "" },
           { "The card is playing the radio.", "Stop the music, then R.", "" } },
 #define V_TALK 3
-        { { "La carte est la, mais repond mal.", "Eteignez, attendez 10 secondes,",
+        { { "La carte est là, mais répond mal.", "Eteignez, attendez 10 secondes,",
             "rallumez et recommencez." },
           { "The card is there but answers badly.", "Power off, wait 10 seconds,",
             "power on and try again." } },
 #define V_CHIP 4
         { { "La carte se trompe dans ses calculs.", "Recommencez avec R. Si cela dure,",
-            "ecrivez a info@a2cogs.com." },
+            "écrivez à Rob (a2cogs.com)." },
           { "The card gets its sums wrong.", "Try again with R. If it goes on,",
-            "write to info@a2cogs.com." } },
+            "write to Rob (a2cogs.com)." } },
 #define V_NET 5
-        { { "La carte marche, sans reseau.", "Choisissez le Wi-Fi dans le menu",
+        { { "La carte marche, sans réseau.", "Choisissez le Wi-Fi dans le menu",
             "de la carte, puis R." },
           { "The card works, with no network.", "Pick the Wi-Fi in the card's menu,",
             "then R." } },
 #define V_WEBNAS 6
-        { { "La carte a une adresse, mais ni", "internet ni le NAS ne repondent.",
-            "Verifiez la box et le Wi-Fi." },
+        { { "La carte a une adresse, mais ni", "internet ni le NAS ne répondent.",
+            "Vérifiez la box et le Wi-Fi." },
           { "The card has an address, but neither", "the internet nor the NAS answers.",
             "Check the router and the Wi-Fi." } },
 #define V_WEB 7
-        { { "La carte marche, internet non.", "Verifiez la box.", "" },
+        { { "La carte marche, internet non.", "Vérifiez la box.", "" },
           { "The card works, the internet does not.", "Check the router.", "" } },
 #define V_TLS 8
-        { { "Internet repond, pas les pages", "chiffrees. Recommencez dans une",
+        { { "Internet répond, pas les pages", "chiffrées. Recommencez dans une",
             "minute avec R." },
           { "The internet answers, but not the", "secure pages. Try again in a minute",
             "with R." } },
 #define V_NAS 9
-        { { "La carte marche, le NAS ne repond pas.", "Est-il allume ? Bonne adresse ?",
+        { { "La carte marche, le NAS ne répond pas.", "Est-il allumé ? Bonne adresse ?",
             "N pour la changer." },
           { "The card works, the NAS is silent.", "Is it on? Is the address right?",
             "N to change it." } },
 #define V_COED 10
-        { { "Le NAS repond, mais pas CoED.", "Verifiez que CoED est demarre",
-            "et a jour, puis R." },
+        { { "Le NAS répond, mais pas CoED.", "Vérifiez que CoED est démarré",
+            "et à jour, puis R." },
           { "The NAS answers, but CoED does not.", "Check that CoED is started",
             "and up to date, then R." } },
 #define V_NOHOST 11
-        { { "La carte marche. NAS non teste :", "N pour donner son adresse.", "" },
+        { { "La carte marche. NAS non testé :", "N pour donner son adresse.", "" },
           { "The card works. NAS not tested:", "N to give its address.", "" } },
 #define V_GOOD 12
         { { "Tout marche : carte, internet, CoED.", "", "" },

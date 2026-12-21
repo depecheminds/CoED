@@ -14,7 +14,8 @@ enum { CT_WAIT, CT_SKIP, CT_INFO, CT_OK, CT_FAIL };
 typedef struct {
     unsigned char state;                /* CT_WAIT ... CT_FAIL */
     unsigned char code;                 /* the edcogs.h error behind a CT_FAIL */
-    char text[25];                      /* what was found */
+    char text[40];                      /* what was found: 24 letters at
+                                           most, in UTF-8 (see ed_say) */
 } ct_result;
 
 extern ct_result ct[CT_STEPS];
@@ -29,7 +30,7 @@ const char *ct_name(unsigned char step, unsigned char english);
 void ct_run(unsigned char english, void (*show)(unsigned char step));
 
 /* The verdict: 1 when all is well. *a, *b and *c are three lines of 38
-   characters at most, some may be "". */
+   characters at most, some may be "", in UTF-8 as well. */
 unsigned char ct_verdict(unsigned char english, const char **a, const char **b,
                          const char **c);
 

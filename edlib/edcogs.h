@@ -67,7 +67,8 @@ unsigned char ed_nas(char *out);
 /* One value of COED.CFG ("HOST", "TOKEN", "LANG"). Returns 1 when found. */
 unsigned char ed_cfg(const char *key, char *out, unsigned char cap);
 
-/* An error code in words, 38 characters at most. */
+/* An error code in words, 24 letters at most, in UTF-8: ed_say (edscreen.h)
+   shows the accents, or takes them off. */
 const char *ed_error(unsigned char code, unsigned char english);
 
 #endif

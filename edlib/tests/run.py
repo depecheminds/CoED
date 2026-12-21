@@ -406,6 +406,9 @@ class Apple(object):
             b = 0x400 + (r % 8) * 0x80 + (r // 8) * 0x28
             s = ""
             for v in self.ram[b:b + 40]:
+                if 0x40 <= v < 0x60:                # MouseText
+                    s += {0x53: "=", 0x5C: "<", 0x5F: ">"}[v]
+                    continue
                 v &= 0x7F
                 s += chr(v + 0x40 if v < 0x20 else v)
             out.append(s.rstrip())
@@ -430,7 +433,12 @@ CFG = {"COED.CFG": b"HOST=192.168.1.50:8271\rLANG=fr\r"}
 CASES = [
     ("the floppy's address first", dict(cat=b"http://10.0.0.1:8271/"), {}, ["192.168.1.50:8271"]),
     ("all well", {}, {}, ["TOUT VA BIEN", "firmware 1.51", "192.168.1.60", "MaisonWifi -56 dBm bon", "5,02 V, 42 C",
-                          "repond en 34 ms", "page chiffree recue", "(c) Emmanuel D."]),
+                          "repond en 34 ms", "page chiffree recue", "(c) Emmanuel D.", " ]CoED  : Test de la carte", "=" * 40]),
+    ("French character set", {}, dict(files={"COED.CFG": CFG["COED.CFG"] + b"ACC=1\r"}),
+     ["<>CoED  : Test", "R{seau", "page chiffr{e re\\ue", "CoED      pret", "Accents : oui"]),
+    ("A turns accents on", {}, dict(keys="A"), ["<>CoED", "r{pond en 34 ms", "TOUT VA BIEN"]),
+    ("IIc, French set", {}, dict(machine="2c", files={"COED.CFG": b"ACC=1\r"}), ["dans un II+,"]),
+    ("plain //e: no MouseText", {}, dict(machine="2e"), ["-" * 40, " ]CoED"]),
     ("English", {}, dict(files={"COED.CFG": b"LANG=en\r"}), ["ALL IS WELL", "MaisonWifi -56 dBm good", "5.02 V"]),
     ("no COED.CFG, NAS from the card", {}, dict(files={}), ["TOUT VA BIEN", "192.168.1.50:8271"]),
     ("NAS unknown", dict(cat=b"https://a2cogs.com/disks/"), dict(files={}), ["NAS non teste", "adresse inconnue"]),
