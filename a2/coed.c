@@ -45,10 +45,12 @@
 
 /* cogs.s */
 extern unsigned char cogs_slot;
+extern unsigned char cogs_to;
 unsigned char cogs_find(void);
+unsigned char cogs_view(void);
 void __fastcall__ cogs_put(unsigned char b);
-unsigned char cogs_avail(void);
-unsigned char cogs_rd(void);
+unsigned char cogs_get(void);
+void cogs_resync(void);
 unsigned char cogs_link(void);
 
 /* ------------------------------------------------------------ state */
@@ -95,24 +97,28 @@ static const char *W(const char *fr, const char *eng)
 
 /* ------------------------------------------------------------ the card */
 
-/* about 20 s at 1 MHz: the card always answers, this only guards a fault */
+/* One byte from the card (cogs.s: count-gated, about 30 s guard at
+   1 MHz; the card always answers, this only guards a fault). After a
+   timeout the two FIFOs are out of step: the next frame we send starts
+   with the Technical Reference's recovery (cogs_resync). */
+static unsigned char desync;
 static unsigned char getb(void)
 {
-    unsigned int a;
-    unsigned char b;
-    for (b = 0; b < 40; ++b) {
-        for (a = 0; a < 20000; ++a) {
-            if (cogs_avail())
-                return cogs_rd();
-        }
+    unsigned char b = cogs_get();
+    if (cogs_to) {
+        timed_out = 1;
+        desync = 1;
     }
-    timed_out = 1;
-    return 0;
+    return b;
 }
 
 static void send_frame(unsigned char op, const unsigned char *p, unsigned int n)
 {
     unsigned int i;
+    if (desync) {
+        cogs_resync();
+        desync = 0;
+    }
     cogs_put(op);
     cogs_put((unsigned char)n);
     cogs_put((unsigned char)(n >> 8));
@@ -127,6 +133,7 @@ static unsigned char recv_frame(unsigned char *dst, unsigned int cap, unsigned i
     unsigned char op, lo;
     unsigned int len, i;
     timed_out = 0;
+    cogs_to = 0;
     op = getb();
     lo = getb();
     len = lo | ((unsigned int)getb() << 8);
@@ -139,18 +146,23 @@ static unsigned char recv_frame(unsigned char *dst, unsigned int cap, unsigned i
     return op;
 }
 
-/* Wait for the reply `op`, skipping the events in front of it. */
+/* Wait for the reply `op`, skipping at most 16 unrelated events in
+   front of it (the SDK's recv_expected). An ERROR fails the command. */
 static unsigned char wait_reply(unsigned char op, unsigned char *dst, unsigned int cap, unsigned int *n)
 {
-    unsigned char got;
-    do {
+    unsigned char got, skips;
+    for (skips = 0; skips < 16; ++skips) {
         got = recv_frame(dst, cap, n);
         if (timed_out)
             return 0;
-        if (got == 0x93 && dst[0] == 0xFF)
-            return 0;                       /* the card refused the frame */
-    } while (got != op);
-    return 1;
+        if (got == op)
+            return 1;
+        if (got == 0x93) {
+            dst[0] = *n >= 2 ? dst[1] : 0xFF; /* the card's error code */
+            return 0;
+        }
+    }
+    return 0;
 }
 
 /* GET url with RETAIN, then pull the body through handle 2 into page[].
@@ -191,7 +203,7 @@ static unsigned char fetch(const char *u)
     req[n++] = 0;
     send_frame(0x20, req, n);
 
-    for (;;) {
+    for (idle = 0;; ) {
         op = recv_frame(rbuf, sizeof rbuf, &k);
         if (timed_out) {
             strcpy(msg, W("La carte ne repond pas.", "The card does not answer."));
@@ -209,7 +221,12 @@ static unsigned char fetch(const char *u)
             }
             return 1;
         }
+        if (++idle > 200) {                 /* only other events: give up */
+            strcpy(msg, W("La carte ne repond pas.", "The card does not answer."));
+            return 1;
+        }
     }
+    idle = 0;
     http_status = rbuf[1] | ((unsigned int)rbuf[2] << 8);
     total = rbuf[3] | ((unsigned int)rbuf[4] << 8);
     if (rbuf[5] || rbuf[6] || total > PAGE_MAX)
@@ -223,6 +240,7 @@ static unsigned char fetch(const char *u)
         send_frame(0x71, req, 3);
         /* the reply: F1, length, then handle, result, flags, level, len(2), data */
         timed_out = 0;
+        cogs_to = 0;
         do {
             op = getb();
             k = getb();
@@ -309,6 +327,9 @@ static void boot(const char *u)
     *(unsigned char *)0xC00E = 0;
     *(unsigned char *)0xC00C = 0;
     *(unsigned char *)0xC000 = 0;
+    /* cc65's startup leaves language card RAM over $D000-$FFFF (bit
+       $C080); the slot ROM calls the monitor, so put the ROM back. */
+    __asm__("bit $C082");
     ((void (*)(void))(0xC000u | ((unsigned int)cogs_slot << 8)))();
 }
 
@@ -759,7 +780,7 @@ static unsigned char load(const char *target)
 /* When the NAS cannot be reached: a page of our own. */
 static void offline_page(void)
 {
-    sprintf(page, "COED1\nH|%s\nT|\nT|%s\nT|NAS : %s\nT|\nI|%s|/a2/\nI|%s|!host\nI|%s|!quit\n",
+    sprintf(page, "COED1\nH|%s\nT|\nT|%s\nT|NAS : %s\nT|\nI|%s|=/a2/\nI|%s|!host\nI|%s|!quit\n",
             W("PAS DE REPONSE", "NO ANSWER"), msg, host,
             W("Reessayer", "Try again"), W("Changer l'adresse du NAS", "Change the NAS address"),
             W("Quitter", "Quit"));
@@ -917,6 +938,32 @@ static void run(void)
     }
 }
 
+/* The SDK's cogs_start: no background stream (it shares the FIFO), then
+   PING, which must show HTTP, and firmware 1.32 or later, the first to
+   serve a retained body through handle 2. Never a reset. */
+static unsigned char card_ok(void)
+{
+    unsigned int n;
+    if (cogs_view()) {
+        strcpy(msg, W(" La carte joue : arretez la musique.", " The card is playing: stop the music."));
+        return 0;
+    }
+    send_frame(0x00, 0, 0);
+    if (!wait_reply(0x80, rbuf, sizeof rbuf, &n) || n < 4) {
+        strcpy(msg, W(" La carte ne repond pas.", " The card does not answer."));
+        return 0;
+    }
+    if (!(rbuf[3] & 0x04)) {
+        strcpy(msg, W(" Cette carte ne fait pas HTTP.", " This card has no HTTP."));
+        return 0;
+    }
+    if (rbuf[0] < 1 || (rbuf[0] == 1 && rbuf[1] < 32)) {
+        sprintf(msg, W(" Carte %u.%02u : mettez-la a jour.", " Card %u.%02u: please update it."), rbuf[0], rbuf[1]);
+        return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     unsigned char s;
@@ -932,7 +979,14 @@ int main(void)
     title_screen(W(" Recherche de la carte CoGS...", " Looking for the CoGS card..."));
     s = cogs_find();
     if (!s) {
-        title_screen(W(" Pas de carte CoGS dans ce Apple II.", " No CoGS card in this Apple II."));
+        title_screen(gs ? W(" Pas de carte : slot sur Your Card ?", " No card: is the slot on Your Card?")
+                        : W(" Pas de carte CoGS dans cet Apple II.", " No CoGS card in this Apple II."));
+        cgetc();
+        text_mode();
+        return 0;
+    }
+    if (!card_ok()) {
+        title_screen(msg);
         cgetc();
         text_mode();
         return 0;

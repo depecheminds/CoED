@@ -105,7 +105,11 @@ Trois morceaux s'emboîtent. Si vous ne retenez qu'une phrase : **la carte lit l
 
 **Journal** : le journal d'ACIM en direct, filtré et coloré, et la liste des **cartes CoGS vues** (adresse, firmware, lectures, écritures, dernière demande).
 
-**Confort** : deux styles (écran Apple //e vert, ambre ou blanc, ou Finder du IIGS), français ou anglais, des explications partout (le bouton `? AIDE` les masque), comptes avec trois rôles, page de connexion.
+**Confort** : quatre styles (Moderne, Apple ///, écran Apple //e vert, ambre ou blanc, ou Finder du IIGS), français ou anglais, des explications partout (le bouton `? AIDE` les masque), comptes avec trois rôles, page de connexion.
+
+**L'Apple /// aussi** (1.21) : la même carte CoGS démarre SOS sur un Apple ///. CoED crée le dossier `iii` et le disque WORK que la carte cherche, reconnaît les disques SOS, ajoute un catalogue Apple /// (bibliothèque du Washington Apple Pi) et un look Apple /// (5.26).
+
+**CoED sur le IIGS lui-même** (1.22) : un programme en Super Hi-Res, à la souris, avec les jaquettes en couleurs, qui démarre depuis son propre disque (5.27).
 
 ---
 
@@ -114,7 +118,7 @@ Trois morceaux s'emboîtent. Si vous ne retenez qu'une phrase : **la carte lit l
 La carte CoGS se pilote **depuis le clavier de l'Apple II**. Elle n'a aucune interface réseau d'administration, donc aucune page web (CoED compris) ne peut :
 
 * choisir le Wi-Fi, l'Ethernet ou l'heure de la carte ;
-* monter, démarrer ou éjecter un disque sur l'Apple (c'est Browse et Disk Drives, sur la carte, ou COED.SYSTEM sur l'Apple lui-même, 5.23) ;
+* monter, démarrer ou éjecter un disque sur l'Apple (c'est Browse et Disk Drives, sur la carte, ou COED.SYSTEM sur l'Apple lui-même, 5.23 et 5.27) ;
 * vider le cache de blocs de la carte (touche `w` de sa console USB) ;
 * mettre à jour le firmware ou faire un Factory Reset ;
 * régler le volume, l'égaliseur ou la radio du lecteur audio.
@@ -444,6 +448,8 @@ Un vrai programme Apple II, **COED.SYSTEM**, pour parcourir CoED depuis la machi
 
 **80 colonnes.** Avec une carte 80 colonnes (//e avec carte étendue, IIc, IIGS), COED.SYSTEM passe en 80 colonnes après l'écran titre : une barre en haut avec le **chemin** (Menu > Bibliothèque > Fiche), une **fenêtre encadrée**, des **choix numérotés** (tapez <kbd>1</kbd> à <kbd>9</kbd> pour aller droit au choix), et des listes en colonnes : titre, année, éditeur, machine, nombre de lancements. Les cadres sont en MouseText sur un //e amélioré, un IIc ou un IIGS, en caractères simples sur un //e non amélioré. Sans carte 80 colonnes (ou sur un ][+), tout reste en 40 colonnes. Le menu propose **Écran en 40 colonnes** pour revenir en 40, et la disquette s'en souvient.
 
+**Règles de la carte (1.21.1).** COED.SYSTEM suit le [SDK CoGS](https://github.com/rperissi/cogs-sdk) officiel (1.0, MIT) pour tout ce qu'il dit à la carte. Il trouve la carte avec le test de présence du SDK (sur un IIGS, réglez le slot sur **Your Card** dans le Tableau de bord). Avant tout, il vérifie que rien ne joue en fond (arrêtez d'abord la radio ou la musique), que la carte fait HTTP et que son micrologiciel est en **1.32 ou plus** (sinon il vous demande de mettre la carte à jour depuis son propre menu). Si une réponse se perd, **Réessayer** resynchronise la carte comme le décrit la Technical Reference, sans la réinitialiser. Démarrer un disque change ce que la carte garde dans son lecteur 1, comme Browse Disks : COED.SYSTEM le dit maintenant et attend **Oui, démarrer**.
+
 <p align="center"><img src="docs/screenshots/fr-a2-80-list.png" width="49%" alt="Bibliothèque en 80 colonnes"> <img src="docs/screenshots/fr-a2-80-sheet.png" width="49%" alt="Fiche en 80 colonnes"></p>
 
 **Avec des comptes.** Dans le même encadré, chacun crée son **code Apple II** (4 à 8 chiffres). Sur l'Apple, tapez votre nom de compte puis ce code, une seule fois : la disquette garde un jeton dans COED.CFG (sur une disquette protégée en écriture, il faudra le retaper à chaque fois). Changer ou supprimer le code déconnecte l'Apple. Sans compte, l'Apple entre directement, comme la console, depuis le réseau local seulement.
@@ -456,7 +462,7 @@ Un vrai programme Apple II, **COED.SYSTEM**, pour parcourir CoED depuis la machi
 
 ### 5.24 Vérification avec la vraie carte, .woz / .nib, visionneuse, modifier un disque, réglages (1.19)
 
-**Vérification avec la vraie carte.** L'onglet **Carte CoGS** a une liste de 13 choses que CoED fait avec la carte : la carte parle au NAS, lit les catégories de disques, démarre un disque, écrit sur un disque, montre **> A JOUER**, les catégories de sons, une playlist **PL**, un morceau joué, les stations de CoED, les images, le CoGS Catalog Local, le dossier files, COED.SYSTEM. Chaque ligne se coche toute seule la première fois qu'une **vraie** carte le fait (CoED ne compte que les requêtes qui disent « CoGS » dans leur User-Agent : un ordinateur ou un émulateur ne coche rien), avec la date et le nombre de fois. Sous chaque ligne pas encore cochée, une phrase dit comment l'essayer sur l'Apple. Le jour où la carte arrive, il suffit de s'en servir : la liste montre ce qui marche et ce qui n'a pas encore été essayé. **Tout décocher** la remet à zéro.
+**Vérification avec la vraie carte.** L'onglet **Carte CoGS** a une liste de 14 choses que CoED fait avec la carte : la carte parle au NAS, lit les catégories de disques, démarre un disque, écrit sur un disque, montre **> A JOUER**, les catégories de sons, une playlist **PL**, un morceau joué, les stations de CoED, les images, le CoGS Catalog Local, le dossier files, COED.SYSTEM, CoED sur le IIGS. Chaque ligne se coche toute seule la première fois qu'une **vraie** carte le fait (CoED ne compte que les requêtes qui disent « CoGS » dans leur User-Agent : un ordinateur ou un émulateur ne coche rien), avec la date et le nombre de fois. Sous chaque ligne pas encore cochée, une phrase dit comment l'essayer sur l'Apple. Le jour où la carte arrive, il suffit de s'en servir : la liste montre ce qui marche et ce qui n'a pas encore été essayé. **Tout décocher** la remet à zéro.
 
 **Disquettes .woz et .nib.** Un fichier WOZ (Applesauce) ou NIB garde la piste magnétique brute, pas des blocs : la carte ne peut pas le monter. Quand c'est une disquette **ProDOS 16 secteurs non protégée**, CoED la relit maintenant secteur par secteur (champ d'adresse, champ de données, décodage 6-et-2, sommes de contrôle) et écrit un .po à côté, en quelques secondes ; l'original part à la corbeille. Le reste ne bouge pas et apparaît dans **Ignorés**, avec la raison : **protégée contre la copie ou abîmée** (avec le nombre de secteurs illisibles sur 560), **DOS 3.3** (lue sans erreur, mais la carte ne démarre pas DOS 3.3), **DOS 3.2** (13 secteurs), ou **pas un disque ProDOS** (format maison d'un jeu). ▶ Essayer peut souvent les lancer quand même. L'import depuis le web et Asimov acceptent aussi les .woz et .nib. Le décodeur a été vérifié avec l'encodeur de pistes de l'émulateur apple2js, pas encore sur de vrais fichiers Applesauce.
 
@@ -476,6 +482,42 @@ Pour le choisir, cliquez **//e**, **IIGS** ou **Aa** en haut à droite (ou le lo
 
 <img src="docs/screenshots/fr-pro-lib.png" width="49%" alt="Style Moderne, l'onglet Disques"> <img src="docs/screenshots/fr-pro-dark-lib.png" width="49%" alt="Style Moderne, sombre">
 <img src="docs/screenshots/fr-pro-looks.png" width="49%" alt="La fenêtre Apparence"> <img src="docs/screenshots/m-fr-iphone-pro-lib.png" width="24%" alt="Style Moderne sur iPhone">
+
+### 5.26 L'Apple /// : dossier iii, disque WORK, catalogue et look (1.21)
+
+La même carte CoGS démarre maintenant **SOS sur un Apple ///** (voir [a2cogs.com/iii](https://a2cogs.com/iii/)) : catalogue de plus de 500 programmes, horloge réseau, disques modifiables sur le NAS, navigateur CoGS Web. Sur l'Apple ///, **Browse Disks > Your source** montre les disques rangés dans un dossier nommé **`iii`** du partage, et le guide de la carte conseille d'y créer un volume vierge **WORK** pour vos fichiers. CoED s'en occupe :
+
+* **Bouton Apple ///…** (onglet Disques) : dit si le dossier `iii` et le disque `/WORK` existent, et combien de disques SOS sont égarés ailleurs. **Préparer pour l'Apple ///** crée le dossier et un WORK vierge (5 Mo comme un ProFile par défaut, ou 140K, 800K, 10 ou 32 Mo). **Ranger les disques SOS dans iii** y déplace ceux qui traînent ailleurs (fiches, notes et favoris suivent).
+* **Disques SOS reconnus** : un disque qui a `SOS.KERNEL` (et pas `PRODOS`) porte l'étiquette **Apple ///** dans la liste, et le filtre **Apple ///** les montre seuls. SOS et ProDOS ont la même organisation de disque : Catalog, la visionneuse, la vérification et l'ajout de fichiers marchent aussi sur un disque SOS, avec les types SOS (BA3 = programme Business BASIC, DA3, PCD, PTX, SOS…).
+* **Démarrage** : ACIM ne marque « démarrable » que les disques ProDOS. CoED ajoute la règle de l'Apple /// : un disque du dossier `iii` qui a `SOS.KERNEL` et `SOS.INTERP` est annoncé **B** à la carte. Hors de `iii`, rien ne change pour l'Apple II. COED.SYSTEM, sur l'Apple II, dit qu'un disque SOS n'est pas pour lui et ne propose pas de le démarrer.
+* **Catalogue Apple ///** (onglet Archives, bouton **Apple ///**) : la bibliothèque de disques du **Washington Apple Pi**, conservée par apple3.org, par catégorie, avec le titre et la description de chaque disque. **Importer** range le disque dans `iii` (créé au besoin) ; les `.dsk` en ordre DOS deviennent des `.po` tout seuls ; un disque à deux faces arrive en deux fichiers. Il est aussi dans **🔎 Partout**.
+* **Look Apple ///** : dans la fenêtre **Apparence**, à côté de Moderne, //e et IIGS. La mise en page de Moderne, aussi lisible, aux couleurs de l'Apple /// : boîtier mastic, barre de menus brune comme le clavier, vert du Monitor /// pour les accents et le journal, titres de fenêtres dans la police de la carte. Clair ou sombre selon l'appareil. Moderne et les autres looks ne changent pas.
+
+Sur l'Apple /// : avec la ROM **SOSHDBoot** de Rob Justice, la carte démarre seule ; avec la ROM d'origine, laissez la **disquette de démarrage CoGS** dans le lecteur interne. Dans le menu CoGS : **3** Browse Disks, **Y** Your source, un disque, **Return** deux fois. Pour enregistrer, **2** met WORK sur D2 : vos fichiers vont dans `/WORK/…`, sur le NAS.
+
+Limites honnêtes : rien n'a encore été essayé sur un vrai Apple /// (la carte elle-même y est encore en validation). apple3.org n'est pas joignable depuis l'endroit où CoED a été écrit : la lecture de ses pages a été testée sur une copie faite d'après leur structure observée, pas sur le vrai site. Si la liste reste vide, le message d'erreur de l'onglet le dira.
+
+<img src="docs/screenshots/fr-iii-lib.png" width="49%" alt="Look Apple ///, l'onglet Disques"> <img src="docs/screenshots/fr-iii-dark-lib.png" width="49%" alt="Look Apple ///, sombre">
+<img src="docs/screenshots/fr-iii-setup.png" width="49%" alt="La fenêtre Apple ///"> <img src="docs/screenshots/fr-iii-catalog.png" width="49%" alt="Le catalogue Apple ///">
+
+### 5.27 CoED sur le IIGS, en Super Hi-Res avec la souris (1.22)
+
+<p align="center"><img src="docs/screenshots/fr-iigs-title.png" width="49%" alt="Écran titre"> <img src="docs/screenshots/fr-iigs-home.png" width="49%" alt="Accueil et disque du jour"><br>
+<img src="docs/screenshots/fr-iigs-list.png" width="49%" alt="Bibliothèque avec aperçu"> <img src="docs/screenshots/fr-iigs-sheet.png" width="49%" alt="Fiche d'un disque"></p>
+
+Le même CoED que COED.SYSTEM (5.23), dessiné pour le IIGS : barre de menus, fenêtres, boutons, **jaquettes en couleurs**, accents français. **Accueil** montre le disque du jour. **Disques**, **Favoris**, **À jouer** et **Chercher** ouvrent des listes, et la jaquette du disque choisi apparaît à droite dès que la sélection s'arrête. La fiche a **Démarrer**, **Favori**, **À jouer** et **Image**, qui affiche la jaquette en plein écran. Les dossiers, les derniers arrivés et les plus joués sont sur l'accueil.
+
+**Où le trouver.** CoED range **« CoED IIGS.po »** (800 Ko) à la racine de la bibliothèque : Browse Disks, choisissez-le, Return. L'onglet **Carte CoGS** le propose aussi en téléchargement, pour une vraie disquette 3,5". Il démarre tout seul, sans GS/OS, et se lance aussi depuis le Finder. Si vous le supprimez de la bibliothèque, CoED ne le remet pas. Quand CoED refait ce disque pour une nouvelle version, votre connexion et votre langue sont conservées.
+
+**Souris.** Un clic dans une liste choisit un disque, un second clic ouvre sa fiche. Un seul clic suffit pour les menus et les boutons.
+
+**Clavier.** Les flèches déplacent la sélection, <kbd>Return</kbd> ouvre, <kbd>Esc</kbd> revient. Dans une liste, <kbd>←</kbd> et <kbd>→</kbd> changent de page. Sur une fiche : <kbd>D</kbd> démarre, <kbd>F</kbd> favori, <kbd>J</kbd> À jouer, <kbd>I</kbd> image. <kbd>R</kbd> cherche.
+
+**Les images.** CoED prend la jaquette du catalogue a2cogs, sinon l'écran titre trouvé sur le disque, sinon il dessine une disquette. Le NAS prépare chaque image une fois et la garde dans son cache.
+
+**Avec des comptes**, c'est le même **code Apple II** que pour COED.SYSTEM (5.23). Il faut un firmware de carte **1.32 ou plus récent**. Démarrer un jeu met son adresse dans le lecteur 1 de la carte : pour revenir à CoED, redémarrez son disque.
+
+**Limites honnêtes.** Testé dans un émulateur 65816 avec une imitation du IIGS et de la carte, **pas encore sur un vrai IIGS ni avec une vraie carte**. Pas de musique, pas d'import depuis le IIGS (la console s'en charge). Les sources sont dans [`gs/`](gs/).
 
 ---
 
@@ -536,7 +578,7 @@ CoED comprend le proxy : il lit la vraie adresse du visiteur dans `X-Forwarded-F
 
 ## 8. Visite de chaque écran
 
-Chaque écran commence par une courte explication (le bouton `? AIDE` les masque quand vous connaissez le chemin). En haut à droite : **Aa / //e / IIGS** ouvre la fenêtre **Apparence** (Moderne, Apple //e ou IIGS, voir 5.25), phosphore **VERT / AMBRE / BLANC** dans le style //e, **FR / EN**.
+Chaque écran commence par une courte explication (le bouton `? AIDE` les masque quand vous connaissez le chemin). En haut à droite : **Aa / //e / IIGS** ouvre la fenêtre **Apparence** (Moderne, Apple ///, Apple //e ou IIGS, voir 5.25 et 5.26), phosphore **VERT / AMBRE / BLANC** dans le style //e, **FR / EN**.
 
 | | |
 |:--:|:--:|
@@ -656,7 +698,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_IMPORT_LAN` | | `1` : autoriser aussi les imports depuis des adresses de votre propre réseau. |
 | `COED_ASIMOV_URL` | miroir Asimov | Où l'onglet Archives se promène pour Asimov (`…/images/`). `COED_ASIMOV_REFRESH=0` : pas de parcours hebdomadaire. |
 | `COED_SELFUPDATE` | `1` | `0` : pas de **Mettre à jour** depuis la console, seul le CoED de l'image tourne. |
-| `COED_W2GS_URL`, `COED_A2DOC_URL` | les sites | Où sont lues les listes What is the 2gs? et Doc Project. |
+| `COED_W2GS_URL`, `COED_A2DOC_URL`, `COED_A3_URL` | les sites | Où sont lues les listes What is the 2gs?, Doc Project et Apple /// (apple3.org). |
 | `COED_BDX_URL` | `https://brutaldeluxe.fr/products/` | Où commence le parcours Brutal Deluxe (`gs/`, `france/`, `underground/` dessous). |
 | `COED_OWNER` | | `uid:gid` donné aux fichiers créés par CoED. |
 | `TZ` | | Fuseau horaire du journal. |
@@ -685,7 +727,8 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * **ACIM** (`cim.py`, `img2shr.py`) de Rob Perissi, licence MIT, [github.com/rperissi/acim](https://github.com/rperissi/acim). Il n'est pas inclus dans ce dépôt : le Dockerfile le télécharge à la construction.
 * **CoGS** et a2cogs.com appartiennent au projet CoGS, voir [a2cogs.com](https://a2cogs.com/). CoED est un compagnon non officiel, sans lien avec lui. Les questions sur la carte elle-même vont au projet CoGS, pas ici.
 * **apple2js** (l'émulateur de ▶ Essayer) de Will Scullin et ses contributeurs, licence MIT, [github.com/whscullin/apple2js](https://github.com/whscullin/apple2js). Il n'est pas inclus dans ce dépôt : le Dockerfile le construit à partir d'un commit épinglé.
-* **cc65** (le compilateur C et sa bibliothèque, dans COED.SYSTEM), licence zlib, [cc65.github.io](https://cc65.github.io/). ProDOS 2.4.3 n'est pas dans ce dépôt : le NAS le télécharge depuis le [projet ProDOS-8](https://github.com/ProDOS-8/ProDOS8-Releases) (prodos8.com) quand il fabrique la disquette Apple II.
+* **cc65** (le compilateur C et sa bibliothèque, dans COED.SYSTEM), licence zlib, [cc65.github.io](https://cc65.github.io/).
+* **SDK CoGS** de Rob Perissi, licence MIT, [github.com/rperissi/cogs-sdk](https://github.com/rperissi/cogs-sdk) : le code carte de COED.SYSTEM (a2/cogs.s) suit sa détection, son contrôle au départ et sa lecture. ProDOS 2.4.3 n'est pas dans ce dépôt : le NAS le télécharge depuis le [projet ProDOS-8](https://github.com/ProDOS-8/ProDOS8-Releases) (prodos8.com) quand il fabrique la disquette Apple II.
 * **Police** : glyphes de la police 5×7 classique de la bibliothèque Adafruit GFX, © 2012 Adafruit Industries, licence BSD.
 * Apple II, IIGS, ProDOS et GS/OS sont des marques d'Apple Inc. Ce projet n'est pas affilié à Apple.
 

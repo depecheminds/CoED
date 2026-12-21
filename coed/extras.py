@@ -179,6 +179,7 @@ def machine(path):
     "gs" a GS/OS disk (SYSTEM/START.GS.OS) or IIGS programs (S16) only,
     "8e" ProDOS 8 2.0.x, which needs a 65C02 (enhanced //e, IIc, IIGS),
     "8" ProDOS 8 with a .SYSTEM program: every Apple II with enough memory,
+    "iii" an Apple /// disk: SOS.KERNEL, no PRODOS (SOS shares ProDOS's layout),
     "" a data disk, or not a ProDOS volume."""
     try:
         st = os.stat(path)
@@ -193,7 +194,9 @@ def machine(path):
             root = v.entries(2)
             names = {e["name"].upper(): e for e in root}
             sd = names.get("SYSTEM")
-            if sd and sd["dir"] and "START.GS.OS" in {e["name"].upper() for e in v.entries(sd["key"])}:
+            if "SOS.KERNEL" in names and "PRODOS" not in names:
+                m = "iii"                                   # an Apple /// (SOS) disk, 1.21
+            elif sd and sd["dir"] and "START.GS.OS" in {e["name"].upper() for e in v.entries(sd["key"])}:
                 m = "gs"
             else:
                 sysf = [e for e in root if e["type"] == 0xFF and not e["dir"]]
