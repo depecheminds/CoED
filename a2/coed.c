@@ -740,7 +740,7 @@ static void draw_page(unsigned char sel)
         }
         hline(2, 20, 76, MT_OVER, '-');
     } else {
-        strcpy(t, " CoED  ");
+        strcpy(t, " CoED : ");      /* same as in 80 columns */
         strncat(t, title ? title : "", demo ? 25 : 30);
         bar(0, t, demo ? "Demo " : 0);
         if (mt) {
