@@ -824,6 +824,33 @@ def host_guess():
     return "%s:%d" % (C.cim.lan_ip(), C.cim.LIB.port)
 
 
+def _prodos_like_master(im, vol, raw):
+    """PRODOS laid out as on the ProDOS 2.4.3 master: index block first,
+    then the data blocks in order, so the boot block reads it straight
+    up the disk from track 0 with no seek back. -> (storage, key, used, eof)"""
+    st = raw[0] >> 4
+    key = struct.unpack_from("<H", raw, 0x11)[0]
+    eof = raw[0x15] | (raw[0x16] << 8) | (raw[0x17] << 16)
+    data = vol._fork(st, key, eof)
+    chunks = [data[i:i + 512] for i in range(0, len(data), 512)]
+    if st != 2 or not 1 < len(chunks) <= 256:
+        return im.copy_file(vol, raw)
+    idx = im.alloc()
+    ptrs = []
+    for i, c in enumerate(chunks):
+        if i and not any(c):
+            ptrs.append(0)                   # a hole, as on the master
+            continue
+        n = im.alloc()
+        im.put(n, c)
+        ptrs.append(n)
+    b = bytearray(512)
+    for i, n in enumerate(ptrs):
+        b[i], b[256 + i] = n & 0xFF, n >> 8
+    im.put(idx, b)
+    return 2, idx, sum(1 for n in ptrs if n) + 1, eof
+
+
 def floppy(host=None):
     """COED.po: 280 blocks, bootable. -> bytes. Raises ProdosError."""
     donor = _donor()
@@ -835,7 +862,7 @@ def floppy(host=None):
         im.put(1, bv.block(1))
         root = {compil.ent_name(r).upper(): r for r in compil.raw_entries(bv, 2)}
         r = root.get("PRODOS")
-        im.root_add(r, *im.copy_file(bv, r))
+        im.root_add(r, *_prodos_like_master(im, bv, r))
     im.root_add(_file_raw("COED.SYSTEM", 0xFF, 0x2000, 0x21), *im.fork(program()))
     cfg = ("HOST=%s\r" % (host or host_guess())).encode("ascii")
     im.root_add(_file_raw("COED.CFG", 0x04, 0), *im.fork(cfg))
