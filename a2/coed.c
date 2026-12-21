@@ -525,10 +525,12 @@ static void bar(unsigned char y, const char *s, const char *right)
             cputraw(0x20);              /* inverse space */
         }
         /* the ] prompt of ]CoED: a French character set draws ] as a
-           section sign, so there it is the MouseText right bar */
+           section sign, so there it is built from two MouseText cells,
+           top and bottom lines then a left bar, like the title logo */
         if (acc && b[1] == ']') {
-            gotoxy(1, y);
-            cputraw(0x5A);              /* MouseText right bar */
+            gotoxy(0, y);
+            cputraw(0x5C);              /* upper and lower lines */
+            cputraw(0x5F);              /* left bar */
         }
         return;
     }
