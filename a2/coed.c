@@ -515,6 +515,12 @@ static void bar(unsigned char y, const char *s, const char *right)
     gotoxy(0, y);
     if (mt) {
         cputs(b);
+        /* the ] prompt of ]CoED: a French character set draws ] as a
+           section sign, so there it is the MouseText right bar */
+        if (acc && b[1] == ']') {
+            gotoxy(1, y);
+            cputraw(0x5A);              /* MouseText right bar */
+        }
         return;
     }
     up(b);
@@ -724,7 +730,7 @@ static void draw_page(unsigned char sel)
         body_rows = 17;
         body_x = 3;
         body_w = 74;
-        strcpy(t, " CoED");
+        strcpy(t, " ]CoED");
         for (i = nhist > 4 ? nhist - 4 : 0; i < nhist; ++i) {
             strcat(t, i == 0 ? " : " : " > ");
             strcat(t, htitle[i]);
@@ -740,7 +746,7 @@ static void draw_page(unsigned char sel)
         }
         hline(2, 20, 76, MT_OVER, '-');
     } else {
-        strcpy(t, " CoED  ");
+        strcpy(t, " ]CoED : ");     /* same as in 80 columns */
         strncat(t, title ? title : "", demo ? 25 : 30);
         bar(0, t, demo ? "Demo " : 0);
         if (mt) {
@@ -842,7 +848,7 @@ static void push_hist(const char *t)
 static void ask_host(void)
 {
     text_mode();
-    bar(0, " CoED", 0);
+    bar(0, " ]CoED", 0);
     gotoxy(0, 3);
     cputs(W(" Adresse de CoED sur le NAS,\r\n avec le port d'ACIM, par exemple\r\n 192.168.1.50:8271",
             " CoED's address on the NAS,\r\n with ACIM's port, for example\r\n 192.168.1.50:8271"));
