@@ -1,14 +1,14 @@
 {
  "version": "1.23.3",
- "tag": "cc8996ba96f610530450284474013fae7b738b78",
+ "tag": "61239339ff93ae0f755acff24204853a1375ecd9",
  "image_rev": 1,
  "acim_ref": "ebe96023262c73649b93e97ae5755b6272945894",
- "notes_fr": "Disquette Apple II : vrais accents français (choix Accents dans le menu), ligne du haut continue, même barre ]CoED en 40 et 80 colonnes, signature (c) Emmanuel D.",
- "notes_en": "Apple II floppy: real French accents (Accents menu item), solid window top line, same ]CoED top bar in 40 and 80 columns, (c) signature.",
+ "notes_fr": "Disquette Apple II : vrais accents français (choix Accents dans le menu), barre ]CoED avec le bloc curseur, la même en 40 et 80 colonnes, signature (c) Emmanuel D.",
+ "notes_en": "Apple II floppy: real French accents (Accents menu item), ]CoED top bar with the cursor block, same in 40 and 80 columns, (c) signature.",
  "files": {
   "VERSION": "42666b76fede2919935949ad91686c2619a0a27ce59de29c5f200f26ab8a8e43",
   "a2.py": "ba2f43c904b12c1eb6c232153538600feb50b7b2492d3d5da811c4b1cb826eca",
-  "a2bin.py": "c68223c6ffbe04218959bb75529d464cd0c74948cb66371b9e4b1f3e09231c18",
+  "a2bin.py": "b7bfaf4bd8566dad9bf1980858a70b8d99312ca171cb9811c4c9f206aa29bb8f",
   "activity.py": "f5ae9541dd1f6d9638c88fd4c93ec389e9825e6280c30194a460611d3ee5ce5a",
   "asimov.py": "03043399db19067f3284c0d79792ce9a71c4b27c73de3823a8c4d739d64eabd1",
   "auth.py": "6ed1bd72d70189ca0bf92bd73891f6bef22c78728d2db9ea4c6651419b9cbc22",
