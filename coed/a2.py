@@ -626,6 +626,20 @@ def page(path, q, lang, mach, handler, ip, wid="40"):
             p.h(p.T("FICHE", "SHEET"))
             p.t(p.T("Ce disque n'est plus sur le NAS.", "That disk is no longer on the NAS."))
             return p
+        if q.get("ok") != "1":
+            # The CoGS SDK's rule for VOL_URL_SET: say what changes on the
+            # card and wait for a yes. Unit 1 is kept in the card's flash.
+            p.h(p.T("DEMARRER", "START"))
+            p.u(i.display)
+            p.t()
+            p.wrap(p.T("La carte met ce disque dans son lecteur 1 et le garde, "
+                    "comme Browse Disks, puis l'Apple II demarre dessus.",
+                    "The card puts this disk in its drive 1 and keeps it there, "
+                    "as Browse Disks does, then the Apple II starts from it."), most=4)
+            p.t()
+            p.item(p.T("Oui, demarrer", "Yes, start"), "=/a2/boot?ok=1&i=" + q.get("i", ""))
+            p.item(p.T("Non, retour", "No, back"), "!back")
+            return p
         url = handler.base_url() + C.cim.encode_path(i.rel_path())
         C.lib().log("CoED: Apple II boots %s (%s)" % (i.rel_path(), user or "-"))
         p.msg(p.T("Demarrage...", "Starting..."))
