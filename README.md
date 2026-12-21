@@ -111,6 +111,8 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 
 **CoED on the IIGS itself** (1.22): a Super Hi-Res program with the mouse and the box covers in color, booting from its own disk (5.27).
 
+**Weather, news and messages on the Apple II** (1.25): the NAS fetches them, the Apple II shows them (5.28).
+
 ---
 
 ## 3. What it cannot do, and why
@@ -523,6 +525,25 @@ The same CoED as COED.SYSTEM (5.23), drawn for the IIGS: menu bar, windows, butt
 
 **Honest limits.** Tested in a 65816 emulator with a software model of the IIGS and of the card, **not yet on a real IIGS or with a real card**. No music, no import from the IIGS (the console does that). Sources are in [`gs/`](gs/).
 
+### 5.28 Weather, news and messages on the Apple II (1.25)
+
+<p align="center"><img src="docs/screenshots/en-a2-weather.png" width="49%" alt="Weather in 80 columns"> <img src="docs/screenshots/en-a2-news.png" width="49%" alt="News titles in 40 columns"><br>
+<img src="docs/screenshots/en-iigs-weather.png" width="49%" alt="Weather on the IIGS"> <img src="docs/screenshots/en-iigs-messages.png" width="49%" alt="Messages on the IIGS"></p>
+
+The menu of COED.SYSTEM (5.23) and the IIGS home screen (5.27) have a **Weather, news, messages** line. The NAS fetches the information over HTTPS, the Apple II shows it. Nothing to redo on the floppy.
+
+* **Weather**: the weather now, seven days, then hour by hour. The temperature also shows at the top of the menu.
+* **News**: up to six sources, with the first 40 titles of each. <kbd>Return</kbd> opens the summary, <kbd>N</kbd> and <kbd>P</kbd> go from one article to the next (the arrows on the IIGS).
+* **Messages**: a small shared board. Write in the console or on the Apple II (one line, 60 characters at most), and everyone sees it. The last 40 are kept.
+
+**Set it once.** **CoGS card** tab, **Weather, news and messages** box: type your town and pick it in the list, then add sources (franceinfo, Le Monde, A2Central, or the address of any RSS or Atom feed). With accounts, only an admin changes the town and the sources; a guest reads messages but cannot write any.
+
+**What leaves the NAS.** Nothing until you set it up. After that, CoED only asks when somebody opens a page, and at most once per half hour and per source. [Open-Meteo.com](https://open-meteo.com/) (free for non-commercial use, no account, no key) receives the town's coordinates to about a kilometer. News sites see one read of their feed. Messages never leave your network.
+
+**The demo without a card** also holds the weather and the first five titles of each source, as they were when the floppy was made, so it names your town. The messages are not on it.
+
+**Honest limits.** Only the title and the summary the site publishes are shown, not the whole article. Tested with local stand-ins for Open-Meteo and the feeds, not yet with a real card.
+
 ---
 
 ## 6. Accounts and roles
@@ -722,6 +743,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * `coed/more.py` (1.11): disk of the day, game sheets and manuals, emulator captures, the *play next* list, playlists and stations (CoED adds virtual categories to ACIM's catalog pages and answers the card's station list, without touching `cim.py`), and the weekly wall. `coed/bdx.py`: the Brutal Deluxe walk, reusing the Asimov one.
 * `coed/selfupdate.py` (1.12): **Update now**. Fetches the files named in `coed/MANIFEST.json` (made by `tools/mkmanifest.py` at each release; the files are fetched from the exact commit it names), checks each SHA-256, and hands over to `run.py`, which picks the code to run and rolls back a version that does not start.
 * `coed/sources.py` (1.13): What is the 2gs? (category pages, then one page per title) and the Apple II Documentation Project (its `index.txt`), shown in the Archives tab and used by the game sheets.
+* `coed/bulletin.py` (1.25): the weather (Open-Meteo), RSS and Atom feeds, the messages, and their pages for both Apple II programs. Settings in `cache/coed/bulletin.json`.
 * The pixel font is built by `tools/mkfont.py` from the Adafruit GFX classic 5×7 glyphs, with French accents.
 * Standard library only on the Python side (ACIM's converters need ffmpeg, Pillow and numpy, installed by the Dockerfile).
 
@@ -737,6 +759,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * **apple2js** (the ▶ Try emulator) by Will Scullin and contributors, MIT License, [github.com/whscullin/apple2js](https://github.com/whscullin/apple2js). Not included in this repository: the Dockerfile builds it from a pinned commit.
 * **cc65** (the C compiler and runtime inside COED.SYSTEM), zlib License, [cc65.github.io](https://cc65.github.io/).
 * **CoGS SDK** by Rob Perissi, MIT License, [github.com/rperissi/cogs-sdk](https://github.com/rperissi/cogs-sdk): COED.SYSTEM's card code (a2/cogs.s) follows its probe, startup check and drain. ProDOS 2.4.3 is not in this repository: the NAS downloads it from the [ProDOS-8 project](https://github.com/ProDOS-8/ProDOS8-Releases) (prodos8.com) when it makes the Apple II floppy.
+* **Weather**: data by [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. News titles and summaries belong to their publishers.
 * **Font**: glyphs from the Adafruit GFX Library classic 5×7 font, © 2012 Adafruit Industries, BSD License.
 * Apple II, IIGS, ProDOS and GS/OS are trademarks of Apple Inc. This project is not affiliated with Apple.
 

@@ -35,6 +35,7 @@ import time
 import unicodedata
 import urllib.parse
 
+import bulletin
 import compil
 import prodos
 
@@ -80,7 +81,9 @@ def ascii(s, n=W):
     to a floppy that says it understands them (X-CoED-X) and drops the
     accent for any other client."""
     s = unicodedata.normalize("NFC", str(s or ""))
-    s = s.replace("’", "'").replace("–", "-").replace("—", "-").replace("…", "...")
+    for a, b in (("’", "'"), ("–", "-"), ("—", "-"), ("…", "..."), ("œ", "oe"), ("Œ", "OE"), ("€", "EUR"),
+                 ("« ", '"'), (" »", '"'), ("«", '"'), ("»", '"'), ("“", '"'), ("”", '"')):
+        s = s.replace(a, b)
     s = "".join(c if c in ACCENTS else unicodedata.normalize("NFKD", c) for c in s)
     s = "".join(c for c in s if 32 <= ord(c) < 127 or c in ACCENTS).replace("|", "/")
     # A French (or other national) character set swaps these: on a French
@@ -336,7 +339,9 @@ def page_home(p, user, mach):
     favs = [i for i in ok if (user or "*") in X.META.get(i.rel_path(), {}).get("fav", [])]
     nxt = [n for n in M.next_view()]
     p.h("MENU")
-    p.t(p.T("Bonjour %s." % user, "Hello %s." % user) if user else p.T("Bonjour.", "Hello."))
+    hello = p.T("Bonjour %s." % user, "Hello %s." % user) if user else p.T("Bonjour.", "Hello.")
+    wx = bulletin.now_line(p.fr)
+    p.t(next((x for x in (hello + "  " + wx, hello + "  " + wx.rsplit(",", 1)[0]) if wx and len(x) <= p.w), hello))
     p.t(p.T("%d disques sur le NAS pour cet Apple." % len(ok), "%d disks on the NAS for this Apple." % len(ok)))
     p.t()
     p.item(p.T("Bibliothèque de A à Z", "Library, A to Z"), "/a2/list?k=all")
@@ -344,6 +349,7 @@ def page_home(p, user, mach):
     p.item(p.T("Mes favoris (%d)" % len(favs), "My favorites (%d)" % len(favs)), "/a2/list?k=fav")
     p.item(p.T("A jouer (%d)" % len(nxt), "Play next (%d)" % len(nxt)), "/a2/list?k=next")
     p.item(p.T("Disque du jour", "Disk of the day"), "/a2/daily")
+    p.item(p.T("Météo, actus, messages", "Weather, news, messages"), "/a2/infos")
     p.prompt(p.T("Rechercher", "Search"), "/a2/list?k=q&q=")
     p.item(p.T("Derniers arrivés", "Newest"), "/a2/list?k=new")
     p.item(p.T("Les plus joués", "Most played"), "/a2/list?k=top")
@@ -363,6 +369,9 @@ def page_home(p, user, mach):
     if user:
         p.item(p.T("Se déconnecter", "Sign out"), "=/a2/logout")
     p.item(p.T("Quitter", "Quit"), "!quit")
+    room = 17 if p.cols == 80 else 19           # rows on screen: "Quit" must stay visible
+    while sum(l[:2] in ("T|", "U|", "I|", "P|") for l in p.lines) > room and "T|" in p.lines:
+        p.lines.remove("T|")
     if p.cols == 80:
         p.foot(p.T(" Return:Ouvrir  Esc:Retour", " Return:Open  Esc:Back"))
     else:
@@ -638,6 +647,8 @@ def page(path, q, lang, mach, handler, ip, wid="40", demo=False):
         return page_disk(p, q, user, mach, role)
     if path == "/a2/daily":
         return page_daily(p, q, user, mach, role)
+    if path in bulletin.A2_PATHS:
+        return bulletin.a2_page(p, path, q, user, role)
     if path == "/a2/fav":
         i = _by_key(q.get("i", ""))
         if i:
@@ -705,7 +716,7 @@ def page(path, q, lang, mach, handler, ip, wid="40", demo=False):
 DEMO_VARIANTS = (("F8", "fr", "80"), ("F4", "fr", "40/80"), ("F2", "fr", "40"),
                  ("E8", "en", "80"), ("E4", "en", "40/80"), ("E2", "en", "40"))
 DEMO_MAX = 14000                 # bytes per file: six fit beside the program
-DEMO_SKIP = ("/a2/fav", "/a2/next", "/a2/logout", "/a2/login")
+DEMO_SKIP = ("/a2/fav", "/a2/next", "/a2/logout", "/a2/login", "/a2/say")
 
 
 class _DemoHandler(object):
@@ -734,7 +745,7 @@ def _demo_targets(body):
 
 def demo_file(lang, wid, mach="2ee"):
     """One demo file. -> bytes."""
-    seen, order, pages, size = set(), ["/a2/"], {}, 0
+    seen, order, pages, size = set(), ["/a2/", "/a2/infos"], {}, 0
     h = _DemoHandler()
     while order:
         t = order.pop(0)
@@ -751,7 +762,11 @@ def demo_file(lang, wid, mach="2ee"):
             continue
         pages[t] = body
         size += len(body) + len(t) + 12
-        order.extend(x for x in _demo_targets(body) if x not in seen)
+        more = [x for x in _demo_targets(body) if x not in seen]
+        if path == "/a2/infos":
+            order[0:0] = more            # weather and news titles before the game sheets
+        else:
+            order.extend(more)
     head = "COEDDEMO %d\n" % len(pages)
     idx_len = len(head) + sum(len("%05d %s\n" % (0, t)) for t in pages)
     idx, data, off = [], [], idx_len
