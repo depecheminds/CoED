@@ -76,7 +76,15 @@ def ascii(s, n=W):
     s = unicodedata.normalize("NFKD", str(s or ""))
     s = s.replace("’", "'").replace("–", "-").replace("—", "-").replace("…", "...")
     s = "".join(c for c in s if 32 <= ord(c) < 127).replace("|", "/")
+    # A French (or other national) character set swaps these: on a French
+    # Apple IIc "]" shows as a section sign, "[" as a degree sign, "{" as
+    # e-acute... Keep the pages to characters every set agrees on.
+    s = s.replace("][", "II").translate(_NATIONAL)
     return s[:n]
+
+
+_NATIONAL = str.maketrans({"[": "(", "]": ")", "{": "(", "}": ")", "\\": "/",
+                           "@": "a", "`": "'", "~": "-", "#": "No."})
 
 
 def wrap(s, n=W, most=6):
@@ -284,7 +292,7 @@ def page_login(p, q, ip, user_count):
         p.t()
         p.prompt(p.T("Nom du compte", "Account name"), "/a2/login?u=")
         p.item(p.T("Quitter", "Quit"), "!quit")
-        p.foot(p.T(" RETURN:ECRIRE  ESC:RETOUR", " RETURN:TYPE  ESC:BACK"))
+        p.foot(p.T(" Return:Ecrire  Esc:Retour", " Return:Type  Esc:Back"))
         return p
     real = next((n for n in C.ACCOUNTS.users if n.lower() == name.lower()), None)
     if "pin" in q:
@@ -335,9 +343,9 @@ def page_home(p, user, mach):
         p.item(p.T("Se deconnecter", "Sign out"), "=/a2/logout")
     p.item(p.T("Quitter", "Quit"), "!quit")
     if p.cols == 80:
-        p.foot(p.T(" RETURN:OUVRIR  ESC:RETOUR", " RETURN:OPEN  ESC:BACK"))
+        p.foot(p.T(" Return:Ouvrir  Esc:Retour", " Return:Open  Esc:Back"))
     else:
-        p.foot(p.T(" RETURN:OUVRIR  ESC:RETOUR   by E.D.", " RETURN:OPEN  ESC:BACK      by E.D."))
+        p.foot(p.T(" Return:Ouvrir  Esc:Retour   by E.D.", " Return:Open  Esc:Back      by E.D."))
     return p
 
 
@@ -410,7 +418,7 @@ def page_list(p, q, user, mach):
     if n > 0:
         p.item(p.T("< Page precedente", "< Previous page"), "=" + base + str(n - 1))
         p.key("P", "=" + base + str(n - 1))
-    p.foot(p.T(" RETURN:FICHE N/P:PAGES ESC:RETOUR", " RETURN:SHEET N/P:PAGES ESC:BACK"))
+    p.foot(p.T(" Return:Fiche N/P:Pages Esc:Retour", " Return:Sheet N/P:Pages Esc:Back"))
     return p
 
 
@@ -484,7 +492,7 @@ def page_disk(p, q, user, mach, role):
                p.T("Ajouter a A JOUER", "Add to PLAY NEXT"), "/a2/next?i=" + k)
         p.key("J" if p.fr else "N", "/a2/next?i=" + k)
     p.item(p.T("Retour", "Back"), "!back")
-    p.foot(p.T(" RETURN:OK D:DEMARRER F:FAVORI J:A JOUER", " RETURN:OK S:START F:FAV N:PLAY NEXT"))
+    p.foot(p.T(" Return:OK D:Demarrer F:Favori J:A jouer", " Return:OK S:Start F:Fav N:Play next"))
     return p
 
 
@@ -526,7 +534,7 @@ def page_daily(p, q, user, mach, role):
     p.item(p.T("Un autre", "Another one"), "/a2/daily?n=1")
     p.key("A", "/a2/daily?n=1")
     p.item(p.T("Retour", "Back"), "!back")
-    p.foot(p.T(" RETURN:OK  A:UN AUTRE  ESC:RETOUR", " RETURN:OK  A:ANOTHER  ESC:BACK"))
+    p.foot(p.T(" Return:OK  A:Un autre  Esc:Retour", " Return:OK  A:Another  Esc:Back"))
     return p
 
 
@@ -824,6 +832,33 @@ def host_guess():
     return "%s:%d" % (C.cim.lan_ip(), C.cim.LIB.port)
 
 
+def _prodos_like_master(im, vol, raw):
+    """PRODOS laid out as on the ProDOS 2.4.3 master: index block first,
+    then the data blocks in order, so the boot block reads it straight
+    up the disk from track 0 with no seek back. -> (storage, key, used, eof)"""
+    st = raw[0] >> 4
+    key = struct.unpack_from("<H", raw, 0x11)[0]
+    eof = raw[0x15] | (raw[0x16] << 8) | (raw[0x17] << 16)
+    data = vol._fork(st, key, eof)
+    chunks = [data[i:i + 512] for i in range(0, len(data), 512)]
+    if st != 2 or not 1 < len(chunks) <= 256:
+        return im.copy_file(vol, raw)
+    idx = im.alloc()
+    ptrs = []
+    for i, c in enumerate(chunks):
+        if i and not any(c):
+            ptrs.append(0)                   # a hole, as on the master
+            continue
+        n = im.alloc()
+        im.put(n, c)
+        ptrs.append(n)
+    b = bytearray(512)
+    for i, n in enumerate(ptrs):
+        b[i], b[256 + i] = n & 0xFF, n >> 8
+    im.put(idx, b)
+    return 2, idx, sum(1 for n in ptrs if n) + 1, eof
+
+
 def floppy(host=None):
     """COED.po: 280 blocks, bootable. -> bytes. Raises ProdosError."""
     donor = _donor()
@@ -835,7 +870,7 @@ def floppy(host=None):
         im.put(1, bv.block(1))
         root = {compil.ent_name(r).upper(): r for r in compil.raw_entries(bv, 2)}
         r = root.get("PRODOS")
-        im.root_add(r, *im.copy_file(bv, r))
+        im.root_add(r, *_prodos_like_master(im, bv, r))
     im.root_add(_file_raw("COED.SYSTEM", 0xFF, 0x2000, 0x21), *im.fork(program()))
     cfg = ("HOST=%s\r" % (host or host_guess())).encode("ascii")
     im.root_add(_file_raw("COED.CFG", 0x04, 0), *im.fork(cfg))
