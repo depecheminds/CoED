@@ -1,6 +1,6 @@
 {
  "version": "1.22.0",
- "tag": "cf4df9d5cb2c5994395e225cc1f028943a64b53f",
+ "tag": "55aea99afe184f2deebda9e5a897461c56110c19",
  "image_rev": 1,
  "acim_ref": "ebe96023262c73649b93e97ae5755b6272945894",
  "notes_fr": "CoED sur le IIGS : un programme en Super Hi-Res, à la souris, avec les jaquettes en couleurs, sur son propre disque « CoED IIGS ».",
@@ -15,7 +15,7 @@
   "backup.py": "20a485e8af886f5c583aeee6f638c28ebb48792229083fabcc14ca076f410e13",
   "bdx.py": "accb0349759c67b9c9fa16bd625c029f4ecf6989182f9792c1fadfb032335d22",
   "checks.py": "b28d971426267b3587e1b59bd7d52dbee13d494aea9a69a0cd185c9e0bf61775",
-  "coed.py": "82ad6e64e7e0bd195c0c52020f015d9e057a571569487ee24208c4d40c4e6c26",
+  "coed.py": "a807bcabe332a4b58d825e55a6d57a639a66fd24be0d92f5622243c86e0cfc27",
   "compil.py": "7b62e61fe62dbc436c47f2a8a9c7d7fa65e74d107a698d64fee3de7328a0af85",
   "covers.py": "66785a8566d771a18f99f0f5035652dc4136daa37957c0980098dda4f1b245ed",
   "dupes.py": "16b2f4aa0a48da944b9ce3829b5abc0fceb54a0f5eca168ef128e084cd2f3e78",
