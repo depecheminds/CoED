@@ -499,7 +499,7 @@ static void inv_raw(const char *s)
 static void bar(unsigned char y, const char *s, const char *right)
 {
     static char b[81];
-    unsigned char n, r;
+    unsigned char n, r, blk;
     memset(b, ' ', cols);
     b[cols] = 0;
     n = strlen(s);
@@ -512,9 +512,18 @@ static void bar(unsigned char y, const char *s, const char *right)
             memcpy(b + cols - r, right, r);
     }
     nat(b);
+    /* \177 marks the cursor block after CoED, as on the title screen */
+    for (blk = 0; b[blk] && b[blk] != 0x7F; ++blk)
+        ;
+    if (b[blk])
+        b[blk] = ' ';
     gotoxy(0, y);
     if (mt) {
         cputs(b);
+        if (blk < cols) {
+            gotoxy(blk, y);
+            cputraw(0x20);              /* inverse space */
+        }
         /* the ] prompt of ]CoED: a French character set draws ] as a
            section sign, so there it is the MouseText right bar */
         if (acc && b[1] == ']') {
@@ -730,24 +739,24 @@ static void draw_page(unsigned char sel)
         body_rows = 17;
         body_x = 3;
         body_w = 74;
-        strcpy(t, " ]CoED");
+        strcpy(t, " ]CoED\177");
         for (i = nhist > 4 ? nhist - 4 : 0; i < nhist; ++i) {
             strcat(t, i == 0 ? " : " : " > ");
             strcat(t, htitle[i]);
         }
         bar(0, t, demo ? "Demo  (c) Emmanuel D. " : "(c) Emmanuel D. ");
         hline(0, 1, 80, MT_HLINE, '-');
-        /* the window: a MouseText line on top (the underscore glyph leaves
-           a gap between letters), bars down the sides, a line under */
-        hline(2, 2, 76, MT_HLINE, '_');
+        /* the window: underscores on top (solid on a real Apple, and they
+           meet the side bars), bars down the sides, a line under */
+        hline(2, 2, 76, 0, '_');
         for (y = 3; y < 20; ++y) {
             glyph(2, y, MT_LEFT, '|');
             glyph(77, y, MT_RIGHT, '|');
         }
         hline(2, 20, 76, MT_OVER, '-');
     } else {
-        strcpy(t, " ]CoED : ");     /* same as in 80 columns */
-        strncat(t, title ? title : "", demo ? 25 : 30);
+        strcpy(t, " ]CoED\177 : ");  /* same as in 80 columns */
+        strncat(t, title ? title : "", demo ? 24 : 29);
         bar(0, t, demo ? "Demo " : 0);
         if (mt) {
             hline(0, 1, 40, MT_HLINE, '-');
@@ -848,7 +857,7 @@ static void push_hist(const char *t)
 static void ask_host(void)
 {
     text_mode();
-    bar(0, " ]CoED", 0);
+    bar(0, " ]CoED\177", 0);
     gotoxy(0, 3);
     cputs(W(" Adresse de CoED sur le NAS,\r\n avec le port d'ACIM, par exemple\r\n 192.168.1.50:8271",
             " CoED's address on the NAS,\r\n with ACIM's port, for example\r\n 192.168.1.50:8271"));
