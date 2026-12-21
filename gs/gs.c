@@ -38,7 +38,7 @@
  * from palette 1 up), the palette number of each row, the pixels.
  * A full-screen picture: 512 bytes of palettes, 200 SCBs, 32000 of pixels.
  *
- * by Emmanuel D. - MIT licence, like the rest of CoED.
+ * (c) Emmanuel D. - MIT licence, like the rest of CoED.
  */
 #include <apple2.h>
 #include <conio.h>
@@ -701,7 +701,7 @@ static void status_line(void)
         text(4, 191, 4, f);
     /* the discreet signature of the ED family, when there is room */
     if (strlen(msg[0] ? msg : f) < 38)
-        text(234, 191, 12, "by Emmanuel D.");
+        text(228, 191, 12, "(c) Emmanuel D.");
 }
 
 static void draw_page(void)
@@ -1342,7 +1342,7 @@ int main(void)
     solid(38, 44, 244, 72, 1);
     outline(38, 44, 244, 72, 0);
     mark(54, 58, 6, 0);
-    text(190, 104, 4, "by Emmanuel D.");
+    text(184, 104, 4, "(c) Emmanuel D.");
     splash_line(W("Recherche de la carte CoGS...", "Looking for the CoGS card..."));
     if (!card_find()) {
         splash_line(W("Pas de carte CoGS dans cet Apple IIGS.", "No CoGS card in this Apple IIGS."));
