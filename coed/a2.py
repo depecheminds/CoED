@@ -326,13 +326,13 @@ def page_home(p, user, mach):
     p.item(p.T("Derniers arrives", "Newest"), "/a2/list?k=new")
     p.item(p.T("Les plus joues", "Most played"), "/a2/list?k=top")
     p.t()
-    p.item(p.T("In English", "En francais"), "/a2/lang?l=%s" % (p.fr and "en" or "fr"))
+    p.item(p.T("In English", "En francais"), "=/a2/lang?l=%s" % (p.fr and "en" or "fr"))
     if p.cols == 80:
         p.item(p.T("Ecran en 40 colonnes", "40-column screen"), "!cols")
     elif p.can80:
         p.item(p.T("Ecran en 80 colonnes", "80-column screen"), "!cols")
     if user:
-        p.item(p.T("Se deconnecter", "Sign out"), "/a2/logout")
+        p.item(p.T("Se deconnecter", "Sign out"), "=/a2/logout")
     p.item(p.T("Quitter", "Quit"), "!quit")
     if p.cols == 80:
         p.foot(p.T(" RETURN:OUVRIR  ESC:RETOUR", " RETURN:OPEN  ESC:BACK"))
@@ -574,12 +574,14 @@ def reply(handler):
     return True
 
 
-def page(path, q, lang, mach, handler, ip, wid="40"):
+def page(path, q, lang, mach, handler, ip, wid="40", demo=False):
     p = Page(lang, width=80 if wid == "80" else 40)
     p.can80 = "80" in wid
     A = C.ACCOUNTS
     user, role = None, "admin"
-    if A.enabled:
+    if demo:
+        role = "user"
+    elif A.enabled:
         user, u = from_token(handler.headers.get("X-CoED-A2") or "")
         role = u and u.get("role", "guest") or None
         if path == "/a2/login" or not user:
@@ -653,6 +655,78 @@ def page(path, q, lang, mach, handler, ip, wid="40"):
     p.t(p.T("Page inconnue : ", "Unknown page: ") + ascii(path))
     p.item(p.T("Menu", "Menu"), "/a2/")
     return p
+
+
+# ------------------------------------------------------------ the demo
+
+# Without a CoGS card (an Apple IIc, an emulator), COED.SYSTEM can open a
+# demo: pages written on the floppy by this same code, from the library as
+# it is when the floppy is made, so what the demo shows is what the card
+# would bring. One file per language and width, DEMOF8 = French in 80
+# columns, F4 = 40 with an 80-column card, F2 = 40 only (E for English):
+#   COEDDEMO n
+#   offset path          (n lines; offset of the page from the file start)
+#   page lines, then a line "@" after each page
+# Nothing that changes anything is visited: favorites, PLAY NEXT, logout
+# "another disk of the day" and the boot itself (only its question) stay out.
+DEMO_VARIANTS = (("F8", "fr", "80"), ("F4", "fr", "40/80"), ("F2", "fr", "40"),
+                 ("E8", "en", "80"), ("E4", "en", "40/80"), ("E2", "en", "40"))
+DEMO_MAX = 14000                 # bytes per file: six fit beside the program
+DEMO_SKIP = ("/a2/fav", "/a2/next", "/a2/logout", "/a2/login")
+
+
+class _DemoHandler(object):
+    headers = {}
+
+    def base_url(self):
+        return "http://demo/"
+
+
+def _demo_targets(body):
+    out = []
+    for l in body.decode("ascii", "replace").split("\n"):
+        f = l.split("|")
+        if len(f) >= 3 and f[0] in ("I", "K"):
+            t = f[2]
+        elif len(f) >= 2 and f[0] == "R":
+            t = f[1]
+        else:
+            continue
+        t = t.lstrip("=")
+        if t.startswith("/a2/") and not t.startswith(DEMO_SKIP) and "ok=1" not in t \
+                and not t.startswith("/a2/daily?n"):
+            out.append(t)
+    return out
+
+
+def demo_file(lang, wid, mach="2ee"):
+    """One demo file. -> bytes."""
+    seen, order, pages, size = set(), ["/a2/"], {}, 0
+    h = _DemoHandler()
+    while order:
+        t = order.pop(0)
+        if t in seen:
+            continue
+        seen.add(t)
+        path, _, qs = t.partition("?")
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(qs, keep_blank_values=True).items()}
+        try:
+            body = page(path, q, lang, mach, h, "127.0.0.1", wid, demo=True).body()
+        except Exception:
+            continue
+        if len(body) > 3900 or size + len(body) + len(t) + 12 > DEMO_MAX:
+            continue
+        pages[t] = body
+        size += len(body) + len(t) + 12
+        order.extend(x for x in _demo_targets(body) if x not in seen)
+    head = "COEDDEMO %d\n" % len(pages)
+    idx_len = len(head) + sum(len("%05d %s\n" % (0, t)) for t in pages)
+    idx, data, off = [], [], idx_len
+    for t, b in pages.items():
+        idx.append("%05d %s\n" % (off, t))
+        data.append(b + b"@\n")
+        off += len(b) + 2
+    return (head + "".join(idx)).encode("ascii") + b"".join(data)
 
 
 # ------------------------------------------------------------ the floppy
@@ -765,6 +839,12 @@ def floppy(host=None):
     im.root_add(_file_raw("COED.SYSTEM", 0xFF, 0x2000, 0x21), *im.fork(program()))
     cfg = ("HOST=%s\r" % (host or host_guess())).encode("ascii")
     im.root_add(_file_raw("COED.CFG", 0x04, 0), *im.fork(cfg))
+    for name, lang, wid in DEMO_VARIANTS:
+        try:
+            im.root_add(_file_raw("DEMO" + name, 0x04, 0), *im.fork(demo_file(lang, wid)))
+        except Exception:
+            import traceback
+            traceback.print_exc()           # no demo is better than no floppy
     return bytes(im.img)
 
 

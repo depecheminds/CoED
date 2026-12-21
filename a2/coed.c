@@ -81,6 +81,7 @@ static void mode40(void);
 static unsigned char can80;             /* an 80-column card is there */
 static unsigned char want40;            /* COLS=40 in COED.CFG */
 static unsigned char timed_out;
+static unsigned char demo;              /* no card: pages from DEMOxx files */
 static unsigned int http_status;
 static char msg[41];
 static char *footer;
@@ -165,6 +166,65 @@ static unsigned char wait_reply(unsigned char op, unsigned char *dst, unsigned i
     return 0;
 }
 
+/* The demo file for the current language and width: DEMOF8, DEMOF4,
+   DEMOF2, DEMOE8... (see "the demo" in coed/a2.py). */
+static char *demo_name(void)
+{
+    static char n[8];
+    strcpy(n, "DEMO");
+    n[4] = en ? 'E' : 'F';
+    n[5] = can80 && !want40 ? '8' : (can80 ? '4' : '2');
+    n[6] = 0;
+    return n;
+}
+
+/* A demo page: look the path up in the file's index, then read the page
+   up to its "@" line. A page CoED did not write there gets a short note. */
+static unsigned char demo_fetch(const char *u)
+{
+    static char l[URL_MAX + 10];
+    FILE *f;
+    unsigned int n, k;
+    long off = -1;
+    char *e;
+    if (!strncmp(u, "http://", 7))
+        u = strchr(u + 7, '/');
+    if (!u)
+        u = "/a2/";
+    f = fopen(demo_name(), "r");
+    if (f && fgets(l, sizeof l, f) && !strncmp(l, "COEDDEMO ", 9)) {
+        n = atoi(l + 9);
+        for (k = 0; k < n && fgets(l, sizeof l, f); ++k) {
+            e = strchr(l, '\n');
+            if (e)
+                *e = 0;
+            if (!strcmp(l + 6, u)) {
+                off = atol(l);
+                break;
+            }
+        }
+    }
+    if (f && off >= 0 && !fseek(f, off, SEEK_SET)) {
+        n = fread(page, 1, PAGE_MAX, f);
+        page[n] = 0;
+        e = strstr(page, "\n@\n");
+        if (e)
+            e[1] = 0;
+    } else {
+        unsigned char b = strstr(u, "/a2/boot") != 0;
+        sprintf(page, "COED1\nH|DEMO\nT|\nT|%s\nT|%s\nT|\nI|%s|!back\n",
+                b ? W("En demo, aucun disque ne", "In the demo, no disk starts:")
+                  : W("En demo, cette page viendrait", "In the demo, this page would come"),
+                b ? W("demarre : il faut la carte CoGS.", "that needs the CoGS card.")
+                  : W("du NAS, par la carte CoGS.", "from the NAS, through the CoGS card."),
+                W("Retour", "Back"));
+    }
+    if (f)
+        fclose(f);
+    http_status = 200;
+    return 0;
+}
+
 /* GET url with RETAIN, then pull the body through handle 2 into page[].
    0 on success, else a short reason in msg. */
 static unsigned char fetch(const char *u)
@@ -175,6 +235,8 @@ static unsigned char fetch(const char *u)
     unsigned char op, ul;
     char *h;
 
+    if (demo)
+        return demo_fetch(u);
     ul = (unsigned char)strlen(u);
     n = 0;
     req[n++] = 0;                           /* socket 0 */
@@ -614,7 +676,7 @@ static void draw_page(unsigned char sel)
             strcat(t, i == 0 ? " : " : " > ");
             strcat(t, htitle[i]);
         }
-        bar(0, t, W("BY EMMANUEL D. ", "BY EMMANUEL D. "));
+        bar(0, t, demo ? "DEMO  BY EMMANUEL D. " : "BY EMMANUEL D. ");
         hline(0, 1, 80, MT_HLINE, '-');
         /* the window: underscores on top, bars down the sides, a line under */
         hline(2, 2, 76, 0, '_');
@@ -625,8 +687,8 @@ static void draw_page(unsigned char sel)
         hline(2, 20, 76, MT_OVER, '-');
     } else {
         strcpy(t, " ]CoED  ");
-        strncat(t, title ? title : "", 30);
-        bar(0, t, 0);
+        strncat(t, title ? title : "", demo ? 25 : 30);
+        bar(0, t, demo ? "DEMO " : 0);
     }
     y = body_top;
     n = 0;
@@ -763,9 +825,9 @@ static unsigned char load(const char *target)
             case 'H': title = l + 2; break;
             case 'F': footer = l + 2; break;
             case 'M': strncpy(msg, l + 2, 40); msg[40] = 0; break;
-            case 'S': strncpy(token, l + 2, sizeof token - 1); cfg_save(); break;
+            case 'S': if (!demo) { strncpy(token, l + 2, sizeof token - 1); cfg_save(); } break;
             case 'L': en = l[2] == 'e'; break;
-            case 'B': boot(l + 2); break;
+            case 'B': if (!demo) boot(l + 2); break;
             case 'R': strncpy(t, l + 2, URL_MAX - 1); redirect = 1; break;
             }
         }
@@ -979,10 +1041,25 @@ int main(void)
     title_screen(W(" Recherche de la carte CoGS...", " Looking for the CoGS card..."));
     s = cogs_find();
     if (!s) {
+        FILE *f;
         title_screen(gs ? W(" Pas de carte : slot sur Your Card ?", " No card: is the slot on Your Card?")
                         : W(" Pas de carte CoGS dans cet Apple II.", " No CoGS card in this Apple II."));
-        cgetc();
-        text_mode();
+        f = fopen(demo_name(), "r");
+        if (f) {
+            fclose(f);
+            row(22, W(" D : voir la demo    Esc : quitter", " D: see the demo    Esc: quit"));
+        }
+        if (!f || (cgetc() | 0x20) != 'd') {
+            if (!f)
+                cgetc();
+            text_mode();
+            return 0;
+        }
+        demo = 1;
+        run();
+        mode40();
+        *(unsigned char *)0xC051 = 0;
+        clrscr();
         return 0;
     }
     if (!card_ok()) {
