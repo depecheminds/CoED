@@ -447,7 +447,27 @@ static void up(char *s)
             *s -= 32;
 }
 
-/* a whole inverse row, text upper-cased (inverse has no lowercase) */
+/* Inverse in mixed case. The alternate character set (enhanced //e, IIc,
+   IIGS: the one MouseText needs) has inverse lowercase at $60-$7F, inverse
+   capitals at $00-$1F and inverse digits and signs at $20-$3F; cc65's
+   revers() only reaches capitals, so the codes go out raw. */
+static void inv_raw(const char *s)
+{
+    unsigned char c;
+    for (; *s; ++s) {
+        c = (unsigned char)*s;
+        if (c >= 0x40 && c < 0x60)
+            c -= 0x40;
+        else if (c >= 0x80)
+            c = '?';
+        cputraw(c);
+    }
+}
+
+/* The top and bottom rows. With MouseText (mt) they are plain text in
+   mixed case between MouseText lines: on a real green screen, small
+   inverse capitals in a full-width bar were hard to read (first test on
+   an Apple IIc). Without it, a whole inverse row in capitals as before. */
 static void bar(unsigned char y, const char *s, const char *right)
 {
     static char b[81];
@@ -463,8 +483,12 @@ static void bar(unsigned char y, const char *s, const char *right)
         if (r < cols - n)
             memcpy(b + cols - r, right, r);
     }
-    up(b);
     gotoxy(0, y);
+    if (mt) {
+        cputs(b);
+        return;
+    }
+    up(b);
     revers(1);
     cputs(b);
     revers(0);
@@ -480,9 +504,13 @@ static void put_at(unsigned char x, unsigned char y, const char *s, unsigned cha
     memset(b, ' ', w);
     memcpy(b, s, n);
     b[w] = 0;
+    gotoxy(x, y);
+    if (inv && mt) {
+        inv_raw(b);
+        return;
+    }
     if (!iie || inv)
         up(b);
-    gotoxy(x, y);
     revers(inv);
     cputs(b);
     revers(0);
@@ -498,7 +526,6 @@ static void row(unsigned char y, const char *s)
 #define MT_RIGHT  0x5A      /* right vertical bar */
 #define MT_OVER   0x4C      /* line at the top of the cell */
 #define MT_HLINE  0x53      /* line across the middle */
-#define MT_RET    0x4D      /* return arrow */
 static void glyph(unsigned char x, unsigned char y, unsigned char mtc, char plain)
 {
     gotoxy(x, y);
@@ -639,10 +666,6 @@ static void draw_line(unsigned char i, unsigned char sel)
             strcat(b, lab);
         }
         put_at(body_x, y, b, body_w, sel);
-        if (cols == 80 && sel && mt) {
-            gotoxy(body_x + body_w - 2, y);
-            cputraw(MT_RET);
-        }
     } else {
         strcpy(b, " ");
         strncat(b, l + 2, body_w - 2);
@@ -671,12 +694,12 @@ static void draw_page(unsigned char sel)
         body_rows = 17;
         body_x = 3;
         body_w = 74;
-        strcpy(t, " ]CoED");
+        strcpy(t, " CoED");
         for (i = nhist > 4 ? nhist - 4 : 0; i < nhist; ++i) {
             strcat(t, i == 0 ? " : " : " > ");
             strcat(t, htitle[i]);
         }
-        bar(0, t, demo ? "DEMO  BY EMMANUEL D. " : "BY EMMANUEL D. ");
+        bar(0, t, demo ? "Demo  by Emmanuel D. " : "by Emmanuel D. ");
         hline(0, 1, 80, MT_HLINE, '-');
         /* the window: underscores on top, bars down the sides, a line under */
         hline(2, 2, 76, 0, '_');
@@ -686,9 +709,13 @@ static void draw_page(unsigned char sel)
         }
         hline(2, 20, 76, MT_OVER, '-');
     } else {
-        strcpy(t, " ]CoED  ");
+        strcpy(t, " CoED  ");
         strncat(t, title ? title : "", demo ? 25 : 30);
-        bar(0, t, demo ? "DEMO " : 0);
+        bar(0, t, demo ? "Demo " : 0);
+        if (mt) {
+            hline(0, 1, 40, MT_HLINE, '-');
+            hline(0, 21, 40, MT_HLINE, '-');
+        }
     }
     y = body_top;
     n = 0;
@@ -706,11 +733,11 @@ static void draw_page(unsigned char sel)
         draw_line(i, i == sel);
     row(22, msg);
     if (cols == 80) {
-        strcpy(t, footer ? footer : W(" RETURN:OK  ESC:RETOUR", " RETURN:OK  ESC:BACK"));
-        strcat(t, W("   1-9:CHOIX", "   1-9:PICK"));
+        strcpy(t, footer ? footer : W(" Return:OK  Esc:Retour", " Return:OK  Esc:Back"));
+        strcat(t, W("   1-9:Choix", "   1-9:Pick"));
         bar(23, t, 0);
     } else {
-        bar(23, footer ? footer : W(" RETURN:OK  ESC:RETOUR", " RETURN:OK  ESC:BACK"), 0);
+        bar(23, footer ? footer : W(" Return:OK  Esc:Retour", " Return:OK  Esc:Back"), 0);
     }
 }
 
@@ -784,7 +811,7 @@ static void push_hist(const char *t)
 static void ask_host(void)
 {
     text_mode();
-    bar(0, " ]CoED", 0);
+    bar(0, " CoED", 0);
     gotoxy(0, 3);
     cputs(W(" Adresse de CoED sur le NAS,\r\n avec le port d'ACIM, par exemple\r\n 192.168.1.50:8271",
             " CoED's address on the NAS,\r\n with ACIM's port, for example\r\n 192.168.1.50:8271"));
