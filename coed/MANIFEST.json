@@ -1,14 +1,14 @@
 {
  "version": "1.23.3",
- "tag": "afba3d79d026346a3efe8bc95f1f5ef4f06f5eae",
+ "tag": "1cf7495d0d5bb07c3cb8358122c25857cdffd958",
  "image_rev": 1,
  "acim_ref": "ebe96023262c73649b93e97ae5755b6272945894",
- "notes_fr": "Disquette Apple II : vrais accents français (choix Accents dans le menu, pour un IIc ou //e au jeu français), ligne du haut de la fenêtre continue et signature (c) Emmanuel D.",
- "notes_en": "Apple II floppy: real French accents (Accents menu item, for a French character set), solid window top line, (c) signature.",
+ "notes_fr": "Disquette Apple II : vrais accents français (choix Accents dans le menu, pour un IIc ou //e au jeu français), ligne du haut continue, même barre du haut en 40 et 80 colonnes, signature (c) Emmanuel D.",
+ "notes_en": "Apple II floppy: real French accents (Accents menu item), solid window top line, same top bar in 40 and 80 columns, (c) signature.",
  "files": {
   "VERSION": "42666b76fede2919935949ad91686c2619a0a27ce59de29c5f200f26ab8a8e43",
   "a2.py": "ba2f43c904b12c1eb6c232153538600feb50b7b2492d3d5da811c4b1cb826eca",
-  "a2bin.py": "8bec90317bdfacc84f0219a752b6a70cc768767b1fb0a412f0b0b766cfafb864",
+  "a2bin.py": "d06dfc4232e3c1183ffffe4885a74adecccbc98ae40f3a7a17b16684a555e1b4",
   "activity.py": "f5ae9541dd1f6d9638c88fd4c93ec389e9825e6280c30194a460611d3ee5ce5a",
   "asimov.py": "03043399db19067f3284c0d79792ce9a71c4b27c73de3823a8c4d739d64eabd1",
   "auth.py": "6ed1bd72d70189ca0bf92bd73891f6bef22c78728d2db9ea4c6651419b9cbc22",
