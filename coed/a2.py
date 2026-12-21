@@ -242,6 +242,8 @@ def _by_key(k):
 def _fits(i, mach):
     """Can this Apple run it? mach: gs, 2ee (enhanced //e), 2e, 2p (][+)."""
     m = X.machine(i.path)
+    if m == "iii":
+        return False                     # SOS: for the Apple ///, not an Apple II
     if m == "gs":
         return mach == "gs"
     if m == "8e":
@@ -251,7 +253,7 @@ def _fits(i, mach):
 
 def _mach_label(p, m):
     return {"gs": p.T("IIGS seulement", "IIGS only"), "8e": p.T("//e enh., IIc, IIGS", "//e enh., IIc, IIGS"),
-            "8": p.T("Tout Apple II", "Any Apple II")}.get(m, p.T("Disque de donnees", "Data disk"))
+            "8": p.T("Tout Apple II", "Any Apple II"), "iii": "Apple ///"}.get(m, p.T("Disque de donnees", "Data disk"))
 
 
 def _label(i, user, p=None):
@@ -259,7 +261,7 @@ def _label(i, user, p=None):
     mach = X.machine(i.path)
     if p is not None and p.cols == 80:
         inf = M.info(i.rel_path())
-        m = {"gs": "IIGS", "8e": "//e enh.", "8": "8 bits"}.get(mach, "")
+        m = {"gs": "IIGS", "8e": "//e enh.", "8": "8 bits", "iii": "Apple///"}.get(mach, "")
         plays = X.META.get(i.rel_path(), {}).get("plays", 0)
         return (ascii(i.display, 34).ljust(35) + ascii(inf.get("year", ""), 4).ljust(6) +
                 ascii(inf.get("pub", ""), 13).ljust(14) + m.ljust(9) + ("%3d" % plays if plays else "   ") +
@@ -466,6 +468,7 @@ def page_disk(p, q, user, mach, role):
     _sheet(p, i, user, mach)
     if not _fits(i, mach):
         p.t(p.T("Ce disque demande un IIGS.", "This disk needs a IIGS.") if X.machine(i.path) == "gs"
+            else p.T("Disque Apple /// (SOS) : pas pour un Apple II.", "Apple /// (SOS) disk: not for an Apple II.") if X.machine(i.path) == "iii"
             else p.T("Il faut un 65C02 (//e enhanced).", "Needs a 65C02 (enhanced //e)."))
     elif i.bootable:
         p.item(p.T("Demarrer ce disque", "Start this disk"), "/a2/boot?i=" + k)

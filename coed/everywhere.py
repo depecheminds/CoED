@@ -25,7 +25,7 @@ def init(coed_module):
 
 
 def _archives():
-    return (("asi", asimov), ("bdx", bdx), ("w2gs", sources.W2GS_S), ("a2doc", sources.A2DOC_S))
+    return (("asi", asimov), ("bdx", bdx), ("w2gs", sources.W2GS_S), ("a2doc", sources.A2DOC_S), ("a3", sources.A3_S))
 
 
 def _local(words, mach):
@@ -73,7 +73,7 @@ def view(q="", cat="", mach="", fit="", page=0, per=100):
     except Exception:
         have = set()
     rows = []
-    for key in ("local", "w2gs", "asi", "bdx", "a2doc"):
+    for key in ("local", "w2gs", "asi", "bdx", "a3", "a2doc"):
         for r in lists.get(key, (0, []))[1]:
             k = covers.norm(EXT.sub("", r["n"]))
             if k and k in have:
@@ -88,6 +88,6 @@ def view(q="", cat="", mach="", fit="", page=0, per=100):
     built = [s.CAT.get("built", 0) for _, s in _archives()]
     return {"built": max(built or [0]), "root": "", "count": sum(len(s.CAT.get("items") or []) for _, s in _archives()),
             "dirs": 0, "total": total, "page": page, "per": per, "rows": rows[page * per:page * per + per],
-            "src": "all", "cats": [(k, lists[k][0]) for k in ("local", "w2gs", "asi", "bdx", "a2doc") if k in lists],
+            "src": "all", "cats": [(k, lists[k][0]) for k in ("local", "w2gs", "asi", "bdx", "a3", "a2doc") if k in lists],
             "labels": None, "job": {}, "all": 1, "capped": [k for k in lists if lists[k][0] > PER_SOURCE],
             "empty": [k for k, s in _archives() if not s.CAT.get("items")]}

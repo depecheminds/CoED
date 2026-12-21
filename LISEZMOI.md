@@ -105,7 +105,9 @@ Trois morceaux s'emboîtent. Si vous ne retenez qu'une phrase : **la carte lit l
 
 **Journal** : le journal d'ACIM en direct, filtré et coloré, et la liste des **cartes CoGS vues** (adresse, firmware, lectures, écritures, dernière demande).
 
-**Confort** : deux styles (écran Apple //e vert, ambre ou blanc, ou Finder du IIGS), français ou anglais, des explications partout (le bouton `? AIDE` les masque), comptes avec trois rôles, page de connexion.
+**Confort** : quatre styles (Moderne, Apple ///, écran Apple //e vert, ambre ou blanc, ou Finder du IIGS), français ou anglais, des explications partout (le bouton `? AIDE` les masque), comptes avec trois rôles, page de connexion.
+
+**L'Apple /// aussi** (1.21) : la même carte CoGS démarre SOS sur un Apple ///. CoED crée le dossier `iii` et le disque WORK que la carte cherche, reconnaît les disques SOS, ajoute un catalogue Apple /// (bibliothèque du Washington Apple Pi) et un look Apple /// (5.26).
 
 ---
 
@@ -454,6 +456,46 @@ Un vrai programme Apple II, **COED.SYSTEM**, pour parcourir CoED depuis la machi
 
 **Limites honnêtes.** Testé dans un émulateur 6502 avec une imitation logicielle de la carte, pas encore sur une vraie carte CoGS. Pas d'import d'archives depuis l'Apple (la console s'en charge), pas de jaquettes à l'écran, et le favori d'un compte s'applique à ce compte.
 
+### 5.24 Vérification avec la vraie carte, .woz / .nib, visionneuse, modifier un disque, réglages (1.19)
+
+**Vérification avec la vraie carte.** L'onglet **Carte CoGS** a une liste de 13 choses que CoED fait avec la carte : la carte parle au NAS, lit les catégories de disques, démarre un disque, écrit sur un disque, montre **> A JOUER**, les catégories de sons, une playlist **PL**, un morceau joué, les stations de CoED, les images, le CoGS Catalog Local, le dossier files, COED.SYSTEM. Chaque ligne se coche toute seule la première fois qu'une **vraie** carte le fait (CoED ne compte que les requêtes qui disent « CoGS » dans leur User-Agent : un ordinateur ou un émulateur ne coche rien), avec la date et le nombre de fois. Sous chaque ligne pas encore cochée, une phrase dit comment l'essayer sur l'Apple. Le jour où la carte arrive, il suffit de s'en servir : la liste montre ce qui marche et ce qui n'a pas encore été essayé. **Tout décocher** la remet à zéro.
+
+**Disquettes .woz et .nib.** Un fichier WOZ (Applesauce) ou NIB garde la piste magnétique brute, pas des blocs : la carte ne peut pas le monter. Quand c'est une disquette **ProDOS 16 secteurs non protégée**, CoED la relit maintenant secteur par secteur (champ d'adresse, champ de données, décodage 6-et-2, sommes de contrôle) et écrit un .po à côté, en quelques secondes ; l'original part à la corbeille. Le reste ne bouge pas et apparaît dans **Ignorés**, avec la raison : **protégée contre la copie ou abîmée** (avec le nombre de secteurs illisibles sur 560), **DOS 3.3** (lue sans erreur, mais la carte ne démarre pas DOS 3.3), **DOS 3.2** (13 secteurs), ou **pas un disque ProDOS** (format maison d'un jeu). ▶ Essayer peut souvent les lancer quand même. L'import depuis le web et Asimov acceptent aussi les .woz et .nib. Le décodeur a été vérifié avec l'encodeur de pistes de l'émulateur apple2js, pas encore sur de vrais fichiers Applesauce.
+
+**Lire un fichier dans Catalog.** Dans **Catalog**, cliquez un fichier : un programme Applesoft est **listé** comme avec `LIST`, un texte est affiché, une image haute résolution (HGR, 8 Ko) ou Super Hi-Res (32 Ko, aussi compressée PackBytes `$C0`) est **dessinée**, le reste est montré en hexadécimal (les 4 premiers Ko). **Télécharger** récupère le fichier lui-même.
+
+**Modifier un disque.** Toujours dans **Catalog** : **Ajouter un fichier…** copie un fichier de l'ordinateur dans le dossier ouvert du disque (un .txt devient un TXT ProDOS avec les fins de ligne Apple, une photo .jpg / .png devient une image Super Hi-Res, un nom à la CiderPress `NOM#TTAAAA` garde son type exact, `#TTAAAAr` écrit une resource fork), **Nouveau dossier…** en crée un, et **✕** supprime un fichier ou un dossier vide. Avant chaque changement, CoED garde une **version** du disque (fiche du disque, Versions), et il refuse tant que la carte s'en sert (une écriture dans les deux dernières minutes, une lecture dans les 30 dernières secondes). Les Utilisateurs ne changent que les disques de leur dossier ; les Invités lisent seulement.
+
+**Vérifier et réparer un disque.** **Vérifier** dans Catalog parcourt tout le volume : chaque dossier, les blocs de chaque fichier, la carte des blocs libres. Les problèmes graves (deux fichiers qui se partagent un bloc, un pointeur au-delà de la fin du volume, une chaîne de dossier cassée) sont **montrés, pas réparés** : deviner perdrait des données, alors CoED conseille de copier d'abord les fichiers qui comptent ou d'ouvrir le disque dans CiderPress II. Les problèmes sans risque sont proposés à la **Réparation** : blocs utilisés mais marqués libres (ProDOS pourrait écrire par-dessus), blocs marqués occupés que rien n'utilise, nombres de blocs ou de fichiers faux, lien vers le dossier parent faux. Une version est gardée avant.
+
+**Sauvegarder les réglages.** Dans la fenêtre **Sauvegarde…** (onglet Disques), **Télécharger les réglages** donne un petit .zip avec ce qui fait votre CoED : comptes, notes et favoris, fiches de jeux, A JOUER, playlists et stations, envies, le choix de sauvegarde, la carte vue, l'état de COED.SYSTEM, les captures et écrans titres, et les réglages ACIM de la bibliothèque. Pas les disques eux-mêmes (la sauvegarde et Hyper Backup s'en chargent). **Restaurer des réglages…** remet un tel fichier (administrateurs seulement) : CoED vérifie d'abord chaque nom dedans, garde les réglages actuels dans `settings-before-restore.zip`, puis redémarre. Quand la sauvegarde automatique est active, elle garde aussi une copie des réglages dans le dossier de sauvegarde à chaque changement.
+
+### 5.25 Le style Moderne, pour travailler (1.20)
+
+L'écran vert du //e et le Finder du IIGS sont amusants, mais après une heure à ranger des disques ils fatiguent, et la police en pixels n'est pas toujours facile à lire. **Moderne** est un troisième style fait pour ça : la police du système de votre ordinateur ou de l'iPhone, un vrai contraste, de l'espace, des fenêtres en cartes nettes, un bleu franc pour l'onglet choisi et le bouton principal. Il est **clair ou sombre comme l'appareil** (il suit le mode sombre de macOS, Windows, iOS ou iPadOS), et il marche sur iPhone et iPad comme les deux autres.
+
+Pour le choisir, cliquez **//e**, **IIGS** ou **Aa** en haut à droite (ou le logo en haut à gauche) : la fenêtre **Apparence** montre les trois avec un petit aperçu. Un clic et c'est appliqué. Le choix est gardé dans le navigateur, donc chaque ordinateur, iPhone ou iPad garde le sien : Moderne sur le Mac où vous travaillez, le Finder du IIGS sur l'iPad à côté de l'Apple II, par exemple. Rien ne change sur la carte ni sur le NAS. Les styles //e (avec son phosphore VERT / AMBRE / BLANC) et IIGS sont toujours là, sans changement.
+
+<img src="docs/screenshots/fr-pro-lib.png" width="49%" alt="Style Moderne, l'onglet Disques"> <img src="docs/screenshots/fr-pro-dark-lib.png" width="49%" alt="Style Moderne, sombre">
+<img src="docs/screenshots/fr-pro-looks.png" width="49%" alt="La fenêtre Apparence"> <img src="docs/screenshots/m-fr-iphone-pro-lib.png" width="24%" alt="Style Moderne sur iPhone">
+
+### 5.26 L'Apple /// : dossier iii, disque WORK, catalogue et look (1.21)
+
+La même carte CoGS démarre maintenant **SOS sur un Apple ///** (voir [a2cogs.com/iii](https://a2cogs.com/iii/)) : catalogue de plus de 500 programmes, horloge réseau, disques modifiables sur le NAS, navigateur CoGS Web. Sur l'Apple ///, **Browse Disks > Your source** montre les disques rangés dans un dossier nommé **`iii`** du partage, et le guide de la carte conseille d'y créer un volume vierge **WORK** pour vos fichiers. CoED s'en occupe :
+
+* **Bouton Apple ///…** (onglet Disques) : dit si le dossier `iii` et le disque `/WORK` existent, et combien de disques SOS sont égarés ailleurs. **Préparer pour l'Apple ///** crée le dossier et un WORK vierge (5 Mo comme un ProFile par défaut, ou 140K, 800K, 10 ou 32 Mo). **Ranger les disques SOS dans iii** y déplace ceux qui traînent ailleurs (fiches, notes et favoris suivent).
+* **Disques SOS reconnus** : un disque qui a `SOS.KERNEL` (et pas `PRODOS`) porte l'étiquette **Apple ///** dans la liste, et le filtre **Apple ///** les montre seuls. SOS et ProDOS ont la même organisation de disque : Catalog, la visionneuse, la vérification et l'ajout de fichiers marchent aussi sur un disque SOS, avec les types SOS (BA3 = programme Business BASIC, DA3, PCD, PTX, SOS…).
+* **Démarrage** : ACIM ne marque « démarrable » que les disques ProDOS. CoED ajoute la règle de l'Apple /// : un disque du dossier `iii` qui a `SOS.KERNEL` et `SOS.INTERP` est annoncé **B** à la carte. Hors de `iii`, rien ne change pour l'Apple II. COED.SYSTEM, sur l'Apple II, dit qu'un disque SOS n'est pas pour lui et ne propose pas de le démarrer.
+* **Catalogue Apple ///** (onglet Archives, bouton **Apple ///**) : la bibliothèque de disques du **Washington Apple Pi**, conservée par apple3.org, par catégorie, avec le titre et la description de chaque disque. **Importer** range le disque dans `iii` (créé au besoin) ; les `.dsk` en ordre DOS deviennent des `.po` tout seuls ; un disque à deux faces arrive en deux fichiers. Il est aussi dans **🔎 Partout**.
+* **Look Apple ///** : dans la fenêtre **Apparence**, à côté de Moderne, //e et IIGS. La mise en page de Moderne, aussi lisible, aux couleurs de l'Apple /// : boîtier mastic, barre de menus brune comme le clavier, vert du Monitor /// pour les accents et le journal, titres de fenêtres dans la police de la carte. Clair ou sombre selon l'appareil. Moderne et les autres looks ne changent pas.
+
+Sur l'Apple /// : avec la ROM **SOSHDBoot** de Rob Justice, la carte démarre seule ; avec la ROM d'origine, laissez la **disquette de démarrage CoGS** dans le lecteur interne. Dans le menu CoGS : **3** Browse Disks, **Y** Your source, un disque, **Return** deux fois. Pour enregistrer, **2** met WORK sur D2 : vos fichiers vont dans `/WORK/…`, sur le NAS.
+
+Limites honnêtes : rien n'a encore été essayé sur un vrai Apple /// (la carte elle-même y est encore en validation). apple3.org n'est pas joignable depuis l'endroit où CoED a été écrit : la lecture de ses pages a été testée sur une copie faite d'après leur structure observée, pas sur le vrai site. Si la liste reste vide, le message d'erreur de l'onglet le dira.
+
+<img src="docs/screenshots/fr-iii-lib.png" width="49%" alt="Look Apple ///, l'onglet Disques"> <img src="docs/screenshots/fr-iii-dark-lib.png" width="49%" alt="Look Apple ///, sombre">
+<img src="docs/screenshots/fr-iii-setup.png" width="49%" alt="La fenêtre Apple ///"> <img src="docs/screenshots/fr-iii-catalog.png" width="49%" alt="Le catalogue Apple ///">
+
 ---
 
 ## 6. Comptes et rôles
@@ -513,7 +555,7 @@ CoED comprend le proxy : il lit la vraie adresse du visiteur dans `X-Forwarded-F
 
 ## 8. Visite de chaque écran
 
-Chaque écran commence par une courte explication (le bouton `? AIDE` les masque quand vous connaissez le chemin). En haut à droite : **Style 8-bit / STYLE IIGS**, phosphore **VERT / AMBRE / BLANC**, **FR / EN**.
+Chaque écran commence par une courte explication (le bouton `? AIDE` les masque quand vous connaissez le chemin). En haut à droite : **Aa / //e / IIGS** ouvre la fenêtre **Apparence** (Moderne, Apple ///, Apple //e ou IIGS, voir 5.25 et 5.26), phosphore **VERT / AMBRE / BLANC** dans le style //e, **FR / EN**.
 
 | | |
 |:--:|:--:|
@@ -633,7 +675,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_IMPORT_LAN` | | `1` : autoriser aussi les imports depuis des adresses de votre propre réseau. |
 | `COED_ASIMOV_URL` | miroir Asimov | Où l'onglet Archives se promène pour Asimov (`…/images/`). `COED_ASIMOV_REFRESH=0` : pas de parcours hebdomadaire. |
 | `COED_SELFUPDATE` | `1` | `0` : pas de **Mettre à jour** depuis la console, seul le CoED de l'image tourne. |
-| `COED_W2GS_URL`, `COED_A2DOC_URL` | les sites | Où sont lues les listes What is the 2gs? et Doc Project. |
+| `COED_W2GS_URL`, `COED_A2DOC_URL`, `COED_A3_URL` | les sites | Où sont lues les listes What is the 2gs?, Doc Project et Apple /// (apple3.org). |
 | `COED_BDX_URL` | `https://brutaldeluxe.fr/products/` | Où commence le parcours Brutal Deluxe (`gs/`, `france/`, `underground/` dessous). |
 | `COED_OWNER` | | `uid:gid` donné aux fichiers créés par CoED. |
 | `TZ` | | Fuseau horaire du journal. |

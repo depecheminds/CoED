@@ -25,6 +25,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import auth
 import activity
+import settings
+import checks
+import viewer
+import prodosw
 import extras
 import watch
 import asimov
@@ -40,16 +44,18 @@ import selfupdate
 import everywhere
 import a2
 import sources
+import sos
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.18.3"
+VERSION = "1.21.1"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
+DATA_DIR = "/cache/coed"
 OWNER = os.environ.get("COED_OWNER", "")
 ACCOUNTS = None
 REQ = threading.local()      # "uid:gid" for files we create
@@ -99,6 +105,10 @@ def hook_handler():
         orig = getattr(H, name)
 
         def method(self):
+            try:
+                checks.note("PUT" if name == "do_PUT" else "GET", self.path, self.headers)
+            except Exception:
+                pass
             try:
                 ip = self.client_address[0].replace("::ffff:", "")
                 path = self.path.split("?")[0]
@@ -154,6 +164,18 @@ def hook_handler():
 # ------------------------------------------------------------------ paths
 
 EN = [
+    ("pas un fichier .zip", "not a .zip file"),
+    ("ce .zip ne vient pas de CoED", "this .zip does not come from CoED (no coed-settings.json)"),
+    ("fichier inattendu dans le .zip", "unexpected file in the .zip"), ("fichier trop gros dans le .zip", "file too big in the .zip"),
+    (".zip trop gros", ".zip too big"), ("coed-settings.json illisible", "coed-settings.json unreadable"),
+    ("image 2MG qui n'est pas en ordre ProDOS", "2MG image not in ProDOS order"), ("disque plein", "disk full"),
+    ("le dossier racine est plein", "the top folder is full (51 entries): put things in a folder"),
+    ("fichier trop gros pour ProDOS", "file too big for ProDOS (16 MB)"),
+    ("pas assez de place sur le disque", "not enough room on the disk"), ("nom ProDOS invalide", "invalid ProDOS name"),
+    ("un fichier porte déjà ce nom sur le disque", "a file with that name is already on the disk"),
+    ("le dossier n'est pas vide", "the folder is not empty"),
+    ("la carte se sert de ce disque en ce moment", "the card is using this disk right now"),
+    ("conversion de l'image échouée", "picture conversion failed"), ("16 Mo au plus dans un fichier ProDOS", "16 MB at most in a ProDOS file"),
     ("code : 4 à 8 chiffres", "code: 4 to 8 digits"),
     ("ProDOS 2.4 introuvable, et son téléchargement a échoué : réessayez dans 10 minutes", "ProDOS 2.4 not found, and downloading it failed: try again in 10 minutes"),
     ("GitHub ne répond pas", "GitHub does not answer"),
@@ -598,6 +620,119 @@ def unique(path):
     return "%s %d%s" % (base, n, ext)
 
 
+def _may_edit_disk(p):
+    """Admins change any disk; a User only the disks in their personal folder."""
+    if REQ.role == "admin":
+        return
+    if not getattr(REQ, "home", ""):
+        raise Bad("droits insuffisants", 403)
+    home_check(p)
+
+
+DISK_LOCK = threading.Lock()
+
+
+def disk_edit(rel, fn, what):
+    """Change a ProDOS disk image in place: refused while the card uses it,
+    a version kept first, written back atomically with a new date."""
+    p = lib_path(rel)
+    if not os.path.isfile(p) or os.path.splitext(p)[1][1:].lower() not in cim.DISK_EXT:
+        raise Bad(".po, .hdv ou .2mg seulement")
+    _may_edit_disk(p)
+    L = lib()
+    r = rel_of(p)
+    t = time.time()
+    if t - L.last_write.get(r, 0) < 120 or t - L.last_read.get(r, 0) < 30:
+        raise Bad("la carte se sert de ce disque en ce moment : réessayez dans deux minutes")
+    with DISK_LOCK:
+        try:
+            d = prodosw.Disk(p)
+            res = fn(d)
+        except prodos.ProdosError as e:
+            raise Bad(str(e))
+        extras.save_version(p, r, force=True)
+        old = os.path.getmtime(p)
+        tmp = os.path.join(os.path.dirname(p), "." + os.path.basename(p) + ".edit")
+        with open(tmp, "wb") as f:
+            f.write(d.bytes())
+        shutil.copymode(p, tmp)
+        os.replace(tmp, p)
+        own(p)
+        fresh_mtime(p, old)
+    weblog("disk %s: %s (by %s; previous state kept as a version)" % (r, what, REQ.user or "admin"))
+    return res
+
+
+def act_disk_check(a):
+    p = lib_path(a.get("rel"))
+    try:
+        d = prodosw.Disk(p)
+        return d.check()
+    except prodos.ProdosError as e:
+        raise Bad(str(e))
+
+
+def act_disk_repair(a):
+    r = disk_edit(a.get("rel"), lambda d: d.repair(), "repaired (bitmap, counts)")
+    return {"before": r, "after": prodosw.Disk(lib_path(a.get("rel"))).check()}
+
+
+def act_disk_mkdir(a):
+    name = str(a.get("name") or "").strip()
+    return {"name": disk_edit(a.get("rel"), lambda d: d.mkdir(a.get("dir") or "", name), "folder %s made in /%s" % (name.upper(), a.get("dir") or ""))}
+
+
+def act_disk_delete(a):
+    path = str(a.get("path") or "")
+    return {"name": disk_edit(a.get("rel"), lambda d: d.delete(path), "%s deleted" % path)}
+
+
+def disk_add(rel, folder, fname, data):
+    """An uploaded file onto a ProDOS disk, its type from NAME#TTAAAA or the extension."""
+    stem, ftype, aux, kind = prodosw.file_type_for(fname)
+    if kind == "text":
+        import unicodedata
+        try:
+            t = data.decode("utf-8")
+        except UnicodeDecodeError:
+            t = data.decode("latin-1")
+        t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode("ascii")
+        data = t.replace("\r\n", "\r").replace("\n", "\r").encode("ascii")
+    elif kind == "image":
+        script = os.path.join(os.path.dirname(os.path.abspath(cim.__file__)), "img2shr.py")
+        work = os.path.join(DATA_DIR, "tmp")
+        os.makedirs(work, exist_ok=True)
+        src = os.path.join(work, "in" + os.path.splitext(fname)[1].lower())
+        out = os.path.join(work, "out.shr")
+        with open(src, "wb") as f:
+            f.write(data)
+        r = subprocess.run([sys.executable, script, src, out], capture_output=True, timeout=180)
+        if r.returncode != 0 or not os.path.isfile(out):
+            raise Bad("conversion de l'image échouée : %s" % r.stderr.decode("utf-8", "replace")[-200:])
+        with open(out, "rb") as f:
+            blob = f.read()
+        for x in (src, out, os.path.splitext(out)[0] + "_preview.png"):
+            try:
+                os.remove(x)
+            except OSError:
+                pass
+        data = blob[:32200] + bytes(56) + blob[32200:32712] if len(blob) == 32712 else blob[:32768]
+    rsrc = None
+    if kind == "rsrc":
+        rsrc, data = data, b""
+    def go(d):
+        key = d.find_dir(folder)
+        name = prodosw.prodos_name(stem, {e["name"].upper() for _o, e in d.entries(key)})
+        return d.add_file(folder, name, ftype, aux, data, rsrc)
+    return disk_edit(rel, go, "file %s added in /%s (%d bytes)" % (os.path.basename(fname), folder, len(data)))
+
+
+def act_checks_reset(a):
+    checks.reset()
+    weblog("card checks cleared by %s" % (REQ.user or "admin"))
+    return checks.view()
+
+
 def fresh_mtime(path, old):
     """A disk replaced in place (upload over it, version restored) must not
     keep the old file's Last-Modified second: the card keys its flash cache
@@ -1036,6 +1171,8 @@ def act_convert(a):
 
 
 def act_import(a):
+    if (a.get("folder") or "").strip("/").lower() == sos.FOLDER:
+        a = dict(a, folder=rel_of(sos.ensure_folder()))      # Apple /// disks: the iii folder, made if needed
     folder = lib_path(a.get("folder", ""), allow_root=True)
     if not os.path.isdir(folder):
         raise Bad("dossier introuvable")
@@ -1125,7 +1262,7 @@ def act_watch_check(a):
 
 def archive(key):
     """The Archives tab's sources, by the key the page sends."""
-    return {"bdx": bdx, "w2gs": sources.W2GS_S, "a2doc": sources.A2DOC_S, "all": everywhere}.get(key or "", asimov)
+    return {"bdx": bdx, "w2gs": sources.W2GS_S, "a2doc": sources.A2DOC_S, "a3": sources.A3_S, "all": everywhere}.get(key or "", asimov)
 
 
 def act_asimov_build(a):
@@ -1498,12 +1635,12 @@ def act_update_rollback(a):
 # ------------------------------------------------------------------ HTTP
 
 ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
-ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mycopy": "user", "mkdir": "user", "convert": "user", "import": "user", "import/peek": "user",
+ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mycopy": "user", "disk/check": "guest", "disk/repair": "user", "disk/mkdir": "user", "disk/delete": "user", "mkdir": "user", "convert": "user", "import": "user", "import/peek": "user",
                "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "cover/iigs": "user", "cover/w2gs": "user", "tidy/plan": "user", "tidy": "user", "compile/plan": "user", "dupes": "user", "wish/list": "guest", "wish/add": "user", "wish/del": "user", "wish/seen": "user", "compile": "user", "version/keep": "user",
                "daily": "guest", "daily/next": "guest", "info/set": "user", "manuals": "guest", "manual/keep": "user",
                "manual/forget": "user", "capture/del": "user", "capture/use": "user", "next/list": "guest",
                "next/add": "user", "next/del": "user", "music": "guest", "playlist/save": "user",
-               "playlist/del": "user", "stations/save": "user", "wall": "guest"}   # everything else: admin
+               "playlist/del": "user", "stations/save": "user", "wall": "guest", "iii": "guest", "iii/setup": "user", "iii/gather": "user"}   # everything else: admin
 
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
@@ -1519,8 +1656,10 @@ ACTIONS = {
     "manual/keep": act_manual_keep, "manual/forget": act_manual_forget, "capture/del": act_capture_del,
     "capture/use": act_capture_use, "next/list": act_next_list, "next/add": act_next_add, "next/del": act_next_del,
     "music": act_music, "playlist/save": act_playlist_save, "playlist/del": act_playlist_del,
-    "stations/save": act_stations_save, "wall": act_wall, "card/name": act_card_name,
+    "stations/save": act_stations_save, "wall": act_wall, "checks/reset": act_checks_reset,
+    "disk/check": act_disk_check, "disk/repair": act_disk_repair, "disk/mkdir": act_disk_mkdir, "disk/delete": act_disk_delete, "card/name": act_card_name,
     "cover/w2gs": act_cover_w2gs, "update/check": act_update_check, "update/install": act_update_install, "update/rollback": act_update_rollback,
+    "iii": lambda a: {"iii": sos.view()}, "iii/setup": sos.act_setup, "iii/gather": sos.act_gather,
 }
 
 
@@ -1710,6 +1849,14 @@ class Web(BaseHTTPRequestHandler):
                                  [("Content-Disposition", "attachment; filename=COED.po")])
             if path == "/api/activity":
                 return self.send(200, activity.view())
+            if path == "/api/checks":
+                return self.send(200, checks.view())
+            if path == "/dl/settings":
+                self.need("admin")
+                data, _info = settings.build()
+                weblog("settings downloaded by %s" % (REQ.user or "admin"))
+                return self.send(200, data, "application/zip",
+                                 [("Content-Disposition", "attachment; filename=coed-settings-%s.zip" % time.strftime("%Y-%m-%d"))])
             if path == "/api/sizes":
                 return self.send(200, [{"label": l, "blocks": b} for l, b in SIZES])
             if path == "/api/hub":
@@ -1765,6 +1912,21 @@ class Web(BaseHTTPRequestHandler):
                 return self.send(200, open(vp, "rb").read(), "application/octet-stream",
                                  [("Content-Disposition", "attachment; filename*=UTF-8''%s" % urllib.parse.quote(
                                      "%s %s%s" % (base, os.path.splitext(q.get("id", ""))[0], ext)))])
+            if path in ("/api/view", "/api/view/raw"):
+                p = lib_path(q.get("rel", ""))
+                try:
+                    with prodos.Volume(p) as v:
+                        e, data = v.read_file(q.get("file", ""))
+                except prodos.ProdosError as x:
+                    raise Bad(str(x))
+                if path == "/api/view/raw":
+                    pic = viewer.picture(e, data)
+                    if not pic:
+                        raise Bad("pas une image")
+                    return self.send(200, pic[1], "application/octet-stream")
+                r = viewer.view(e, data)
+                r.update(name=e["name"], type=e["type_name"], aux=e["aux"], eof=len(data))
+                return self.send(200, r)
             if path == "/api/extract":
                 p = lib_path(q.get("rel", ""))
                 with prodos.Volume(p) as v:
@@ -1894,6 +2056,22 @@ class Web(BaseHTTPRequestHandler):
                 p = lib_path(q.get("rel", ""))
                 extras.set_shot(rel_of(p), self.rfile.read(n))
                 return self.send(200, {"ok": True})
+            if q.get("to") == "disk":
+                self.need("user")
+                if n > 16 * 1024 * 1024:
+                    raise Bad("16 Mo au plus dans un fichier ProDOS")
+                fname = clean_segment(q.get("name"), "nom de fichier")
+                res = disk_add(q.get("rel", ""), q.get("dir", ""), fname, self.rfile.read(n))
+                return self.send(200, {"ok": True, "name": res})
+            if q.get("to") == "settings":
+                self.need("admin")
+                if n > settings.MAX_TOTAL:
+                    raise Bad(".zip trop gros")
+                try:
+                    r = settings.restore(self.rfile.read(n), REQ.user)
+                except ValueError as e:
+                    raise Bad(str(e))
+                return self.send(200, dict(r, ok=True))
             if q.get("to") == "capture":
                 self.need("user")
                 if n > 4 * 1024 * 1024:
@@ -1983,8 +2161,9 @@ def serve(port):
 
 
 def start(module, port, data_dir):
-    global cim, ACCOUNTS
+    global cim, ACCOUNTS, DATA_DIR
     cim = module
+    DATA_DIR = data_dir
     ACCOUNTS = auth.Accounts(data_dir)
     boot = os.environ.get("COED_ADMIN", "")
     if boot and ":" in boot and not ACCOUNTS.enabled:
@@ -1997,6 +2176,8 @@ def start(module, port, data_dir):
     asimov.init(sys.modules[__name__], extras, data_dir)
     covers.init(sys.modules[__name__], data_dir)
     backup.init(sys.modules[__name__], data_dir)
+    settings.init(sys.modules[__name__], data_dir)
+    checks.init(sys.modules[__name__], data_dir)
     dupes.init(sys.modules[__name__], asimov)
     wishes.init(sys.modules[__name__], asimov, data_dir)
     threading.Thread(target=wishes.loop, daemon=True).start()
@@ -2005,6 +2186,7 @@ def start(module, port, data_dir):
     bdx.init(sys.modules[__name__], data_dir)
     selfupdate.init(sys.modules[__name__], data_dir)
     sources.init(sys.modules[__name__], data_dir)
+    sos.init(sys.modules[__name__])
     everywhere.init(sys.modules[__name__])
     a2.init(sys.modules[__name__], extras, more, data_dir)
     threading.Thread(target=a2.loop, daemon=True).start()

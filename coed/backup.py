@@ -158,6 +158,12 @@ def run(force=False):
             n += 1
             with LOCK:
                 CFG["copied"] = (CFG["copied"] + [[rel, time.time()]])[-50:]
+        try:
+            import settings
+            if settings.to_backup(dest):
+                C.weblog("backup: CoED settings saved as coed-settings.zip in %s" % dest)
+        except Exception as e:
+            C.weblog("backup: settings not saved: %s" % e)
         with LOCK:
             CFG["last"] = time.time()
             CFG["error"] = ""
