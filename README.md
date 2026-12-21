@@ -454,6 +454,8 @@ A real Apple II program, **COED.SYSTEM**, to browse CoED from the machine, no ph
 
 **Readable bars and French accents (1.23.2, 1.23.3).** Tested on a real Apple IIc. With MouseText (enhanced //e, IIc, IIGS), the top and bottom rows are plain text, and the selection bar shows upper and lower case. Many French machines have a French character set, which draws `]` as `§`, `{` as `é`, `@` as `à`, and so on. So the pages never use those characters. In return, the menu has an **Accents** item (French only, //e and IIc). Turn it on if your Apple has the French set: à, ç, é, è and ù then show for real. Turn it off on a US set, where they would show as brackets. The choice is kept in `COED.CFG` (`ACC=1`). Upper-case letters keep no accent, because the set has none.
 
+**edlib, for other ED programs (1.25).** The folder [edlib/](edlib/README.md) holds the small library that finds the CoGS card and talks to it and to CoED. It works from plain 6502 or from cc65 C. It also has the shared ED look (the `]CoED` header with its block, solid lines, French accents) and a ready-made card test, `COGSTEST.SYSTEM`, that another program such as DiagED-II can reuse.
+
 **Card rules (1.21.1).** COED.SYSTEM follows the official [CoGS SDK](https://github.com/rperissi/cogs-sdk) (1.0, MIT) for everything it says to the card. It finds the card with the SDK's presence check (on a IIGS, set the slot to **Your Card** in the Control Panel). Before anything else it checks that nothing is playing in the background (stop the radio or music first), that the card does HTTP, and that its firmware is **1.32 or later** (otherwise it asks you to update the card from its own menu). If a reply gets lost, **Try again** resynchronizes the card the way the Technical Reference describes, without resetting it. Starting a disk changes what the card keeps in its drive 1, as Browse Disks does, so COED.SYSTEM now says so and waits for **Yes, start**.
 
 <p align="center"><img src="docs/screenshots/en-a2-80-list.png" width="49%" alt="Library in 80 columns"> <img src="docs/screenshots/en-a2-80-sheet.png" width="49%" alt="Sheet in 80 columns"></p>
@@ -747,7 +749,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * The pixel font is built by `tools/mkfont.py` from the Adafruit GFX classic 5×7 glyphs, with French accents.
 * Standard library only on the Python side (ACIM's converters need ffmpeg, Pillow and numpy, installed by the Dockerfile).
 
-* **The ED family.** CoED shares its look with the author's other apps: the `]` prompt, the name in pixels, the two letters **ED** in the six stripes, a block cursor, and a small "by Emmanuel D." in a corner. ED is the author's initials. Colors, font, logo generator and the README skeleton are in **[docs/BRAND.md](docs/BRAND.md)**.
+* **The ED family.** CoED shares its look with the author's other apps: the `]` prompt, the name in pixels, the two letters **ED** in the six stripes, a block cursor, and a small "by Emmanuel D." in a corner (on the Apple II and IIGS programs, "(c) Emmanuel D.", like other Apple II software). The Apple II and IIGS programs end their top bar with the same `]CoED` and block cursor as the title screen. ED is the author's initials. Colors, font, logo generator and the README skeleton are in **[docs/BRAND.md](docs/BRAND.md)**.
 
 ---
 
