@@ -1663,6 +1663,10 @@ function a2Html(A) {
     <p>${where}</p>
     <p><button class="btn" onclick="location.href='/dl/a2/COED.po'">${T("Télécharger la disquette COED.po (140 Ko)", "Download the COED.po floppy (140 KB)")}</button>
        <span class="mute">${T("NAS :", "NAS:")} ${esc(A.host)}</span></p>
+    <p><b>${T("Sur un IIGS : CoED en Super Hi-Res, avec la souris", "On a IIGS: CoED in Super Hi-Res, with the mouse")}</b><br>
+       ${T("La même bibliothèque avec les jaquettes en couleurs, un aperçu du disque choisi, des boutons et des menus à cliquer.", "The same library with the box covers in color, a preview of the chosen disk, and buttons and menus to click.")}
+       ${A.gs && A.gs.in_library ? T(`Le disque <b>${esc(A.gs.file)}</b> est dans votre bibliothèque.`, `The disk <b>${esc(A.gs.file)}</b> is in your library.`) : ""}</p>
+    <p><button class="btn" onclick="location.href='/dl/gs/COEDGS.po'">${T("Télécharger le disque COEDGS.po (800 Ko)", "Download the COEDGS.po disk (800 KB)")}</button></p>
     ${pin}
     ${tip(`Avec une carte 80 colonnes, l'écran passe en 80 colonnes (cadres MouseText, choix numérotés de 1 à 9). Touches : ${kbd("↑")} ${kbd("↓")} (sur un ][+ : ${kbd("←")} ${kbd("→")}) pour la barre, ${kbd("Return")} pour ouvrir, ${kbd("Esc")} pour revenir. Sur une fiche : ${kbd("D")} démarre, ${kbd("F")} favori, ${kbd("J")} À JOUER. Pour une vraie disquette, écrivez COED.po avec ADTPro ou un Floppy Emu. Toutes les pages viennent du NAS : une nouvelle version de CoED apporte de nouvelles pages sans refaire la disquette.`,
           `With an 80-column card the screen goes to 80 columns (MouseText frames, choices numbered 1 to 9). Keys: ${kbd("↑")} ${kbd("↓")} (on a ][+: ${kbd("←")} ${kbd("→")}) move the bar, ${kbd("Return")} opens, ${kbd("Esc")} goes back. On a sheet: ${kbd("S")} starts, ${kbd("F")} favorite, ${kbd("N")} PLAY NEXT. For a real floppy, write COED.po with ADTPro or a Floppy Emu. Every page comes from the NAS: a new CoED brings new pages without a new floppy.`)}`;
@@ -1743,6 +1747,7 @@ const CHECKS = () => ({
   local: [T("Le CoGS Catalog Local", "The CoGS Catalog Local"), T(`Browse Disks, ${kbd("C")} (la source C doit pointer sur ce NAS).`, `Browse Disks, ${kbd("C")} (source C must point at this NAS).`)],
   files: [T("Le dossier files", "The files folder"), T("Un programme qui lit le dossier files du partage (RetroWrite II, CoGS Web…).", "A program that reads the share's files folder (RetroWrite II, CoGS Web…).")],
   a2: [T("COED.SYSTEM sur l'Apple II", "COED.SYSTEM on the Apple II"), T("Démarrez la disquette « CoED Apple II » et parcourez la bibliothèque.", "Boot the “CoED Apple II” floppy and browse the library.")],
+  gs: [T("CoED sur le IIGS, en Super Hi-Res", "CoED on the IIGS, in Super Hi-Res"), T("Sur un IIGS, démarrez le disque « CoED IIGS » et parcourez la bibliothèque à la souris.", "On a IIGS, boot the “CoED IIGS” disk and browse the library with the mouse.")],
 });
 async function paintChecks() {
   const el = $("#checks"); if (!el) return;

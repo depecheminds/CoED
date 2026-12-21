@@ -109,6 +109,8 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 
 **Apple /// too** (1.21): the same CoGS card boots SOS on an Apple ///. CoED makes the `iii` folder and the WORK disk the card looks for, spots SOS disks, adds an Apple /// catalog (Washington Apple Pi library) and an Apple /// look (5.26).
 
+**CoED on the IIGS itself** (1.22): a Super Hi-Res program with the mouse and the box covers in color, booting from its own disk (5.27).
+
 ---
 
 ## 3. What it cannot do, and why
@@ -116,7 +118,7 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 The CoGS card is driven **from the Apple II keyboard**. It has no network interface for remote administration, so no web page (CoED included) can:
 
 * choose the card's Wi-Fi, Ethernet or clock settings;
-* mount, boot or eject a disk on the Apple (that is Browse and Disk Drives on the card, or COED.SYSTEM on the Apple itself, 5.23);
+* mount, boot or eject a disk on the Apple (that is Browse and Disk Drives on the card, or COED.SYSTEM on the Apple itself, 5.23 and 5.27);
 * clear the card's block cache (the `w` key on its USB console);
 * update the firmware or do a Factory Reset;
 * change the audio player's volume, equalizer or internet radio.
@@ -458,7 +460,7 @@ A real Apple II program, **COED.SYSTEM**, to browse CoED from the machine, no ph
 
 ### 5.24 Real-card check, .woz / .nib, file viewer, editing a disk, settings (1.19)
 
-**Check with the real card.** The **CoGS card** tab has a list of 13 things CoED does with the card: the card talks to the NAS, reads the disk categories, boots a disk, writes to a disk, shows **> PLAY NEXT**, sound categories, a **PL** playlist, a track played, CoED's stations, pictures, the CoGS Catalog Local, the files folder, COED.SYSTEM. Each line ticks by itself the first time a **real** card does it (CoED only counts requests that say "CoGS" in their User-Agent, so a computer or an emulator does not tick anything), with the date and how many times. Under each open line, one sentence says how to try it on the Apple. So the day the card arrives, you just use it, and the list shows what works and what has not been tried. **Clear all** starts it over.
+**Check with the real card.** The **CoGS card** tab has a list of 14 things CoED does with the card: the card talks to the NAS, reads the disk categories, boots a disk, writes to a disk, shows **> PLAY NEXT**, sound categories, a **PL** playlist, a track played, CoED's stations, pictures, the CoGS Catalog Local, the files folder, COED.SYSTEM, CoED on the IIGS. Each line ticks by itself the first time a **real** card does it (CoED only counts requests that say "CoGS" in their User-Agent, so a computer or an emulator does not tick anything), with the date and how many times. Under each open line, one sentence says how to try it on the Apple. So the day the card arrives, you just use it, and the list shows what works and what has not been tried. **Clear all** starts it over.
 
 **.woz and .nib floppies.** A WOZ (Applesauce) or NIB file keeps the raw magnetic track, not blocks, so the card cannot mount it. When it is a plain, **unprotected 16-sector ProDOS** floppy, CoED now reads it back sector by sector (address field, data field, 6-and-2 decoding, checksums) and writes a .po beside it, within seconds; the original goes to the trash. Everything else stays where it was, under **Skipped**, with the reason: **copy-protected or damaged** (with how many of the 560 sectors could not be read), **DOS 3.3** (read without error, but the card does not start DOS 3.3), **DOS 3.2** (13 sectors), or **not a ProDOS disk** (a game's own format). ▶ Try can often run those anyway. Import from the web and Asimov now take .woz and .nib too. The decoder was checked against the nibble encoder of the apple2js emulator, not yet on real Applesauce files.
 
@@ -495,6 +497,25 @@ Honest limits: nothing has been tried on a real Apple /// yet (the card itself i
 
 <img src="docs/screenshots/en-iii-lib.png" width="49%" alt="Apple /// look, the Disks tab"> <img src="docs/screenshots/en-iii-dark-lib.png" width="49%" alt="Apple /// look, dark">
 <img src="docs/screenshots/en-iii-setup.png" width="49%" alt="The Apple /// window"> <img src="docs/screenshots/en-iii-catalog.png" width="49%" alt="The Apple /// catalog">
+
+### 5.27 CoED on the IIGS, in Super Hi-Res with the mouse (1.22)
+
+<p align="center"><img src="docs/screenshots/en-iigs-title.png" width="49%" alt="Title screen"> <img src="docs/screenshots/en-iigs-home.png" width="49%" alt="Home and the disk of the day"><br>
+<img src="docs/screenshots/en-iigs-list.png" width="49%" alt="Library with a preview"> <img src="docs/screenshots/en-iigs-sheet.png" width="49%" alt="A disk's sheet"></p>
+
+The same CoED as COED.SYSTEM (5.23), drawn for the IIGS: menu bar, windows, buttons, **box covers in color**. **Home** shows the disk of the day. **Disks**, **Favorites**, **Play next** and **Search** open lists, and the cover of the chosen disk shows on the right as soon as the selection rests. The sheet has **Start**, **Favorite**, **Play next** and **Picture**, which shows the cover full screen. Folders, newest and most played are on Home.
+
+**Where to find it.** CoED puts **"CoED IIGS.po"** (800 KB) at the top of the library: Browse Disks, pick it, Return. The **CoGS card** tab also offers it as a download, for a real 3.5" floppy. It boots by itself, without GS/OS, and also starts from the Finder. If you delete it from the library, CoED does not put it back. When CoED remakes the disk for a new version, your sign-in and language stay.
+
+**Mouse.** One click in a list picks a disk, a second click opens its sheet. Menus and buttons take a single click.
+
+**Keyboard.** The arrows move the selection, <kbd>Return</kbd> opens, <kbd>Esc</kbd> goes back. In a list, <kbd>←</kbd> and <kbd>→</kbd> change page. On a sheet: <kbd>S</kbd> starts, <kbd>F</kbd> favorite, <kbd>N</kbd> Play next, <kbd>P</kbd> picture. <kbd>/</kbd> searches.
+
+**The pictures.** CoED takes the box cover from the a2cogs catalog, else the title screen found on the disk, else it draws a floppy. The NAS prepares each picture once and keeps it in its cache.
+
+**With accounts**, it is the same **Apple II code** as COED.SYSTEM (5.23). The card needs firmware **1.32 or later**. Starting a game puts its address in the card's drive 1: to come back to CoED, boot its disk again.
+
+**Honest limits.** Tested in a 65816 emulator with a software model of the IIGS and of the card, **not yet on a real IIGS or with a real card**. No music, no import from the IIGS (the console does that). Sources are in [`gs/`](gs/).
 
 ---
 

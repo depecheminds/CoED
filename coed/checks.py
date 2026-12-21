@@ -36,6 +36,7 @@ ITEMS = [
     ("local", "Le CoGS Catalog Local (Browse Disks, C)", "The CoGS Catalog Local (Browse Disks, C)"),
     ("files", "Le dossier files", "The files folder"),
     ("a2", "COED.SYSTEM, CoED sur l'Apple II", "COED.SYSTEM, CoED on the Apple II"),
+    ("gs", "CoED sur le IIGS, en Super Hi-Res", "CoED on the IIGS, in Super Hi-Res"),
 ]
 KEYS = [k for k, _f, _e in ITEMS]
 
@@ -66,6 +67,8 @@ def classify(method, raw_path, headers):
     out = ["seen"]
     if path.startswith("/a2/") or path == "/a2":
         out.append("a2")
+    elif path.startswith("/gs/"):
+        out.append("gs")
     elif path == "/cogs-your-hub.json":
         out.append({"a": "audio_hub", "p": "pictures"}.get(q.get("i"), "hub"))
     elif path == "/cogs-stations.json":

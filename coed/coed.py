@@ -43,6 +43,7 @@ import bdx
 import selfupdate
 import everywhere
 import a2
+import gs
 import sources
 import sos
 
@@ -130,7 +131,7 @@ def hook_handler():
                 pass
             if name in ("do_GET", "do_HEAD"):
                 try:
-                    if a2.reply(self):
+                    if a2.reply(self) or gs.reply(self):
                         return
                 except Exception:
                     traceback.print_exc()
@@ -1839,14 +1840,14 @@ class Web(BaseHTTPRequestHandler):
             if path == "/api/live":
                 return self.send(200, live(int(q.get("since") or 0)))
             if path == "/api/a2":
-                return self.send(200, a2.view(REQ.user))
-            if path == "/dl/a2/COED.po":
+                return self.send(200, dict(a2.view(REQ.user), gs=gs.view()))
+            if path in ("/dl/a2/COED.po", "/dl/gs/COEDGS.po"):
                 try:
-                    data = a2.floppy()
+                    data = gs.floppy() if path == "/dl/gs/COEDGS.po" else a2.floppy()
                 except prodos.ProdosError:
                     raise Bad("ProDOS 2.4 introuvable, et son téléchargement a échoué : réessayez dans 10 minutes")
                 return self.send(200, data, "application/octet-stream",
-                                 [("Content-Disposition", "attachment; filename=COED.po")])
+                                 [("Content-Disposition", "attachment; filename=" + path.rsplit("/", 1)[1])])
             if path == "/api/activity":
                 return self.send(200, activity.view())
             if path == "/api/checks":
@@ -2025,7 +2026,7 @@ class Web(BaseHTTPRequestHandler):
                 except ValueError:
                     raise Bad("code : 4 à 8 chiffres")
                 weblog("Apple II code set for %s" % REQ.user)
-                return self.send(200, {"ok": True, "a2": a2.view(REQ.user)})
+                return self.send(200, {"ok": True, "a2": dict(a2.view(REQ.user), gs=gs.view())})
             fn = ACTIONS.get(name)
             if fn is None:
                 return self.send(404, {"error": "?"})
@@ -2190,6 +2191,8 @@ def start(module, port, data_dir):
     everywhere.init(sys.modules[__name__])
     a2.init(sys.modules[__name__], extras, more, data_dir)
     threading.Thread(target=a2.loop, daemon=True).start()
+    gs.init(sys.modules[__name__], extras, more, data_dir)
+    threading.Thread(target=gs.loop, daemon=True).start()
     threading.Thread(target=sources.loop, daemon=True).start()
     threading.Thread(target=bdx.loop, daemon=True).start()
     threading.Thread(target=backup.loop, daemon=True).start()
