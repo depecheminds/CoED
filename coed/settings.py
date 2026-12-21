@@ -28,7 +28,7 @@ import zipfile
 
 C = None
 DATA = None
-FILES = ("users.json", "disks.json", "more.json", "wishes.json", "backup.json", "cards.json", "a2.json", "gs.json")
+FILES = ("users.json", "disks.json", "more.json", "wishes.json", "backup.json", "cards.json", "a2.json", "gs.json", "bulletin.json")
 DIRS = ("shots", "captures")
 LIBCFG = ".cim-text.cfg"
 MAX_FILE = 16 * 1024 * 1024

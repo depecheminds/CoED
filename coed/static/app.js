@@ -1685,10 +1685,61 @@ async function paintA2() {
   }
   bindA2();
 }
+/* Weather, news and messages, shown on the Apple II (coed/bulletin.py, 1.25). */
+let BUL = null, BPLACES = null;
+function bulHtml() {
+  if (!BUL) return T("Chargement…", "Loading…");
+  const B = BUL, P = B.place;
+  const wx = P ? `<p><b>${esc(P.name)}</b> <span class="mute">${esc(P.area)}</span> <button class="btn needs-admin" id="bNoTown">${T("Retirer", "Remove")}</button><br>
+      ${B.wx_error ? `<span class="warnc">${T("Open-Meteo n'a pas répondu : ", "Open-Meteo did not answer: ")}${esc(B.wx_error)}</span>` : esc(T(B.now, B.now_en)) || T("La météo arrive…", "The weather is on its way…")}
+      ${B.wx_at ? `<span class="mute">(${dt(B.wx_at)})</span>` : ""}</p>`
+    : `<p class="mute">${T("Aucune ville pour l'instant : pas de météo.", "No town yet: no weather.")}</p>`;
+  const found = BPLACES ? (BPLACES.length ? `<p>${BPLACES.map((r, i) => `<button class="btn" data-bp="${i}">${esc(r.name)}</button> <span class="mute">${esc(r.area)}</span>`).join("<br>")}</p>`
+      : `<p class="warnc">${T("Aucune ville trouvée.", "No town found.")}</p>`) : "";
+  const left = B.presets.filter(p => !B.feeds.some(f => f.url === p.url)), room = B.feeds.length < B.feeds_max;
+  const feeds = B.feeds.map((f, i) => `<li><b>${esc(f.name)}</b> <span class="mute">${f.error ? "" : f.at ? T(`${f.count} titres, ${dt(f.at)}`, `${f.count} titles, ${dt(f.at)}`) : ""}</span>
+      ${f.error ? `<span class="warnc">${esc(f.error)}</span>` : ""} <button class="btn needs-admin" data-bfd="${i}">${T("Retirer", "Remove")}</button></li>`).join("");
+  const msgs = B.messages.map(m => `<li><span class="mute">${dt(m.at)} · ${esc(m.by || (m.from === "apple" ? "Apple II" : T("Console web", "Web console")))}</span>
+      ${can("admin") || (ME.user && m.by === ME.user) ? `<button class="btn" data-bmd="${esc(m.id)}">${T("Supprimer", "Delete")}</button>` : ""}<br><span style="overflow-wrap:anywhere">${esc(m.text)}</span></li>`).join("");
+  return `<p>${T("Dans COED.SYSTEM et sur le disque IIGS, le menu a une ligne <b>Météo, actus, messages</b>. Le NAS va chercher les informations et l'Apple II les affiche : rien à refaire sur la disquette.", "In COED.SYSTEM and on the IIGS disk, the menu has a <b>Weather, news, messages</b> line. The NAS fetches the information and the Apple II shows it: nothing to redo on the floppy.")}</p>
+    <p><b>${T("Météo", "Weather")}</b></p>${wx}
+    <div class="needs-admin"><p><input type="text" id="bTown" placeholder="${T("Ville", "Town")}" style="width:14em"> <button class="btn" id="bFind">${T("Chercher la ville", "Find the town")}</button>
+      <select id="bUnit"><option value="c" ${B.unit === "c" ? "selected" : ""}>°C, km/h</option><option value="f" ${B.unit === "f" ? "selected" : ""}>°F, mph</option></select></p>${found}</div>
+    <p><b>${T("Actus", "News")}</b> <span class="mute">(${B.feeds.length}/${B.feeds_max})</span></p>
+    ${feeds ? `<ul>${feeds}</ul>` : `<p class="mute">${T("Aucune source pour l'instant.", "No source yet.")}</p>`}
+    ${room ? `<div class="needs-admin">${left.length ? `<p>${left.map(p => `<button class="btn" data-bfa="${esc(p.url)}" data-bfn="${esc(p.name)}">+ ${esc(p.name)}</button>`).join(" ")}</p>` : ""}
+      <p><input type="text" id="bUrl" placeholder="${T("Adresse d'un flux RSS (https://…)", "Address of an RSS feed (https://…)")}" style="width:22em;max-width:100%"> <button class="btn" id="bAdd">${T("Ajouter", "Add")}</button></p></div>` : ""}
+    <p><b>Messages</b></p>
+    <p class="needs-user"><input type="text" id="bMsg" maxlength="${B.msg_len}" placeholder="${T("Un mot à lire sur l'Apple II", "A word to read on the Apple II")}" style="width:22em;max-width:100%"> <button class="btn" id="bSay">${T("Envoyer", "Send")}</button></p>
+    ${msgs ? `<ul>${msgs}</ul>` : `<p class="mute">${T("Aucun message.", "No message.")}</p>`}
+    ${tip("Tant que vous n'avez rien choisi ici, CoED ne contacte personne. La météo vient d'<b>Open-Meteo.com</b> (gratuit, sans compte, données CC BY 4.0), qui reçoit les coordonnées de la ville au kilomètre près. Les actus sont les titres et résumés que les sites publient dans leur flux RSS. CoED ne demande que lorsque quelqu'un regarde, et au plus une fois par demi-heure. Les messages restent sur le NAS : tout le monde ici les voit, et on peut aussi en écrire depuis l'Apple II.",
+          "Until you choose something here, CoED contacts nobody. The weather comes from <b>Open-Meteo.com</b> (free, no account, CC BY 4.0 data), which receives the town's coordinates to about a kilometer. The news are the titles and summaries that sites publish in their RSS feed. CoED only asks when somebody is looking, and at most once per half hour. Messages stay on the NAS: everyone here sees them, and you can also write one from the Apple II.")}`;
+}
+async function paintBul() {
+  try { BUL = (await api("/api/bul", {})).bul; } catch (e) { return; }
+  drawBul();
+}
+function drawBul() {
+  if (!$("#bulBox")) return;
+  $("#bulBox").innerHTML = bulHtml();
+  const run = (sel, fn) => $$("#bulBox " + sel).forEach(b => b.onclick = async () => { b.disabled = true; try { await fn(b); drawBul(); } catch (e) { b.disabled = false; } });
+  const save = async (name, body, ok) => { BUL = (await act(name, body, ok)).bul; };
+  run("#bFind", async () => { BPLACES = (await act("bul/find", {name: $("#bTown").value.trim()})).places; });
+  run("[data-bp]", async b => { const place = BPLACES[+b.dataset.bp]; await save("bul/set", {place}, T(`Météo de ${place.name} : c'est réglé.`, `Weather for ${place.name}: done.`)); BPLACES = null; });
+  run("#bNoTown", () => save("bul/set", {place: null}));
+  run("[data-bfa]", b => save("bul/feed/add", {url: b.dataset.bfa, name: b.dataset.bfn}));
+  run("#bAdd", () => save("bul/feed/add", {url: $("#bUrl").value.trim()}));
+  run("[data-bfd]", b => save("bul/feed/del", {url: BUL.feeds[+b.dataset.bfd].url}));
+  run("#bSay", () => save("bul/msg/add", {text: $("#bMsg").value}, T("Message envoyé.", "Message sent.")));
+  run("[data-bmd]", b => save("bul/msg/del", {id: b.dataset.bmd}));
+  if ($("#bUnit")) $("#bUnit").onchange = async e => { try { await save("bul/set", {unit: e.target.value}); } catch (x) {} drawBul(); };
+  [["#bTown", "#bFind"], ["#bUrl", "#bAdd"], ["#bMsg", "#bSay"]].forEach(([i, b]) => { if ($(i)) $(i).onkeydown = e => { if (e.key === "Enter") $(b).click(); }; });
+}
 function showCard() {
   $("#main").innerHTML = win("w-guide", T("Premier démarrage de la carte CoGS", "First start of the CoGS card"), `<div class="help" id="guide">${guideHtml()}</div>`) +
     win("w-checks", T("Vérification avec la vraie carte", "Check with the real card"), `<div class="help"><div id="checks">${T("Chargement…", "Loading…")}</div></div>`) +
     win("w-a2", T("CoED sur l'Apple II", "CoED on the Apple II"), `<div class="help" id="a2Box">${a2Html(null)}</div>`) +
+    win("w-bul", T("Météo, actus et messages sur l'Apple II", "Weather, news and messages on the Apple II"), `<div class="help" id="bulBox">${T("Chargement…", "Loading…")}</div>`) +
     win("w-act", T("Activité en direct", "Live activity"), `<div class="help"><div id="act">${T("Chargement…", "Loading…")}</div>
     ${tip(`Ce que la carte demande au NAS, seconde par seconde : chaque lecture de blocs (la carte en prend 16 Ko d'un coup) et chaque écriture. <b>Réponse du NAS</b> : le temps que met le NAS à lire le disque et à envoyer les blocs. <b>Rythme de la carte</b> : l'écart habituel entre deux demandes de la carte pendant un chargement. Si le NAS répond vite mais que la carte demande lentement, le frein est plutôt du côté de son Wi-Fi (2,4 GHz, distance, murs ; un câble Ethernet aide) ou de l'Apple II lui-même. Si le NAS met plus de 2 secondes, c'est lui : souvent ses disques qui se réveillent. CoED ne voit que le côté NAS : il ne mesure pas le signal Wi-Fi de la carte.`,
           `What the card asks of the NAS, second by second: each block read (the card takes 16 KB at a time) and each write. <b>NAS answer</b>: how long the NAS takes to read the disk and send the blocks. <b>Card's pace</b>: the usual gap between two requests from the card while it loads. If the NAS answers fast but the card asks slowly, the brake is more likely its Wi-Fi (2.4 GHz, distance, walls; an Ethernet cable helps) or the Apple II itself. If the NAS takes over 2 seconds, it is the NAS: often its disks waking up. CoED only sees the NAS side: it does not measure the card's Wi-Fi signal.`)}</div>`) +
@@ -1719,6 +1770,7 @@ function showCard() {
   paintNow();
   bindGuide();
   paintA2();
+  paintBul();
   paintActivity(); paintChecks();
   clearInterval(ACT_T);
   ACT_T = setInterval(() => { if (TAB !== "card" || !$("#act")) return clearInterval(ACT_T); paintActivity(); }, 1500);

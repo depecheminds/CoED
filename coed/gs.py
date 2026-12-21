@@ -30,6 +30,7 @@ import time
 import unicodedata
 
 import a2
+import bulletin
 import compil
 import prodos
 
@@ -265,7 +266,8 @@ def _facts(p, i, n):
 def page_home(p, user):
     imgs = [i for i in a2._images() if a2._fits(i, "gs") and not _ours(i)]
     p.desktop("home")
-    p.window(8, 20, 304, 160, p.T("Bonjour %s" % user, "Hello %s" % user) if user else p.T("Bonjour", "Hello"))
+    hello = p.T("Bonjour %s" % user, "Hello %s" % user) if user else p.T("Bonjour", "Hello")
+    p.window(8, 20, 304, 160, " - ".join(x for x in (hello, bulletin.now_line(p.fr, "°")) if x))
     p.text(16, 38, p.T("Disque du jour", "Disk of the day"), PURPLE)
     d = M.daily()
     i = d and d.get("rel") and next((x for x in imgs if x.rel_path() == d["rel"]), None)
@@ -303,6 +305,7 @@ def page_home(p, user):
             (p.T("À jouer (%d)" % len(M.next_view()), "Play next (%d)" % len(M.next_view())), "/gs/list?k=next"),
             (p.T("Derniers arrivés", "Newest"), "/gs/list?k=new"),
             (p.T("Les plus joués", "Most played"), "/gs/list?k=top"),
+            (p.T("Météo, actus, messages", "Weather, news, messages"), "/gs/infos"),
             None,
             (p.T("In English", "En français"), "=/gs/lang?l=" + (p.fr and "en" or "fr")),
             (p.T("Adresse du NAS", "NAS address"), "!host")]
@@ -756,6 +759,8 @@ def answer(path, q, lang, handler, ip):
     if path == "/gs/daily":
         M.daily_next()
         return p.add("R", "/gs/")
+    if path in bulletin.GS_PATHS:
+        return bulletin.gs_page(p, path, q, user, role)
     if path in ("/gs/fav", "/gs/next", "/gs/boot") and i:
         # done, then the sheet again: "R" takes this address out of the history
         rel = i.rel_path()

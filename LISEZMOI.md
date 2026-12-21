@@ -111,6 +111,8 @@ Trois morceaux s'emboîtent. Si vous ne retenez qu'une phrase : **la carte lit l
 
 **CoED sur le IIGS lui-même** (1.22) : un programme en Super Hi-Res, à la souris, avec les jaquettes en couleurs, qui démarre depuis son propre disque (5.27).
 
+**Météo, actus et messages sur l'Apple II** (1.25) : le NAS va les chercher, l'Apple II les affiche (5.28).
+
 ---
 
 ## 3. Ce qu'il ne peut pas faire, et pourquoi
@@ -450,6 +452,8 @@ Un vrai programme Apple II, **COED.SYSTEM**, pour parcourir CoED depuis la machi
 
 **Démo sans carte (1.23).** Sur un Apple II sans carte CoGS (un Apple IIc, ou avant l'arrivée de la carte), l'écran titre propose **D : voir la démo**. Le programme montre alors de vraies pages de CoED, que le NAS a écrites sur la disquette en la fabriquant (menu, bibliothèque, dossiers, favoris, fiches, disque du jour), en français ou en anglais, en 40 ou 80 colonnes, avec le même code d'affichage qu'avec la carte. Rien ne démarre et rien ne change : les pages sont une photo de votre bibliothèque le jour où la disquette a été faite, et une page absente de la photo dit qu'elle viendrait par la carte.
 
+**Barres lisibles et accents français (1.23.2, 1.23.3).** Testé sur un vrai Apple IIc. Avec MouseText (//e enhanced, IIc, IIGS), les lignes du haut et du bas sont en texte normal, et la barre de sélection montre majuscules et minuscules. Beaucoup de machines françaises ont un jeu de caractères français, qui dessine `]` en `§`, `{` en `é`, `@` en `à`, etc. Les pages n'utilisent donc jamais ces caractères. En échange, le menu a un choix **Accents** (en français, sur //e et IIc). Activez-le si votre Apple a le jeu français : à, ç, é, è et ù s'affichent alors pour de vrai. Laissez-le désactivé avec un jeu américain, où ils deviendraient des crochets. Le choix est gardé dans `COED.CFG` (`ACC=1`). Les majuscules restent sans accent, car le jeu n'en a pas.
+
 **Règles de la carte (1.21.1).** COED.SYSTEM suit le [SDK CoGS](https://github.com/rperissi/cogs-sdk) officiel (1.0, MIT) pour tout ce qu'il dit à la carte. Il trouve la carte avec le test de présence du SDK (sur un IIGS, réglez le slot sur **Your Card** dans le Tableau de bord). Avant tout, il vérifie que rien ne joue en fond (arrêtez d'abord la radio ou la musique), que la carte fait HTTP et que son micrologiciel est en **1.32 ou plus** (sinon il vous demande de mettre la carte à jour depuis son propre menu). Si une réponse se perd, **Réessayer** resynchronise la carte comme le décrit la Technical Reference, sans la réinitialiser. Démarrer un disque change ce que la carte garde dans son lecteur 1, comme Browse Disks : COED.SYSTEM le dit maintenant et attend **Oui, démarrer**.
 
 <p align="center"><img src="docs/screenshots/fr-a2-80-list.png" width="49%" alt="Bibliothèque en 80 colonnes"> <img src="docs/screenshots/fr-a2-80-sheet.png" width="49%" alt="Fiche en 80 colonnes"></p>
@@ -520,6 +524,25 @@ Le même CoED que COED.SYSTEM (5.23), dessiné pour le IIGS : barre de menus, fe
 **Avec des comptes**, c'est le même **code Apple II** que pour COED.SYSTEM (5.23). Il faut un firmware de carte **1.32 ou plus récent**. Démarrer un jeu met son adresse dans le lecteur 1 de la carte : pour revenir à CoED, redémarrez son disque.
 
 **Limites honnêtes.** Testé dans un émulateur 65816 avec une imitation du IIGS et de la carte, **pas encore sur un vrai IIGS ni avec une vraie carte**. Pas de musique, pas d'import depuis le IIGS (la console s'en charge). Les sources sont dans [`gs/`](gs/).
+
+### 5.28 Météo, actus et messages sur l'Apple II (1.25)
+
+<p align="center"><img src="docs/screenshots/fr-a2-weather.png" width="49%" alt="Météo en 80 colonnes"> <img src="docs/screenshots/fr-a2-news.png" width="49%" alt="Titres de l'actualité en 40 colonnes"><br>
+<img src="docs/screenshots/fr-iigs-weather.png" width="49%" alt="Météo sur le IIGS"> <img src="docs/screenshots/fr-iigs-messages.png" width="49%" alt="Messages sur le IIGS"></p>
+
+Le menu de COED.SYSTEM (5.23) et l'accueil du IIGS (5.27) ont une ligne **Météo, actus, messages**. Le NAS va chercher les informations en HTTPS, l'Apple II les affiche. Rien à refaire sur la disquette.
+
+* **Météo** : le temps qu'il fait, sept jours, puis heure par heure. La température est aussi rappelée en haut du menu.
+* **Actus** : jusqu'à six sources, avec les 40 premiers titres de chacune. <kbd>Return</kbd> ouvre le résumé, <kbd>N</kbd> et <kbd>P</kbd> passent d'un article à l'autre (les flèches sur le IIGS).
+* **Messages** : un petit tableau commun. On écrit dans la console ou depuis l'Apple II (une ligne, 60 caractères au plus), et tout le monde le voit. Les 40 derniers sont gardés.
+
+**À régler une fois.** Onglet **Carte CoGS**, encadré **Météo, actus et messages** : tapez votre ville et choisissez-la dans la liste, puis ajoutez des sources (franceinfo, Le Monde, A2Central, ou l'adresse d'un flux RSS ou Atom). Avec des comptes, seul un admin change la ville et les sources ; un invité lit les messages sans pouvoir en écrire.
+
+**Ce qui sort du NAS.** Rien tant que vous n'avez rien réglé. Ensuite, CoED ne demande que quand quelqu'un ouvre une page, et au plus une fois par demi-heure et par source. [Open-Meteo.com](https://open-meteo.com/) (gratuit pour un usage non commercial, sans compte ni clé) reçoit les coordonnées de la ville au kilomètre près. Les sites d'actus voient passer une lecture de leur flux. Les messages ne quittent jamais votre réseau.
+
+**La démo sans carte** contient aussi la météo et les cinq premiers titres de chaque source, tels qu'ils étaient quand la disquette a été faite, donc le nom de votre ville. Les messages n'y sont pas.
+
+**Limites honnêtes.** Seuls le titre et le résumé que le site publie sont affichés, pas l'article entier. Testé avec des imitations locales d'Open-Meteo et des flux, pas encore avec une vraie carte.
 
 ---
 
@@ -717,6 +740,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * `coed/more.py` (1.11) : disque du jour, fiches de jeu et manuels, captures d'émulateur, la liste *à jouer*, playlists et radios (CoED ajoute des catégories virtuelles aux pages de catalogue d'ACIM et répond à la liste des radios de la carte, sans toucher à `cim.py`), et le mur de la semaine. `coed/bdx.py` : le parcours de Brutal Deluxe, qui réutilise celui d'Asimov.
 * `coed/selfupdate.py` (1.12) : **Mettre à jour**. Télécharge les fichiers listés dans `coed/MANIFEST.json` (fait par `tools/mkmanifest.py` à chaque version ; les fichiers viennent du commit exact qu'il nomme), vérifie chaque SHA-256 et passe la main à `run.py`, qui choisit le code à lancer et revient en arrière si une version ne démarre pas.
 * `coed/sources.py` (1.13) : What is the 2gs? (pages de catégories, puis une page par titre) et l'Apple II Documentation Project (son `index.txt`), montrés dans l'onglet Archives et utilisés par les fiches de jeu.
+* `coed/bulletin.py` (1.25) : la météo (Open-Meteo), les flux RSS et Atom, les messages, et leurs pages pour les deux programmes Apple II. Réglages dans `cache/coed/bulletin.json`.
 * La police pixel est fabriquée par `tools/mkfont.py` à partir des glyphes 5×7 classiques d'Adafruit GFX, avec les accents français.
 
 * **La famille ED.** CoED partage son allure avec les autres applis de l'auteur : l'invite `]`, le nom en pixels, les deux lettres **ED** aux six bandes de couleur, un curseur plein, et un petit « by Emmanuel D. » dans un coin. ED, ce sont les initiales de l'auteur. Couleurs, police, générateur de logo et squelette de README sont dans **[docs/BRAND.md](docs/BRAND.md)**.
@@ -731,6 +755,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * **apple2js** (l'émulateur de ▶ Essayer) de Will Scullin et ses contributeurs, licence MIT, [github.com/whscullin/apple2js](https://github.com/whscullin/apple2js). Il n'est pas inclus dans ce dépôt : le Dockerfile le construit à partir d'un commit épinglé.
 * **cc65** (le compilateur C et sa bibliothèque, dans COED.SYSTEM), licence zlib, [cc65.github.io](https://cc65.github.io/).
 * **SDK CoGS** de Rob Perissi, licence MIT, [github.com/rperissi/cogs-sdk](https://github.com/rperissi/cogs-sdk) : le code carte de COED.SYSTEM (a2/cogs.s) suit sa détection, son contrôle au départ et sa lecture. ProDOS 2.4.3 n'est pas dans ce dépôt : le NAS le télécharge depuis le [projet ProDOS-8](https://github.com/ProDOS-8/ProDOS8-Releases) (prodos8.com) quand il fabrique la disquette Apple II.
+* **Météo** : données [Open-Meteo.com](https://open-meteo.com/), licence CC BY 4.0. Les titres et résumés d'actualité appartiennent à leurs éditeurs.
 * **Police** : glyphes de la police 5×7 classique de la bibliothèque Adafruit GFX, © 2012 Adafruit Industries, licence BSD.
 * Apple II, IIGS, ProDOS et GS/OS sont des marques d'Apple Inc. Ce projet n'est pas affilié à Apple.
 
