@@ -1,0 +1,7 @@
+*.o
+*.lib
+*.po
+build.*
+tests/*.SYSTEM
+tests/*.lbl
+__pycache__/
