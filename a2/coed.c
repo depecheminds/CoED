@@ -29,7 +29,9 @@
  *   B|url                 boot this disk image now
  * A target is a path on the NAS ("/a2/..."), the same with "=" first (it
  * takes the place of the current page: next page of a list), "!back",
- * "!quit", "!host" (ask the NAS address) or "!cols" (40/80 columns).
+ * "!quit", "!host" (ask the NAS address), "!cols" (40/80 columns) or
+ * "!acc" (French character set accents on or off). Text may hold the
+ * Latin-1 bytes of a-grave, c-cedilla, e-acute, e-grave, u-grave.
  *
  * by Emmanuel D. - MIT licence, like the rest of CoED.
  */
@@ -80,6 +82,7 @@ void __fastcall__ cputraw(unsigned char c);
 static void mode40(void);
 static unsigned char can80;             /* an 80-column card is there */
 static unsigned char want40;            /* COLS=40 in COED.CFG */
+static unsigned char acc;               /* ACC=1: French character set accents */
 static unsigned char timed_out;
 static unsigned char demo;              /* no card: pages from DEMOxx files */
 static unsigned int http_status;
@@ -229,7 +232,7 @@ static unsigned char demo_fetch(const char *u)
    0 on success, else a short reason in msg. */
 static unsigned char fetch(const char *u)
 {
-    static unsigned char req[URL_MAX + 200];
+    static unsigned char req[URL_MAX + 320];
     unsigned int n, k, hl, got, total;
     unsigned char idle = 0;
     unsigned char op, ul;
@@ -251,6 +254,7 @@ static unsigned char fetch(const char *u)
     strcpy(h, "X-CoED-M: ");
     strcat(h, gs ? "gs" : (enh ? "2ee" : (iie ? "2e" : "2p")));
     strcat(h, en ? "\nX-CoED-L: en\n" : "\nX-CoED-L: fr\n");
+    strcat(h, acc ? "X-CoED-X: 1\n" : "X-CoED-X: 0\n");
     strcat(h, can80 && !want40 ? "X-CoED-W: 80\n" : (can80 ? "X-CoED-W: 40/80\n" : "X-CoED-W: 40\n"));
     if (token[0]) {
         strcat(h, "X-CoED-A2: ");
@@ -424,6 +428,8 @@ static void cfg_load(void)
             en = 1;
         else if (!strncmp(l, "COLS=40", 7))
             want40 = 1;
+        else if (!strncmp(l, "ACC=1", 5))
+            acc = 1;
     }
 }
 
@@ -434,7 +440,7 @@ static void cfg_save(void)
     f = fopen(CFG, "w");
     if (!f)
         return;                             /* write-protected floppy: fine */
-    fprintf(f, "HOST=%s\rTOKEN=%s\rLANG=%s\rCOLS=%s\r", host, token, en ? "EN" : "FR", want40 ? "40" : "80");
+    fprintf(f, "HOST=%s\rTOKEN=%s\rLANG=%s\rCOLS=%s\rACC=%u\r", host, token, en ? "EN" : "FR", want40 ? "40" : "80", acc);
     fclose(f);
 }
 
@@ -451,6 +457,28 @@ static void up(char *s)
    IIGS: the one MouseText needs) has inverse lowercase at $60-$7F, inverse
    capitals at $00-$1F and inverse digits and signs at $20-$3F; cc65's
    revers() only reaches capitals, so the codes go out raw. */
+/* The NAS sends the five accented letters a French Apple can show as
+   Latin-1 bytes (X-CoED-X header). With ACC=1 they take the codes the
+   French character set draws them at (@ \\ { } | : a-grave, c-cedilla,
+   e-acute, e-grave, u-grave); otherwise the plain letter. */
+static void nat(char *s)
+{
+    unsigned char c;
+    for (; *s; ++s) {
+        c = (unsigned char)*s;
+        if (c < 0x80)
+            continue;
+        switch (c) {
+        case 0xE0: *s = acc ? '@' : 'a'; break;
+        case 0xE7: *s = acc ? '\\' : 'c'; break;
+        case 0xE9: *s = acc ? '{' : 'e'; break;
+        case 0xE8: *s = acc ? '}' : 'e'; break;
+        case 0xF9: *s = acc ? '|' : 'u'; break;
+        default: *s = '?';
+        }
+    }
+}
+
 static void inv_raw(const char *s)
 {
     unsigned char c;
@@ -483,6 +511,7 @@ static void bar(unsigned char y, const char *s, const char *right)
         if (r < cols - n)
             memcpy(b + cols - r, right, r);
     }
+    nat(b);
     gotoxy(0, y);
     if (mt) {
         cputs(b);
@@ -504,6 +533,7 @@ static void put_at(unsigned char x, unsigned char y, const char *s, unsigned cha
     memset(b, ' ', w);
     memcpy(b, s, n);
     b[w] = 0;
+    nat(b);
     gotoxy(x, y);
     if (inv && mt) {
         inv_raw(b);
@@ -701,8 +731,9 @@ static void draw_page(unsigned char sel)
         }
         bar(0, t, demo ? "Demo  by Emmanuel D. " : "by Emmanuel D. ");
         hline(0, 1, 80, MT_HLINE, '-');
-        /* the window: underscores on top, bars down the sides, a line under */
-        hline(2, 2, 76, 0, '_');
+        /* the window: a MouseText line on top (the underscore glyph leaves
+           a gap between letters), bars down the sides, a line under */
+        hline(2, 2, 76, MT_HLINE, '_');
         for (y = 3; y < 20; ++y) {
             glyph(2, y, MT_LEFT, '|');
             glyph(77, y, MT_RIGHT, '|');
@@ -1009,6 +1040,15 @@ static void run(void)
                 text_mode();
                 strcpy(t, hist[nhist - 1]);
                 go(t, 0);
+                break;
+            }
+            if (!strcmp(t, "!acc")) {
+                acc = !acc;
+                cfg_save();
+                strcpy(t, hist[nhist - 1]);
+                go(t, 0);
+                strcpy(msg, acc ? W(" Accents : oui (jeu francais)", " Accents on")
+                                : W(" Accents : non", " Accents off"));
                 break;
             }
             if (!strcmp(t, "!host")) {

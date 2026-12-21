@@ -71,11 +71,18 @@ def _save():
 
 # ------------------------------------------------------------ text
 
+ACCENTS = "àçéèù"     # the lowercase letters a French Apple character set has
+
+
 def ascii(s, n=W):
-    """Plain ASCII for the Apple screen: accents dropped, '|' replaced."""
-    s = unicodedata.normalize("NFKD", str(s or ""))
+    """Plain ASCII for the Apple screen, '|' replaced. Keeps the five
+    accented letters in ACCENTS; Page.body() sends them as Latin-1 bytes
+    to a floppy that says it understands them (X-CoED-X) and drops the
+    accent for any other client."""
+    s = unicodedata.normalize("NFC", str(s or ""))
     s = s.replace("’", "'").replace("–", "-").replace("—", "-").replace("…", "...")
-    s = "".join(c for c in s if 32 <= ord(c) < 127).replace("|", "/")
+    s = "".join(c if c in ACCENTS else unicodedata.normalize("NFKD", c) for c in s)
+    s = "".join(c for c in s if 32 <= ord(c) < 127 or c in ACCENTS).replace("|", "/")
     # A French (or other national) character set swaps these: on a French
     # Apple IIc "]" shows as a section sign, "[" as a degree sign, "{" as
     # e-acute... Keep the pages to characters every set agrees on.
@@ -83,6 +90,7 @@ def ascii(s, n=W):
     return s[:n]
 
 
+_PLAIN = str.maketrans("àçéèù", "aceeu")
 _NATIONAL = str.maketrans({"[": "(", "]": ")", "{": "(", "}": ")", "\\": "/",
                            "@": "a", "`": "'", "~": "-", "#": "No."})
 
@@ -112,6 +120,9 @@ class Page(object):
         self.w = 72 if width == 80 else W           # text width inside the window
         self.cols = width
         self.lines = ["COED1"]
+        self.lat = False        # client shows ACCENTS (Latin-1 bytes)
+        self.acc = False        # its French accents setting is on
+        self.demo = False
         if title:
             self.h(title)
 
@@ -151,7 +162,10 @@ class Page(object):
         return self.add("M", ascii(" " + s, 40))
 
     def body(self):
-        return ("\n".join(self.lines) + "\n").encode("ascii", "replace")
+        s = "\n".join(self.lines) + "\n"
+        if self.lat:
+            return s.encode("latin-1", "replace")
+        return s.translate(_PLAIN).encode("ascii", "replace")
 
 
 def q_enc(s):
@@ -261,7 +275,7 @@ def _fits(i, mach):
 
 def _mach_label(p, m):
     return {"gs": p.T("IIGS seulement", "IIGS only"), "8e": p.T("//e enh., IIc, IIGS", "//e enh., IIc, IIGS"),
-            "8": p.T("Tout Apple II", "Any Apple II"), "iii": "Apple ///"}.get(m, p.T("Disque de donnees", "Data disk"))
+            "8": p.T("Tout Apple II", "Any Apple II"), "iii": "Apple ///"}.get(m, p.T("Disque de données", "Data disk"))
 
 
 def _label(i, user, p=None):
@@ -285,7 +299,7 @@ def page_login(p, q, ip, user_count):
     name = q.get("u", "").strip()
     if not name:
         p.t()
-        p.wrap(p.T("Entrez votre nom de compte CoED, puis votre code Apple II. Ce code se cree "
+        p.wrap(p.T("Entrez votre nom de compte CoED, puis votre code Apple II. Ce code se crée "
                    "dans la console web, onglet Carte.",
                    "Type your CoED account name, then your Apple II code. You make that code in "
                    "the web console, Card tab."), most=6)
@@ -307,7 +321,7 @@ def page_login(p, q, ip, user_count):
     p.t(p.T("Compte : ", "Account: ") + name)
     if real and not has_pin(real):
         p.t()
-        p.wrap(p.T("Ce compte n'a pas encore de code Apple II. Creez-le dans la console web, "
+        p.wrap(p.T("Ce compte n'a pas encore de code Apple II. Créez-le dans la console web, "
                           "onglet Carte.", "This account has no Apple II code yet. Make one in the "
                           "web console, Card tab."))
     p.t()
@@ -325,22 +339,29 @@ def page_home(p, user, mach):
     p.t(p.T("Bonjour %s." % user, "Hello %s." % user) if user else p.T("Bonjour.", "Hello."))
     p.t(p.T("%d disques sur le NAS pour cet Apple." % len(ok), "%d disks on the NAS for this Apple." % len(ok)))
     p.t()
-    p.item(p.T("Bibliotheque de A a Z", "Library, A to Z"), "/a2/list?k=all")
+    p.item(p.T("Bibliothèque de A à Z", "Library, A to Z"), "/a2/list?k=all")
     p.item(p.T("Par dossier", "By folder"), "/a2/dirs")
     p.item(p.T("Mes favoris (%d)" % len(favs), "My favorites (%d)" % len(favs)), "/a2/list?k=fav")
     p.item(p.T("A jouer (%d)" % len(nxt), "Play next (%d)" % len(nxt)), "/a2/list?k=next")
     p.item(p.T("Disque du jour", "Disk of the day"), "/a2/daily")
     p.prompt(p.T("Rechercher", "Search"), "/a2/list?k=q&q=")
-    p.item(p.T("Derniers arrives", "Newest"), "/a2/list?k=new")
-    p.item(p.T("Les plus joues", "Most played"), "/a2/list?k=top")
+    p.item(p.T("Derniers arrivés", "Newest"), "/a2/list?k=new")
+    p.item(p.T("Les plus joués", "Most played"), "/a2/list?k=top")
     p.t()
     p.item(p.T("In English", "En francais"), "=/a2/lang?l=%s" % (p.fr and "en" or "fr"))
+    if p.fr and p.lat and mach in ("2e", "2ee"):   # ][+ has no lowercase
+        if p.demo:
+            p.item("Accents français (oui/non)", "!acc")
+        elif p.acc:
+            p.item("Accents : oui (jeu français)", "!acc")
+        else:
+            p.item("Accents : non", "!acc")
     if p.cols == 80:
         p.item(p.T("Ecran en 40 colonnes", "40-column screen"), "!cols")
     elif p.can80:
         p.item(p.T("Ecran en 80 colonnes", "80-column screen"), "!cols")
     if user:
-        p.item(p.T("Se deconnecter", "Sign out"), "=/a2/logout")
+        p.item(p.T("Se déconnecter", "Sign out"), "=/a2/logout")
     p.item(p.T("Quitter", "Quit"), "!quit")
     if p.cols == 80:
         p.foot(p.T(" Return:Ouvrir  Esc:Retour", " Return:Open  Esc:Back"))
@@ -405,9 +426,9 @@ def page_list(p, q, user, mach):
         p.t()
         p.t({"fav": p.T("Aucun favori : F sur une fiche.", "No favorite yet: F on a sheet."),
              "next": p.T("Liste vide : ajoutez depuis une fiche.", "Empty: add from a sheet."),
-             "q": p.T("Rien trouve.", "Nothing found.")}.get(k, p.T("Rien ici.", "Nothing here.")))
+             "q": p.T("Rien trouvé.", "Nothing found.")}.get(k, p.T("Rien ici.", "Nothing here.")))
     if rows and p.cols == 80:
-        p.t("   " + p.T("Titre", "Title").ljust(35) + p.T("Annee", "Year").ljust(6) +
+        p.t("   " + p.T("Titre", "Title").ljust(35) + p.T("Année", "Year").ljust(6) +
             p.T("Editeur", "Publisher").ljust(14) + "Machine".ljust(9) + p.T("Lanc.", "Plays"))
     base = "/a2/list?k=%s%s&p=" % (k, "&q=" + q_enc(qs) if qs else "")
     for i in rows[n * PER_PAGE:(n + 1) * PER_PAGE]:
@@ -416,7 +437,7 @@ def page_list(p, q, user, mach):
         p.item(p.T("> Page suivante", "> Next page"), "=" + base + str(n + 1))
         p.key("N", "=" + base + str(n + 1))
     if n > 0:
-        p.item(p.T("< Page precedente", "< Previous page"), "=" + base + str(n - 1))
+        p.item(p.T("< Page précédente", "< Previous page"), "=" + base + str(n - 1))
         p.key("P", "=" + base + str(n - 1))
     p.foot(p.T(" Return:Fiche N/P:Pages Esc:Retour", " Return:Sheet N/P:Pages Esc:Back"))
     return p
@@ -433,7 +454,7 @@ def page_dirs(p, user, mach):
         lab = ascii("/" + f if f else p.T("/ (racine)", "/ (top)"), p.w - 10)
         p.item(lab.ljust(p.w - 9) + ("%4d" % count[f]), "/a2/list?k=dir&q=" + _key(f))
     if len(count) > 17:
-        p.t(p.T("(+%d : voir la bibliotheque)" % (len(count) - 17), "(+%d: see the library)" % (len(count) - 17)))
+        p.t(p.T("(+%d : voir la bibliothèque)" % (len(count) - 17), "(+%d: see the library)" % (len(count) - 17)))
     return p
 
 
@@ -455,8 +476,8 @@ def _sheet(p, i, user, mach):
     if kb >= 2048:
         size = ("%.1f Mo" if p.fr else "%.1f MB") % (kb / 1024.0)
     plays = m.get("plays", 0)
-    p.t(size + "  -  " + (p.T("jamais lance", "never started") if not plays else
-                          p.T("lance %d fois" % plays, "started %d times" % plays)))
+    p.t(size + "  -  " + (p.T("jamais lancé", "never started") if not plays else
+                          p.T("lancé %d fois" % plays, "started %d times" % plays)))
     if i.folder:
         p.t("/" + i.folder)
     note = m.get("note", "")
@@ -479,20 +500,20 @@ def page_disk(p, q, user, mach, role):
             else p.T("Disque Apple /// (SOS) : pas pour un Apple II.", "Apple /// (SOS) disk: not for an Apple II.") if X.machine(i.path) == "iii"
             else p.T("Il faut un 65C02 (//e enhanced).", "Needs a 65C02 (enhanced //e)."))
     elif i.bootable:
-        p.item(p.T("Demarrer ce disque", "Start this disk"), "/a2/boot?i=" + k)
+        p.item(p.T("Démarrer ce disque", "Start this disk"), "/a2/boot?i=" + k)
         p.key("D" if p.fr else "S", "/a2/boot?i=" + k)
     else:
-        p.t(p.T("Disque de donnees : pas de demarrage.", "Data disk: it does not start."))
+        p.t(p.T("Disque de données : pas de démarrage.", "Data disk: it does not start."))
     fav = (user or "*") in X.META.get(i.rel_path(), {}).get("fav", [])
     p.item((p.T("Favori : oui", "Favorite: yes") if fav else p.T("Favori : non", "Favorite: no")), "/a2/fav?i=" + k)
     p.key("F", "/a2/fav?i=" + k)
     if C.ROLE_RANK.get(role, 0) >= 1:
         inn = any(n["rel"] == i.rel_path() for n in M.next_view())
         p.item(p.T("Retirer de A JOUER", "Remove from PLAY NEXT") if inn else
-               p.T("Ajouter a A JOUER", "Add to PLAY NEXT"), "/a2/next?i=" + k)
+               p.T("Ajouter à A JOUER", "Add to PLAY NEXT"), "/a2/next?i=" + k)
         p.key("J" if p.fr else "N", "/a2/next?i=" + k)
     p.item(p.T("Retour", "Back"), "!back")
-    p.foot(p.T(" Return:OK D:Demarrer F:Favori J:A jouer", " Return:OK S:Start F:Fav N:Play next"))
+    p.foot(p.T(" Return:OK D:Démarrer F:Favori J:A jouer", " Return:OK S:Start F:Fav N:Play next"))
     return p
 
 
@@ -504,22 +525,22 @@ def page_daily(p, q, user, mach, role):
     d = M.daily()
     p.h(p.T("DISQUE DU JOUR", "DISK OF THE DAY"))
     if not d:
-        p.t(p.T("Pas encore de disque amorcable.", "No bootable disk yet."))
+        p.t(p.T("Pas encore de disque amorçable.", "No bootable disk yet."))
         return p
     if d.get("rel"):
         i = next((x for x in _images() if x.rel_path() == d["rel"]), None)
         if i:
             if d.get("fresh"):
-                p.t(p.T("Jamais lance sur la carte :", "Never started on the card:"))
+                p.t(p.T("Jamais lancé sur la carte :", "Never started on the card:"))
             _sheet(p, i, user, mach)
             if _fits(i, mach):
-                p.item(p.T("Demarrer ce disque", "Start this disk"), "/a2/boot?i=" + _key(d["rel"]))
+                p.item(p.T("Démarrer ce disque", "Start this disk"), "/a2/boot?i=" + _key(d["rel"]))
             else:
                 p.t(p.T("(pas pour cet Apple)", "(not for this Apple)"))
             p.item(p.T("Voir la fiche", "Open the sheet"), "/a2/disk?i=" + _key(d["rel"]))
     else:
         disc = d.get("disc") or {}
-        p.t(p.T("A decouvrir :", "To discover:"))
+        p.t(p.T("A découvrir :", "To discover:"))
         p.u(d.get("name", ""))
         src = {"local": "CoGS Catalog Local", "asi": "Asimov", "bdx": "Brutal Deluxe",
                "w2gs": "What is the 2gs?"}.get(disc.get("src"), disc.get("src", ""))
@@ -573,7 +594,7 @@ def reply(handler):
     if len(body) > 4000:
         body = body[:body.rfind(b"\n", 0, 3990) + 1]
     handler.send_response(200)
-    handler.send_header("Content-Type", "text/plain; charset=us-ascii")
+    handler.send_header("Content-Type", "text/plain; charset=iso-8859-1")
     handler.send_header("Content-Length", str(len(body)))
     handler.send_header("Cache-Control", "no-store")
     handler.end_headers()
@@ -585,6 +606,10 @@ def reply(handler):
 def page(path, q, lang, mach, handler, ip, wid="40", demo=False):
     p = Page(lang, width=80 if wid == "80" else 40)
     p.can80 = "80" in wid
+    x = handler.headers.get("X-CoED-X") if handler is not None else None
+    p.lat = demo or x is not None
+    p.acc = (x or "").strip() == "1"
+    p.demo = demo
     A = C.ACCOUNTS
     user, role = None, "admin"
     if demo:
@@ -617,8 +642,8 @@ def page(path, q, lang, mach, handler, ip, wid="40", demo=False):
         i = _by_key(q.get("i", ""))
         if i:
             on = X.toggle_fav(i.rel_path(), user)
-            p.msg(on and p.T("Ajoute aux favoris.", "Added to favorites.") or
-                  p.T("Retire des favoris.", "Removed from favorites."))
+            p.msg(on and p.T("Ajouté aux favoris.", "Added to favorites.") or
+                  p.T("Retiré des favoris.", "Removed from favorites."))
         p.add("R", "/a2/disk?i=" + q.get("i", ""))
         return p
     if path == "/a2/next":
@@ -627,10 +652,10 @@ def page(path, q, lang, mach, handler, ip, wid="40", demo=False):
             rel = i.rel_path()
             if any(n["rel"] == rel for n in M.next_view()):
                 M.next_remove(rel)
-                p.msg(p.T("Retire de A JOUER.", "Removed from PLAY NEXT."))
+                p.msg(p.T("Retiré de A JOUER.", "Removed from PLAY NEXT."))
             else:
                 M.next_add(rel, user)
-                p.msg(p.T("Ajoute a A JOUER.", "Added to PLAY NEXT."))
+                p.msg(p.T("Ajouté à A JOUER.", "Added to PLAY NEXT."))
         p.add("R", "/a2/disk?i=" + q.get("i", ""))
         return p
     if path == "/a2/boot":
@@ -646,16 +671,16 @@ def page(path, q, lang, mach, handler, ip, wid="40", demo=False):
             p.u(i.display)
             p.t()
             p.wrap(p.T("La carte met ce disque dans son lecteur 1 et le garde, "
-                    "comme Browse Disks, puis l'Apple II demarre dessus.",
+                    "comme Browse Disks, puis l'Apple II démarre dessus.",
                     "The card puts this disk in its drive 1 and keeps it there, "
                     "as Browse Disks does, then the Apple II starts from it."), most=4)
             p.t()
-            p.item(p.T("Oui, demarrer", "Yes, start"), "=/a2/boot?ok=1&i=" + q.get("i", ""))
+            p.item(p.T("Oui, démarrer", "Yes, start"), "=/a2/boot?ok=1&i=" + q.get("i", ""))
             p.item(p.T("Non, retour", "No, back"), "!back")
             return p
         url = handler.base_url() + C.cim.encode_path(i.rel_path())
         C.lib().log("CoED: Apple II boots %s (%s)" % (i.rel_path(), user or "-"))
-        p.msg(p.T("Demarrage...", "Starting..."))
+        p.msg(p.T("Démarrage...", "Starting..."))
         p.add("B", url)
         p.add("R", "/a2/disk?i=" + q.get("i", ""))     # shown only if the card refuses
         return p
