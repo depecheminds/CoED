@@ -44,13 +44,14 @@ import selfupdate
 import everywhere
 import a2
 import sources
+import sos
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.20.0"
+VERSION = "1.21.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -1170,6 +1171,8 @@ def act_convert(a):
 
 
 def act_import(a):
+    if (a.get("folder") or "").strip("/").lower() == sos.FOLDER:
+        a = dict(a, folder=rel_of(sos.ensure_folder()))      # Apple /// disks: the iii folder, made if needed
     folder = lib_path(a.get("folder", ""), allow_root=True)
     if not os.path.isdir(folder):
         raise Bad("dossier introuvable")
@@ -1259,7 +1262,7 @@ def act_watch_check(a):
 
 def archive(key):
     """The Archives tab's sources, by the key the page sends."""
-    return {"bdx": bdx, "w2gs": sources.W2GS_S, "a2doc": sources.A2DOC_S, "all": everywhere}.get(key or "", asimov)
+    return {"bdx": bdx, "w2gs": sources.W2GS_S, "a2doc": sources.A2DOC_S, "a3": sources.A3_S, "all": everywhere}.get(key or "", asimov)
 
 
 def act_asimov_build(a):
@@ -1637,7 +1640,7 @@ ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mycopy": "user", "disk/ch
                "daily": "guest", "daily/next": "guest", "info/set": "user", "manuals": "guest", "manual/keep": "user",
                "manual/forget": "user", "capture/del": "user", "capture/use": "user", "next/list": "guest",
                "next/add": "user", "next/del": "user", "music": "guest", "playlist/save": "user",
-               "playlist/del": "user", "stations/save": "user", "wall": "guest"}   # everything else: admin
+               "playlist/del": "user", "stations/save": "user", "wall": "guest", "iii": "guest", "iii/setup": "user", "iii/gather": "user"}   # everything else: admin
 
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
@@ -1656,6 +1659,7 @@ ACTIONS = {
     "stations/save": act_stations_save, "wall": act_wall, "checks/reset": act_checks_reset,
     "disk/check": act_disk_check, "disk/repair": act_disk_repair, "disk/mkdir": act_disk_mkdir, "disk/delete": act_disk_delete, "card/name": act_card_name,
     "cover/w2gs": act_cover_w2gs, "update/check": act_update_check, "update/install": act_update_install, "update/rollback": act_update_rollback,
+    "iii": lambda a: {"iii": sos.view()}, "iii/setup": sos.act_setup, "iii/gather": sos.act_gather,
 }
 
 
@@ -2182,6 +2186,7 @@ def start(module, port, data_dir):
     bdx.init(sys.modules[__name__], data_dir)
     selfupdate.init(sys.modules[__name__], data_dir)
     sources.init(sys.modules[__name__], data_dir)
+    sos.init(sys.modules[__name__])
     everywhere.init(sys.modules[__name__])
     a2.init(sys.modules[__name__], extras, more, data_dir)
     threading.Thread(target=a2.loop, daemon=True).start()

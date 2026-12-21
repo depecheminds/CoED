@@ -105,7 +105,9 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 
 **Log**: ACIM's live log, filtered and colored, plus a list of the **CoGS cards seen** (address, firmware user agent, reads, writes, last request).
 
-**Comfort**: two looks (Apple //e green, amber or white phosphor, or IIGS Finder), English or French, explanations everywhere (the `? TIPS` button hides them), accounts with three roles, login page.
+**Comfort**: four looks (Modern, Apple ///, Apple //e green, amber or white phosphor, or IIGS Finder), English or French, explanations everywhere (the `? TIPS` button hides them), accounts with three roles, login page.
+
+**Apple /// too** (1.21): the same CoGS card boots SOS on an Apple ///. CoED makes the `iii` folder and the WORK disk the card looks for, spots SOS disks, adds an Apple /// catalog (Washington Apple Pi library) and an Apple /// look (5.26).
 
 ---
 
@@ -477,6 +479,23 @@ To choose it, click **//e**, **IIGS** or **Aa** at the top right (or the logo at
 <img src="docs/screenshots/en-pro-lib.png" width="49%" alt="Modern look, the Disks tab"> <img src="docs/screenshots/en-pro-dark-lib.png" width="49%" alt="Modern look, dark">
 <img src="docs/screenshots/en-pro-looks.png" width="49%" alt="The Look window"> <img src="docs/screenshots/m-en-iphone-pro-lib.png" width="24%" alt="Modern look on an iPhone">
 
+### 5.26 The Apple ///: iii folder, WORK disk, catalog and look (1.21)
+
+The same CoGS card now boots **SOS on an Apple ///** (see [a2cogs.com/iii](https://a2cogs.com/iii/)): a catalog of more than 500 programs, a network clock, writable disks on the NAS, the CoGS Web browser. On the Apple ///, **Browse Disks > Your source** shows the disks in a folder of the share named **`iii`**, and the card's guide suggests making a blank **WORK** volume there for your files. CoED takes care of it:
+
+* **Apple ///… button** (Disks tab): tells whether the `iii` folder and the `/WORK` disk exist, and how many SOS disks are astray elsewhere. **Get ready for the Apple ///** makes the folder and a blank WORK (5 MB like a ProFile by default, or 140K, 800K, 10 or 32 MB). **Move the SOS disks into iii** gathers the ones left elsewhere (cards, notes and favorites follow).
+* **SOS disks recognized**: a disk with `SOS.KERNEL` (and no `PRODOS`) carries the **Apple ///** tag in the list, and the **Apple ///** filter shows them alone. SOS and ProDOS share the same disk layout: Catalog, the viewer, the check and adding files also work on a SOS disk, with the SOS file types (BA3 = Business BASIC program, DA3, PCD, PTX, SOS…).
+* **Booting**: ACIM only marks ProDOS disks as bootable. CoED adds the Apple /// rule: a disk in the `iii` folder with `SOS.KERNEL` and `SOS.INTERP` is announced **B** to the card. Outside `iii`, nothing changes for the Apple II. COED.SYSTEM, on the Apple II, says a SOS disk is not for it and does not offer to boot it.
+* **Apple /// catalog** (Archives tab, **Apple ///** button): the **Washington Apple Pi** disk library kept by apple3.org, by category, with each disk's title and description. **Import** puts the disk in `iii` (made if needed); DOS-order `.dsk` files become `.po` by themselves; a two-sided disk comes as two files. It is in **🔎 Everywhere** too.
+* **Apple /// look**: in the **Look** window, next to Modern, //e and IIGS. Modern's layout, just as readable, in Apple /// colors: putty case, a menu bar brown like the keyboard, Monitor /// green for accents and the log, window titles in the card's font. Light or dark like the device. Modern and the other looks do not change.
+
+On the Apple ///: with Rob Justice's **SOSHDBoot** ROM the card boots by itself; with the original ROM, keep the **CoGS startup floppy** in the internal drive. In the CoGS menu: **3** Browse Disks, **Y** Your source, a disk, **Return** twice. To save, **2** puts WORK on D2: your files go to `/WORK/…`, on the NAS.
+
+Honest limits: nothing has been tried on a real Apple /// yet (the card itself is still being validated there). apple3.org cannot be reached from where CoED was written: reading its pages was tested on a copy built from their observed structure, not on the real site. If the list stays empty, the tab's error message says why.
+
+<img src="docs/screenshots/en-iii-lib.png" width="49%" alt="Apple /// look, the Disks tab"> <img src="docs/screenshots/en-iii-dark-lib.png" width="49%" alt="Apple /// look, dark">
+<img src="docs/screenshots/en-iii-setup.png" width="49%" alt="The Apple /// window"> <img src="docs/screenshots/en-iii-catalog.png" width="49%" alt="The Apple /// catalog">
+
 ---
 
 ## 6. Accounts and roles
@@ -536,7 +555,7 @@ CoED understands the proxy: it reads the visitor's real address from `X-Forwarde
 
 ## 8. A tour of every screen
 
-Each screen opens with a short explanation (the `? TIPS` button hides them once you know the way). Top right: **Aa / //e / IIGS** opens the **Look** window (Modern, Apple //e or IIGS, see 5.25), **GREEN / AMBER / WHITE** phosphor in the //e look, **FR / EN**.
+Each screen opens with a short explanation (the `? TIPS` button hides them once you know the way). Top right: **Aa / //e / IIGS** opens the **Look** window (Modern, Apple ///, Apple //e or IIGS, see 5.25 and 5.26), **GREEN / AMBER / WHITE** phosphor in the //e look, **FR / EN**.
 
 | | |
 |:--:|:--:|
@@ -659,7 +678,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 | `COED_IMPORT_LAN` | | `1`: also allow imports from addresses on your own network. |
 | `COED_ASIMOV_URL` | Asimov mirror | Where the Archives tab walks (`…/images/`). `COED_ASIMOV_REFRESH=0`: no weekly walk. |
 | `COED_SELFUPDATE` | `1` | `0`: no **Update now** from the console, only the image's CoED runs. |
-| `COED_W2GS_URL`, `COED_A2DOC_URL` | the sites | Where the What is the 2gs? and Doc Project lists are read. |
+| `COED_W2GS_URL`, `COED_A2DOC_URL`, `COED_A3_URL` | the sites | Where the What is the 2gs?, Doc Project and Apple /// (apple3.org) lists are read. |
 | `COED_BDX_URL` | `https://brutaldeluxe.fr/products/` | Where the Brutal Deluxe walk starts (`gs/`, `france/`, `underground/` under it). |
 | `COED_OWNER` | | `uid:gid` given to files CoED creates. |
 | `TZ` | | Time zone for the log. |

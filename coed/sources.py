@@ -5,6 +5,8 @@
       2image archive (.zip holding a .2mg), often the manual as a PDF
       and the box scan. CoED reads the category pages, then each title's
       page, politely, and keeps the list.
+  Apple /// (apple3.org, 1.21)  the Washington Apple Pi Apple /// disk
+      library: category pages, each disk with its title and .dsk sides.
   Apple II Documentation Project  (on the mirrors.apple2.org.za mirror)
       manuals, books, schematics. The project publishes index.txt, the
       list of every file: CoED reads that one file instead of walking.
@@ -333,9 +335,116 @@ class A2Doc(Source):
         return items
 
 
+# ------------------------------------------------------------ Apple /// (apple3.org)
+
+A3_ID = re.compile(r"DISK\s*ID\s*:?\s*([A-Za-z0-9][A-Za-z0-9._-]*)", re.I)
+A3_SKIP = re.compile(r"^(?:(?:disk\s*id|side\s*(?:\d+|one|two)?)\b\s*:?|(?:image|catalog|title|description)\s*:)\s*", re.I)
+
+
+class Apple3(Source):
+    """The Washington Apple Pi Apple /// disk library, kept by apple3.org.
+    apple3.html lists the categories (one page each under
+    Software/wap/html/a3<topic>.html); each category page lists its disks
+    as "DISK ID: APPLE-3-WAP-..." blocks with a title, a description and
+    one .dsk link per side (Software/wap/images/<ID>a.dsk, b.dsk), plus a
+    .dsk.txt catalog. CoED reads the index, then each category page."""
+
+    key = "apple3"
+    label = "Apple /// (apple3.org)"
+    root = os.environ.get("COED_A3_URL") or "https://apple3.org/"
+
+    def labels(self):
+        return {}
+
+    def local(self, base, href):
+        full = urllib.parse.urljoin(base, html.unescape(href.strip())).split("#")[0].split("?")[0]
+        u, r = urllib.parse.urlparse(full), urllib.parse.urlparse(self.root)
+        if u.scheme not in ("http", "https") or u.netloc.lower().replace("www.", "") != r.netloc.lower().replace("www.", ""):
+            return None
+        return self.root.rstrip("/") + u.path
+
+    def categories(self):
+        url = self.root + "apple3.html"
+        src = self._get(url)
+        out, seen = [], set()
+        for h, label in A_RE.findall(src):
+            full = self.local(url, h)
+            if not full or not re.search(r"/Software/wap/html/a3[^/]*\.html$", full, re.I) or full in seen:
+                continue
+            seen.add(full)
+            out.append((_text(label) or full.rsplit("/", 1)[-1][2:-5].title(), full))
+        return out
+
+    def page(self, url, cat):
+        """One category page -> items, one per .dsk link."""
+        src = self._get(url)
+        items = []
+        # the page in order: text pieces and links, so each .dsk link gets the
+        # DISK ID, title and description written above it
+        pos, cur = 0, {"id": "", "lines": []}
+        entries = [cur]
+        for m in A_RE0.finditer(src):
+            h = m.group(1) or m.group(2) or m.group(3) or ""
+            before = src[pos:m.start()]
+            pos = m.end()
+            for line in re.split(r"<br\s*/?>|<p\b[^>]*>|</p>|<h[1-6][^>]*>|</h[1-6]>|<li\b[^>]*>|\n", before, flags=re.I):
+                t = _text(line)
+                if not t:
+                    continue
+                mid = A3_ID.search(t)
+                if mid:
+                    cur = {"id": mid.group(1).rstrip("."), "lines": []}
+                    entries.append(cur)
+                    t = t[mid.end():].strip(" :-")
+                    if not t:
+                        continue
+                cur["lines"].append(t)
+            full = self.local(url, h)
+            if not full or not full.lower().endswith(".dsk"):
+                continue
+            fname = urllib.parse.unquote(full.rsplit("/", 1)[-1])
+            words = [A3_SKIP.sub("", x).strip() for x in cur["lines"]]
+            words = [w for w in words if re.search(r"[A-Za-z]{2}", w)]
+            title = words[0][:60] if words else ""
+            what = " ".join(words[1:])[:200]
+            stem = os.path.splitext(fname)[0]
+            side = ""
+            ms = re.search(r"-\d+([a-z])$", stem, re.I)
+            if ms:
+                side = "side %d" % (ord(ms.group(1).lower()) - 96)
+            if not title:
+                title = (cur["id"] or stem).replace("APPLE-3-WAP-", "")
+            items.append({"n": title + (" (" + side + ")" if side else ""), "file": fname, "f": cat, "c": cat,
+                          "s": 0, "m": "iii", "url": full, "page": url, "id": cur["id"] or stem, "what": what})
+        return items
+
+    def walk(self):
+        self.job.update(current="apple3.html", dirs=1)
+        cats = self.categories()
+        if not cats:
+            raise ValueError("aucune catégorie dans apple3.html / no category found in apple3.html")
+        items, seen = [], set()
+        for n, (name, url) in enumerate(cats):
+            self.job.update(current=name, dirs=self.job["dirs"] + 1, todo=len(cats) - n - 1)
+            try:
+                for it in self.page(url, name):
+                    if it["url"] not in seen:
+                        seen.add(it["url"])
+                        items.append(it)
+            except Exception as e:
+                self.job["error"] = "%s: %s" % (name, e)
+            self.job["files"] = len(items)
+            time.sleep(asimov.PAUSE)
+        return items
+
+    def fit(self, it):
+        return "maybe"           # .dsk: CoED turns a DOS-order SOS image into a .po
+
+
 W2GS_S = W2GS()
 A2DOC_S = A2Doc()
-ALL = (W2GS_S, A2DOC_S)
+A3_S = Apple3()
+ALL = (W2GS_S, A2DOC_S, A3_S)
 
 
 def init(coed_module, data_dir):

@@ -672,3 +672,45 @@ body.tpro .tip { border:0; border-bottom:9px solid var(--p-tip); padding:9px 13p
 body.tpro .daily .dailytxt { padding-right:44px; }
 /* the Categories table scrolls in its own box: its header sticks to that box, not under the menu bar */
 @media (min-width: 901px) { #w-cat table.list th { top:0; } }
+
+/* ============ 1.21: APPLE /// look (body.tpro.tiii) ============
+   The Modern layout (every body.tpro rule above) in the Apple ///'s own
+   colors: the putty case, the dark brown keyboard for the menu bar, the
+   Monitor /// green for accents and screens, the CoGS pixel font for the
+   window titles. Light or dark like the device, as readable as Modern. */
+body.tpro.tiii {
+  --p-bg:#e7e0cd; --p-surface:#f8f4ea; --p-sunken:#f0eadb; --p-text:#2a231b; --p-muted:#6a5e4e;
+  --p-border:#d7cdb7; --p-strong:#bdb097; --p-hover:#eee6d3; --p-accent:#2c7a37; --p-accent-h:#226a2d;
+  --p-weak:#dcebd3; --p-on:#fff; --p-warn:#a4510a; --p-bad:#b8322a; --p-ok:#2c7a37; --p-tip:#f3efdf; --p-tipb:#d9cfae;
+  --iii-key:#4a3b2c; --iii-keytext:#efe6d2; --iii-phos:#47e05b;
+  color-scheme:light; }
+@media (prefers-color-scheme: dark) {
+  body.tpro.tiii {
+    --p-bg:#17130e; --p-surface:#241e17; --p-sunken:#1d1813; --p-text:#eee5d1; --p-muted:#b0a38b;
+    --p-border:#3a3127; --p-strong:#4d4134; --p-hover:#2e261d; --p-accent:#6fd17a; --p-accent-h:#8be095;
+    --p-weak:#22351f; --p-on:#10200f; --p-warn:#f0a35a; --p-bad:#ff7a6e; --p-ok:#6fd17a; --p-tip:#2a2219; --p-tipb:#4a3d2c;
+    --iii-key:#0f0c09; --iii-keytext:#e6dcc6;
+    color-scheme:dark; }
+}
+body.tpro.tiii #menubar { background:var(--iii-key); border-bottom:3px solid #8a7a62; }
+body.tpro.tiii #menubar nav button, body.tpro.tiii #menubar .mb, body.tpro.tiii .mb-more, body.tpro.tiii #clock, body.tpro.tiii #ver { color:var(--iii-keytext); opacity:.85; }
+body.tpro.tiii #menubar nav button:hover, body.tpro.tiii #menubar .mb:hover, body.tpro.tiii .mb-more:hover { background:rgba(255,255,255,.1); color:#fff; opacity:1; }
+body.tpro.tiii #menubar nav button.on, body.tpro.tiii #menubar .mb.on#tipsBtn { background:#e7e0cd; color:#2a231b; opacity:1; }
+body.tpro.tiii #menubar .logo svg .fg, body.tpro.tiii #menubar .logo svg .cur { fill:var(--iii-keytext); }
+body.tpro.tiii #menubar .logo::after { content:"///"; margin-left:6px; color:var(--iii-keytext); font-weight:700; letter-spacing:-1px; }
+body.tpro.tiii .win > .title .t, body.tpro.tiii #dlg > .title .t { font-family:"CoGS5x7", ui-monospace, monospace; font-weight:normal; font-size:16px; letter-spacing:.02em; -webkit-font-smoothing:none; }
+body.tpro.tiii .win > .title, body.tpro.tiii #dlg > .title { background:linear-gradient(var(--p-sunken), var(--p-sunken)) ; border-bottom:2px solid var(--p-strong); }
+body.tpro.tiii .win { border-radius:6px; }
+body.tpro.tiii .screen40, body.tpro.tiii #log { background:#0a0d08; color:var(--iii-phos); border-color:#2a3a24; }
+body.tpro.tiii #log .w { color:#ffb000; } body.tpro.tiii #log .e { color:#ff6a5a; }
+body.tpro.tiii #toast { background:var(--iii-key); color:var(--iii-keytext); }
+.okc { color:#2c7a37; } body.t8 .okc { color:var(--fg); }
+ul.iiisteps { list-style:none; padding:0; margin:0 0 10px; }
+ul.iiisteps li { margin:0 0 6px; }
+.looks { grid-template-columns:repeat(4, minmax(140px, 1fr)); }
+@media (max-width:900px) { .looks { grid-template-columns:repeat(2, minmax(140px, 1fr)); } }
+@media (max-width:640px) { .looks { grid-template-columns:1fr; } }
+.looks .sw.siii { background:#e7e0cd; color:#2a231b; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; border:1px solid #bdb097; }
+.looks .sw.siii i:first-child { background:#4a3b2c; color:#efe6d2; font-weight:700; border-bottom:2px solid #8a7a62; }
+.looks .sw.siii i + i { background:#f8f4ea; margin:8px 10px 0; border:1px solid #d7cdb7; border-radius:4px; }
+.looks .sw.siii b { color:#2c7a37; }
