@@ -366,7 +366,7 @@ def page_home(p, user, mach):
     if p.cols == 80:
         p.foot(p.T(" Return:Ouvrir  Esc:Retour", " Return:Open  Esc:Back"))
     else:
-        p.foot(p.T(" Return:Ouvrir  Esc:Retour   by E.D.", " Return:Open  Esc:Back      by E.D."))
+        p.foot(p.T(" Return:Ouvrir  Esc:Retour  (c) E.D.", " Return:Open  Esc:Back     (c) E.D."))
     return p
 
 

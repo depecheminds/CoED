@@ -600,7 +600,7 @@ static void title_screen(const char *status)
     row(21, status);
     row(22, "");
     gotoxy(25, 23);
-    cputs(iie ? "by Emmanuel D." : "BY EMMANUEL D.");
+    cputs(iie ? "(c) Emmanuel D." : "(C) EMMANUEL D.");
 }
 
 
@@ -729,7 +729,7 @@ static void draw_page(unsigned char sel)
             strcat(t, i == 0 ? " : " : " > ");
             strcat(t, htitle[i]);
         }
-        bar(0, t, demo ? "Demo  by Emmanuel D. " : "by Emmanuel D. ");
+        bar(0, t, demo ? "Demo  (c) Emmanuel D. " : "(c) Emmanuel D. ");
         hline(0, 1, 80, MT_HLINE, '-');
         /* the window: a MouseText line on top (the underscore glyph leaves
            a gap between letters), bars down the sides, a line under */
