@@ -1,6 +1,6 @@
 {
  "version": "1.23.4",
- "tag": "5946573452b43c1b8282f1d62bd8b6100bce2f13",
+ "tag": "36980f77aa66fc4b1623694779b7023bc42d52de",
  "image_rev": 1,
  "acim_ref": "ebe96023262c73649b93e97ae5755b6272945894",
  "notes_fr": "La signature des programmes Apple II et IIGS devient (c) Emmanuel D. Sur l'Apple II : vrais accents français (choix Accents dans le menu, pour un jeu de caractères français), même barre du haut en 40 et 80 colonnes.",
@@ -8,7 +8,7 @@
  "files": {
   "VERSION": "ab727db01c2c0c455883997f11e1f745864c7c4ae3c4e216cd63f82643223bdc",
   "a2.py": "ba2f43c904b12c1eb6c232153538600feb50b7b2492d3d5da811c4b1cb826eca",
-  "a2bin.py": "c68223c6ffbe04218959bb75529d464cd0c74948cb66371b9e4b1f3e09231c18",
+  "a2bin.py": "b7bfaf4bd8566dad9bf1980858a70b8d99312ca171cb9811c4c9f206aa29bb8f",
   "activity.py": "f5ae9541dd1f6d9638c88fd4c93ec389e9825e6280c30194a460611d3ee5ce5a",
   "asimov.py": "03043399db19067f3284c0d79792ce9a71c4b27c73de3823a8c4d739d64eabd1",
   "auth.py": "6ed1bd72d70189ca0bf92bd73891f6bef22c78728d2db9ea4c6651419b9cbc22",
