@@ -111,6 +111,8 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 
 **CoED on the IIGS itself** (1.22): a Super Hi-Res program with the mouse and the box covers in color, booting from its own disk (5.27).
 
+**Weather, news and messages on the Apple II** (1.25): the NAS fetches them, the Apple II shows them (5.28).
+
 ---
 
 ## 3. What it cannot do, and why
@@ -452,6 +454,15 @@ A real Apple II program, **COED.SYSTEM**, to browse CoED from the machine, no ph
 
 **Readable bars and French accents (1.23.2, 1.23.3).** Tested on a real Apple IIc. With MouseText (enhanced //e, IIc, IIGS), the top and bottom rows are plain text, and the selection bar shows upper and lower case. Many French machines have a French character set, which draws `]` as `§`, `{` as `é`, `@` as `à`, and so on. So the pages never use those characters. In return, the menu has an **Accents** item (French only, //e and IIc). Turn it on if your Apple has the French set: à, ç, é, è and ù then show for real. Turn it off on a US set, where they would show as brackets. The choice is kept in `COED.CFG` (`ACC=1`). Upper-case letters keep no accent, because the set has none.
 
+**edlib, for other ED programs (1.25).** The folder [edlib/](edlib/README.md) holds the small library that finds the CoGS card and talks to it and to CoED. It works from plain 6502 or from cc65 C. It also has the shared ED look (the `]CoED` header with its block, solid lines, French accents) and a ready-made card test, `COGSTEST.SYSTEM`, that another program such as DiagED-II can reuse.
+
+**Real floppies (1.26).** The menu has a **Real floppies** item (and each sheet of a 140 KB or 800 KB disk has **Write to a real floppy**). Everything goes through the CoGS card, with no PC and no serial cable.
+
+* **Write**: pick a disk of the library, then the drive. The Apple says what the floppy already in the drive holds and waits for your yes, because **everything on it is erased**. It writes track by track, reads back and compares. A blank 5.25" floppy is formatted first: press <kbd>F</kbd>. The list also shows **DOS 3.3** disks in .dsk or .do files, which the card cannot start but a real drive runs just fine.
+* **Archive**: give a name (or keep the volume's), put the floppy in, and it lands in the library's **Disquettes** folder (inside your personal folder if your account has one): .po for ProDOS and other formats, .dsk for DOS 3.3. The Apple only reads it. An unreadable block is tried three times, then filled with zeros, and the disk's note lists the lost blocks.
+* **Drives**: 5.25" (35 tracks, 16 sectors) and 800 KB 3.5". Hard disks, the RAM disk and the card's own disks are never offered. A **guest** account can write a floppy, but not archive one.
+* **Limits**: copy-protected floppies and 13-sector ones cannot be read this way. It needs the card, so not an Apple IIc. Make the COED floppy again (it becomes 1.1): an older one does not have this item. Checked in an emulator, formatting included (every byte to the exact cycle), **not yet with a real drive or a real card**: start with a floppy you do not care about.
+
 **Card rules (1.21.1).** COED.SYSTEM follows the official [CoGS SDK](https://github.com/rperissi/cogs-sdk) (1.0, MIT) for everything it says to the card. It finds the card with the SDK's presence check (on a IIGS, set the slot to **Your Card** in the Control Panel). Before anything else it checks that nothing is playing in the background (stop the radio or music first), that the card does HTTP, and that its firmware is **1.32 or later** (otherwise it asks you to update the card from its own menu). If a reply gets lost, **Try again** resynchronizes the card the way the Technical Reference describes, without resetting it. Starting a disk changes what the card keeps in its drive 1, as Browse Disks does, so COED.SYSTEM now says so and waits for **Yes, start**.
 
 <p align="center"><img src="docs/screenshots/en-a2-80-list.png" width="49%" alt="Library in 80 columns"> <img src="docs/screenshots/en-a2-80-sheet.png" width="49%" alt="Sheet in 80 columns"></p>
@@ -462,7 +473,7 @@ A real Apple II program, **COED.SYSTEM**, to browse CoED from the machine, no ph
 
 **How it works.** COED.SYSTEM is a small screen terminal: it asks for `/a2/…` pages on ACIM's port, through the CoGS card (one HTTP command that keeps the answer on the card, then reads it in pieces), and CoED makes them as a few lines of text. So every feature lives on the NAS: **a new CoED brings new pages without a new floppy**. The program finds the NAS in COED.CFG, else in the card's catalog source, else it asks for the address. Starting a game puts its address in the card's drive 1, as Browse does: to come back to CoED, boot the COED floppy again (or pick it from the card's Recent list). Sources (cc65) are in [`a2/`](a2/).
 
-**Honest limits.** Tested in a 6502 emulator with a software model of the card, not on a real CoGS card yet. No archive import from the Apple (the console does that), no box covers on screen, and an account's favorites are that account's.
+**Honest limits.** Tested in a 6502 emulator with a software model of the card, not on a real CoGS card yet. No import from Asimov and the other online archives (the console does that), no box covers on screen, and an account's favorites are that account's.
 
 ### 5.24 Real-card check, .woz / .nib, file viewer, editing a disk, settings (1.19)
 
@@ -522,6 +533,25 @@ The same CoED as COED.SYSTEM (5.23), drawn for the IIGS: menu bar, windows, butt
 **With accounts**, it is the same **Apple II code** as COED.SYSTEM (5.23). The card needs firmware **1.32 or later**. Starting a game puts its address in the card's drive 1: to come back to CoED, boot its disk again.
 
 **Honest limits.** Tested in a 65816 emulator with a software model of the IIGS and of the card, **not yet on a real IIGS or with a real card**. No music, no import from the IIGS (the console does that). Sources are in [`gs/`](gs/).
+
+### 5.28 Weather, news and messages on the Apple II (1.25)
+
+<p align="center"><img src="docs/screenshots/en-a2-weather.png" width="49%" alt="Weather in 80 columns"> <img src="docs/screenshots/en-a2-news.png" width="49%" alt="News titles in 40 columns"><br>
+<img src="docs/screenshots/en-iigs-weather.png" width="49%" alt="Weather on the IIGS"> <img src="docs/screenshots/en-iigs-messages.png" width="49%" alt="Messages on the IIGS"></p>
+
+The menu of COED.SYSTEM (5.23) and the IIGS home screen (5.27) have a **Weather, news, messages** line. The NAS fetches the information over HTTPS, the Apple II shows it. Nothing to redo on the floppy.
+
+* **Weather**: the weather now, seven days, then hour by hour. The temperature also shows at the top of the menu.
+* **News**: up to six sources, with the first 40 titles of each. <kbd>Return</kbd> opens the summary, <kbd>N</kbd> and <kbd>P</kbd> go from one article to the next (the arrows on the IIGS).
+* **Messages**: a small shared board. Write in the console or on the Apple II (one line, 60 characters at most), and everyone sees it. The last 40 are kept.
+
+**Set it once.** **CoGS card** tab, **Weather, news and messages** box: type your town and pick it in the list, then add sources (franceinfo, Le Monde, A2Central, or the address of any RSS or Atom feed). With accounts, only an admin changes the town and the sources; a guest reads messages but cannot write any.
+
+**What leaves the NAS.** Nothing until you set it up. After that, CoED only asks when somebody opens a page, and at most once per half hour and per source. [Open-Meteo.com](https://open-meteo.com/) (free for non-commercial use, no account, no key) receives the town's coordinates to about a kilometer. News sites see one read of their feed. Messages never leave your network.
+
+**The demo without a card** also holds the weather and the first five titles of each source, as they were when the floppy was made, so it names your town. The messages are not on it.
+
+**Honest limits.** Only the title and the summary the site publishes are shown, not the whole article. Tested with local stand-ins for Open-Meteo and the feeds, not yet with a real card.
 
 ---
 
@@ -722,10 +752,11 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * `coed/more.py` (1.11): disk of the day, game sheets and manuals, emulator captures, the *play next* list, playlists and stations (CoED adds virtual categories to ACIM's catalog pages and answers the card's station list, without touching `cim.py`), and the weekly wall. `coed/bdx.py`: the Brutal Deluxe walk, reusing the Asimov one.
 * `coed/selfupdate.py` (1.12): **Update now**. Fetches the files named in `coed/MANIFEST.json` (made by `tools/mkmanifest.py` at each release; the files are fetched from the exact commit it names), checks each SHA-256, and hands over to `run.py`, which picks the code to run and rolls back a version that does not start.
 * `coed/sources.py` (1.13): What is the 2gs? (category pages, then one page per title) and the Apple II Documentation Project (its `index.txt`), shown in the Archives tab and used by the game sheets.
+* `coed/bulletin.py` (1.25): the weather (Open-Meteo), RSS and Atom feeds, the messages, and their pages for both Apple II programs. Settings in `cache/coed/bulletin.json`.
 * The pixel font is built by `tools/mkfont.py` from the Adafruit GFX classic 5×7 glyphs, with French accents.
 * Standard library only on the Python side (ACIM's converters need ffmpeg, Pillow and numpy, installed by the Dockerfile).
 
-* **The ED family.** CoED shares its look with the author's other apps: the `]` prompt, the name in pixels, the two letters **ED** in the six stripes, a block cursor, and a small "by Emmanuel D." in a corner. ED is the author's initials. Colors, font, logo generator and the README skeleton are in **[docs/BRAND.md](docs/BRAND.md)**.
+* **The ED family.** CoED shares its look with the author's other apps: the `]` prompt, the name in pixels, the two letters **ED** in the six stripes, a block cursor, and a small "by Emmanuel D." in a corner (on the Apple II and IIGS programs, "(c) Emmanuel D.", like other Apple II software). The Apple II and IIGS programs end their top bar with the same `]CoED` and block cursor as the title screen. ED is the author's initials. Colors, font, logo generator and the README skeleton are in **[docs/BRAND.md](docs/BRAND.md)**.
 
 ---
 
@@ -737,6 +768,7 @@ ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/
 * **apple2js** (the ▶ Try emulator) by Will Scullin and contributors, MIT License, [github.com/whscullin/apple2js](https://github.com/whscullin/apple2js). Not included in this repository: the Dockerfile builds it from a pinned commit.
 * **cc65** (the C compiler and runtime inside COED.SYSTEM), zlib License, [cc65.github.io](https://cc65.github.io/).
 * **CoGS SDK** by Rob Perissi, MIT License, [github.com/rperissi/cogs-sdk](https://github.com/rperissi/cogs-sdk): COED.SYSTEM's card code (a2/cogs.s) follows its probe, startup check and drain. ProDOS 2.4.3 is not in this repository: the NAS downloads it from the [ProDOS-8 project](https://github.com/ProDOS-8/ProDOS8-Releases) (prodos8.com) when it makes the Apple II floppy.
+* **Weather**: data by [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. News titles and summaries belong to their publishers.
 * **Font**: glyphs from the Adafruit GFX Library classic 5×7 font, © 2012 Adafruit Industries, BSD License.
 * Apple II, IIGS, ProDOS and GS/OS are trademarks of Apple Inc. This project is not affiliated with Apple.
 

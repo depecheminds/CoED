@@ -38,6 +38,7 @@ import compil
 import backup
 import dupes
 import wishes
+import bulletin
 import more
 import bdx
 import selfupdate
@@ -53,7 +54,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.23.3"
+VERSION = "1.26.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -186,6 +187,10 @@ EN = [
     ("cette version demande une reconstruction", "this version needs the Docker image rebuilt"),
     ("déjà à jour", "already up to date"), ("rien à annuler", "nothing to undo"),
     ("titre trop court", "title too short"),
+    ("le service météo ne répond pas", "the weather service does not answer"), ("ville invalide", "invalid town"),
+    ("sources : 6 au maximum", "sources: 6 at most"), ("ce n'est pas un flux RSS", "this is not an RSS feed"),
+    ("source illisible", "cannot read this source"), ("ce flux est vide", "this feed is empty"), ("message vide", "empty message"),
+    ("adresse du réseau local, ou site introuvable", "a local network address, or a site that cannot be found"),
     ("le dossier de sauvegarde ne peut pas", "the backup folder cannot be inside the library"),
     ("trop gros pour 32 Mo", "too big for 32 MB: take some games out"), ("trop de jeux", "too many games"),
     ("choisissez au moins un jeu", "pick at least one game"), ("le disque de démarrage n'a pas ProDOS 2.4", "the start-up disk has no ProDOS 2.4"),
@@ -1644,7 +1649,7 @@ ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mycopy": "user", "disk/ch
                "daily": "guest", "daily/next": "guest", "info/set": "user", "manuals": "guest", "manual/keep": "user",
                "manual/forget": "user", "capture/del": "user", "capture/use": "user", "next/list": "guest",
                "next/add": "user", "next/del": "user", "music": "guest", "playlist/save": "user",
-               "playlist/del": "user", "stations/save": "user", "wall": "guest", "iii": "guest", "iii/setup": "user", "iii/gather": "user"}   # everything else: admin
+               "playlist/del": "user", "stations/save": "user", "wall": "guest", "bul": "guest", "bul/msg/add": "user", "bul/msg/del": "user", "iii": "guest", "iii/setup": "user", "iii/gather": "user"}   # everything else: admin
 
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
@@ -1663,6 +1668,9 @@ ACTIONS = {
     "stations/save": act_stations_save, "wall": act_wall, "checks/reset": act_checks_reset,
     "disk/check": act_disk_check, "disk/repair": act_disk_repair, "disk/mkdir": act_disk_mkdir, "disk/delete": act_disk_delete, "card/name": act_card_name,
     "cover/w2gs": act_cover_w2gs, "update/check": act_update_check, "update/install": act_update_install, "update/rollback": act_update_rollback,
+    "bul": bulletin.act_view, "bul/find": bulletin.act_find, "bul/set": bulletin.act_set,
+    "bul/feed/add": bulletin.act_feed_add, "bul/feed/del": bulletin.act_feed_del,
+    "bul/msg/add": bulletin.act_msg_add, "bul/msg/del": bulletin.act_msg_del,
     "iii": lambda a: {"iii": sos.view()}, "iii/setup": sos.act_setup, "iii/gather": sos.act_gather,
 }
 
@@ -2192,6 +2200,7 @@ def start(module, port, data_dir):
     sources.init(sys.modules[__name__], data_dir)
     sos.init(sys.modules[__name__])
     everywhere.init(sys.modules[__name__])
+    bulletin.init(sys.modules[__name__], extras, data_dir)
     a2.init(sys.modules[__name__], extras, more, data_dir)
     threading.Thread(target=a2.loop, daemon=True).start()
     gs.init(sys.modules[__name__], extras, more, data_dir)

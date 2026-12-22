@@ -326,7 +326,7 @@ void floppy_write(char *args, char *next)
     held = 0;
     sprintf(next, "/a2/fd/wd?i=%s&e=1", id);        /* stopped, for now */
 
-    head(W(" ECRIRE UNE DISQUETTE", " WRITE A FLOPPY"));
+    head(W(" ]CoED\177 : ECRIRE", " ]CoED\177 : WRITE"));
     sprintf(s, " %s", name);
     row(3, s);
     if (!pick_drive(total))
@@ -425,7 +425,7 @@ void floppy_read(char *args, char *next)
 
     *p++ = 0;
     strncpy(id, args, sizeof id - 1);
-    head(W(" ARCHIVER UNE DISQUETTE", " ARCHIVE A FLOPPY"));
+    head(W(" ]CoED\177 : ARCHIVER", " ]CoED\177 : ARCHIVE"));
     if (*p) {
         sprintf(s, W(" Nom : %.30s", " Name: %.30s"), p);
         row(3, s);
