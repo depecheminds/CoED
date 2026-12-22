@@ -41,7 +41,7 @@ LOCK = threading.RLock()
 RETRY = {}                       # rel -> when to try again after a network failure
 RAW = os.environ.get("COED_TITLES_URL") or "https://raw.githubusercontent.com/"
 IA = os.environ.get("COED_IA_URL") or "https://archive.org/"
-IA_COLL = ("apple_ii_library_4am", "softwarelibrary_apple", "apple_ii_library")
+IA_COLL = "softwarelibrary_apple"            # every Apple II and IIGS title is in it
 TITLES = {"projects": [], "games": [], "by": {}}
 CAND = {}                        # id -> how to get a picture offered in "Choose a picture"
 CAND_MAX = 600
@@ -83,10 +83,11 @@ def _save():
     os.replace(tmp, STATE_PATH)
 
 
-def _get(url, limit=12 << 20):
+def _get(url, limit=12 << 20, stay=""):
+    """stay: what the final address must hold (a missing tile leads to notfound.png)."""
     req = urllib.request.Request(url, headers={"User-Agent": "CoED/%s (Apple II disk pictures)" % C.VERSION})
     with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read(limit)
+        return r.read(limit) if stay in r.geturl() else b""
 
 
 # ------------------------------------------------------------ drawing
@@ -447,6 +448,19 @@ def _ia_words(name):
     return " ".join(re.findall(r"[A-Za-z0-9']+", n.split(" - ")[0]))[:60].strip()
 
 
+def _ia_key(title):
+    """'Apple IIgs: Arkanoid II v1.1 (1989)(Taito)' -> 'arkanoid2'"""
+    t = re.sub(r"^\s*apple\s*(?:iigs|ii|\]\[)\s*:\s*", "", title, flags=re.I)
+    return covers.norm(re.sub(r"\s+v?[0-9]+\.[0-9.]+[a-z]?\b", "", t, flags=re.I))
+
+
+def _ia_rank(t):
+    """Clean copies first: 4am and woz-a-day kept the original title screen, a
+    second side or disk rarely shows one."""
+    t = t.lower()
+    return (4 if re.search(r"(?:disk|side)\s*(?:[2-9b-d]|two)\b", t) else 0) + (0 if "4am" in t or "woz-a-day" in t else 1 if "crack" not in t else 2)
+
+
 def from_ia(names, loose=False):
     """Titles of the Internet Archive's Apple II library with the same name."""
     out, seen = [], set()
@@ -458,29 +472,39 @@ def from_ia(names, loose=False):
         asked.append(w.lower())
         if len(asked) > 2:
             break
-        q = 'title:(%s) AND collection:(%s)' % (" ".join('"%s"' % x if x.upper() in ("AND", "OR", "NOT") else x for x in w.split()),
-                                               " OR ".join(IA_COLL))
+        q = 'title:"%s" AND collection:%s' % (w, IA_COLL)
         url = IA + "advancedsearch.php?" + urllib.parse.urlencode(
-            [("q", q), ("fl[]", "identifier"), ("fl[]", "title"), ("rows", "40"), ("output", "json")])
+            [("q", q), ("fl[]", "identifier"), ("fl[]", "title"), ("rows", "150"), ("output", "json")])
         docs = json.loads(_get(url).decode("utf-8", "replace")).get("response", {}).get("docs", [])
-        k = covers.norm(w)
+        k = _ia_key(w)
         for d in docs:
             title = d.get("title")
             title = title[0] if isinstance(title, list) and title else title
             if not isinstance(title, str) or d.get("identifier") in seen:
                 continue
-            if loose or covers.norm(re.sub(r"\s+v?[0-9]+\.[0-9.]+\S*", "", title)) == k:
+            if loose or _ia_key(title) == k:
                 seen.add(d["identifier"])
                 out.append({"src": "ia", "kind": "ia", "label": title[:80], "what": "screen", "id": str(d["identifier"]),
                             "url": "", "page": IA + "details/" + urllib.parse.quote(str(d["identifier"]))})
         if out and not loose:
             break
-    return out[:16]
+    return sorted(out, key=lambda c: _ia_rank(c["label"]))[:16]
 
 
 def _ia_picture(ident):
-    """The picture of an item: a photo of its screen before its thumbnail."""
+    """The picture of an item: the photo of its screen, else its small tile."""
     i = urllib.parse.quote(ident)
+    try:
+        return _ia_screen(i)
+    except Exception:
+        # the files live on other machines (*.archive.org), which some networks block
+        data = _get(IA + "services/img/" + i, 2 << 20, stay="services/img/")
+        if not data:
+            raise ValueError("no picture in this item")
+        return data
+
+
+def _ia_screen(i):
     doc = json.loads(_get(IA + "metadata/" + i).decode("utf-8", "replace"))
     best = []
     for f in doc.get("files") or []:
@@ -503,6 +527,13 @@ def on_disk(path, rel):
     return sure, rest
 
 
+def _empty(im):
+    """A black or one-color screen, as an emulator shows when a disk did not start."""
+    small = im.convert("RGB").resize((160, 120), 0)
+    top = max(n for n, _c in small.getcolors(160 * 120))
+    return top > 0.975 * 160 * 120
+
+
 def fetch(c):
     """A candidate -> PNG bytes."""
     if c["src"] == "disk":
@@ -512,7 +543,7 @@ def fetch(c):
     else:
         data = _get(c["url"])
     im = draw(c["kind"], data)
-    if im is None:
+    if im is None or (c["src"] == "ia" and _empty(im)):
         raise ValueError("not a picture")
     return png(im)
 
@@ -531,7 +562,8 @@ def find(rel, path, names):
     ks = keys(names)
     offline = False
     sure, rest = on_disk(path, rel)
-    steps = (lambda: sure, lambda: from_tr(ks), lambda: from_w2gs(rel, ks), lambda: from_ia(names), lambda: rest)
+    steps = (lambda: sure, lambda: from_tr(ks), lambda: from_w2gs(rel, ks), 
+             lambda: [c for c in from_ia(names) if _ia_rank(c["label"]) < 4], lambda: rest)
     for step in steps:
         try:
             got = step()
