@@ -9,9 +9,9 @@ OUT = ../coed/a2bin.py
 $(OUT): COED.SYSTEM
 	python3 ../tools/mka2bin.py COED.SYSTEM
 
-COED.SYSTEM: coed.c cogs.s screen.s logo.h
-	cl65 -t apple2 -C apple2-system.cfg -O -o $@ coed.c cogs.s screen.s
-	rm -f coed.o cogs.o screen.o
+COED.SYSTEM: coed.c disk.c cogs.s drive.s screen.s coed.h logo.h
+	cl65 -t apple2 -C apple2-system.cfg -O -o $@ coed.c disk.c cogs.s drive.s screen.s
+	rm -f coed.o disk.o cogs.o drive.o screen.o
 
 logo:
 	python3 ../tools/mka2logo.py > logo.h

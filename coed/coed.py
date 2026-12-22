@@ -43,6 +43,7 @@ import bdx
 import selfupdate
 import everywhere
 import a2
+import realdisk
 import gs
 import sources
 import sos
@@ -160,6 +161,8 @@ def hook_handler():
         setattr(H, name, method)
     wrap("do_GET")
     wrap("do_PUT")
+    if not hasattr(H, "do_POST"):        # ACIM takes none; COED.SYSTEM sends floppies
+        H.do_POST = realdisk.post
 
 
 # ------------------------------------------------------------------ paths
