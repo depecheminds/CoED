@@ -456,6 +456,13 @@ A real Apple II program, **COED.SYSTEM**, to browse CoED from the machine, no ph
 
 **edlib, for other ED programs (1.25).** The folder [edlib/](edlib/README.md) holds the small library that finds the CoGS card and talks to it and to CoED. It works from plain 6502 or from cc65 C. It also has the shared ED look (the `]CoED` header with its block, solid lines, French accents) and a ready-made card test, `COGSTEST.SYSTEM`, that another program such as DiagED-II can reuse.
 
+**Real floppies (1.26).** The menu has a **Real floppies** item (and each sheet of a 140 KB or 800 KB disk has **Write to a real floppy**). Everything goes through the CoGS card, with no PC and no serial cable.
+
+* **Write**: pick a disk of the library, then the drive. The Apple says what the floppy already in the drive holds and waits for your yes, because **everything on it is erased**. It writes track by track, reads back and compares. A blank 5.25" floppy is formatted first: press <kbd>F</kbd>. The list also shows **DOS 3.3** disks in .dsk or .do files, which the card cannot start but a real drive runs just fine.
+* **Archive**: give a name (or keep the volume's), put the floppy in, and it lands in the library's **Disquettes** folder (inside your personal folder if your account has one): .po for ProDOS and other formats, .dsk for DOS 3.3. The Apple only reads it. An unreadable block is tried three times, then filled with zeros, and the disk's note lists the lost blocks.
+* **Drives**: 5.25" (35 tracks, 16 sectors) and 800 KB 3.5". Hard disks, the RAM disk and the card's own disks are never offered. A **guest** account can write a floppy, but not archive one.
+* **Limits**: copy-protected floppies and 13-sector ones cannot be read this way. It needs the card, so not an Apple IIc. Make the COED floppy again (it becomes 1.1): an older one does not have this item. Checked in an emulator, formatting included (every byte to the exact cycle), **not yet with a real drive or a real card**: start with a floppy you do not care about.
+
 **Card rules (1.21.1).** COED.SYSTEM follows the official [CoGS SDK](https://github.com/rperissi/cogs-sdk) (1.0, MIT) for everything it says to the card. It finds the card with the SDK's presence check (on a IIGS, set the slot to **Your Card** in the Control Panel). Before anything else it checks that nothing is playing in the background (stop the radio or music first), that the card does HTTP, and that its firmware is **1.32 or later** (otherwise it asks you to update the card from its own menu). If a reply gets lost, **Try again** resynchronizes the card the way the Technical Reference describes, without resetting it. Starting a disk changes what the card keeps in its drive 1, as Browse Disks does, so COED.SYSTEM now says so and waits for **Yes, start**.
 
 <p align="center"><img src="docs/screenshots/en-a2-80-list.png" width="49%" alt="Library in 80 columns"> <img src="docs/screenshots/en-a2-80-sheet.png" width="49%" alt="Sheet in 80 columns"></p>
@@ -466,7 +473,7 @@ A real Apple II program, **COED.SYSTEM**, to browse CoED from the machine, no ph
 
 **How it works.** COED.SYSTEM is a small screen terminal: it asks for `/a2/…` pages on ACIM's port, through the CoGS card (one HTTP command that keeps the answer on the card, then reads it in pieces), and CoED makes them as a few lines of text. So every feature lives on the NAS: **a new CoED brings new pages without a new floppy**. The program finds the NAS in COED.CFG, else in the card's catalog source, else it asks for the address. Starting a game puts its address in the card's drive 1, as Browse does: to come back to CoED, boot the COED floppy again (or pick it from the card's Recent list). Sources (cc65) are in [`a2/`](a2/).
 
-**Honest limits.** Tested in a 6502 emulator with a software model of the card, not on a real CoGS card yet. No archive import from the Apple (the console does that), no box covers on screen, and an account's favorites are that account's.
+**Honest limits.** Tested in a 6502 emulator with a software model of the card, not on a real CoGS card yet. No import from Asimov and the other online archives (the console does that), no box covers on screen, and an account's favorites are that account's.
 
 ### 5.24 Real-card check, .woz / .nib, file viewer, editing a disk, settings (1.19)
 

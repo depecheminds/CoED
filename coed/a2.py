@@ -9,7 +9,8 @@ here, so the menus, the lists and the game sheets grow with CoED without
 a new floppy.
 
 Pages: home menu, library A-Z, folders, favorites, "A JOUER", newest,
-most played, search, the disk of the day, a game sheet, and the boot.
+most played, search, the disk of the day, a game sheet, the boot, and real floppies
+(realdisk.py).
 
 Who is asking. With no CoED account the pages are open, on the LAN only,
 like the console. With accounts, each person makes a 4-digit Apple II code
@@ -30,6 +31,7 @@ import os
 import re
 import secrets
 import struct
+import sys
 import threading
 import time
 import unicodedata
@@ -38,6 +40,7 @@ import urllib.parse
 import bulletin
 import compil
 import prodos
+import realdisk
 
 C = None             # the coed module
 X = None             # extras
@@ -56,6 +59,7 @@ def init(coed_module, extras_module, more_module, data_dir):
     global C, X, M, STATE_PATH, STATE
     C, X, M = coed_module, extras_module, more_module
     STATE_PATH = os.path.join(data_dir, "a2.json")
+    realdisk.init(sys.modules[__name__], C, X, data_dir)
     try:
         with open(STATE_PATH) as f:
             STATE = json.load(f)
@@ -126,6 +130,7 @@ class Page(object):
         self.lat = False        # client shows ACCENTS (Latin-1 bytes)
         self.acc = False        # its French accents setting is on
         self.demo = False
+        self.fd = False         # client can write and read real floppies
         if title:
             self.h(title)
 
@@ -353,6 +358,8 @@ def page_home(p, user, mach):
     p.prompt(p.T("Rechercher", "Search"), "/a2/list?k=q&q=")
     p.item(p.T("Derniers arrivés", "Newest"), "/a2/list?k=new")
     p.item(p.T("Les plus joués", "Most played"), "/a2/list?k=top")
+    if p.fd:
+        p.item(p.T("Vraies disquettes", "Real floppies"), "/a2/fd/")
     p.t()
     p.item(p.T("In English", "En francais"), "=/a2/lang?l=%s" % (p.fr and "en" or "fr"))
     if p.fr and p.lat and mach in ("2e", "2ee"):   # ][+ has no lowercase
@@ -521,6 +528,8 @@ def page_disk(p, q, user, mach, role):
         p.item(p.T("Retirer de A JOUER", "Remove from PLAY NEXT") if inn else
                p.T("Ajouter à A JOUER", "Add to PLAY NEXT"), "/a2/next?i=" + k)
         p.key("J" if p.fr else "N", "/a2/next?i=" + k)
+    if p.fd and realdisk.source(k):
+        p.item(p.T("Ecrire sur une vraie disquette", "Write to a real floppy"), "/a2/fd/w?i=" + k)
     p.item(p.T("Retour", "Back"), "!back")
     p.foot(p.T(" Return:OK D:Démarrer F:Favori J:A jouer", " Return:OK S:Start F:Fav N:Play next"))
     return p
@@ -575,13 +584,28 @@ def _q(handler):
     return {k: v[0] for k, v in urllib.parse.parse_qs(qs, keep_blank_values=True).items()}
 
 
+def _lan(ip):
+    return C.cim.is_private_ipv4(ip) or ip == "::1" or ip.startswith("fe80")
+
+
+def who(handler):
+    """Who sent this request: (allowed, user, role, personal folder)."""
+    ip = handler.client_address[0].replace("::ffff:", "")
+    if not _lan(ip):
+        return False, None, None, ""
+    if not C.ACCOUNTS.enabled:
+        return True, None, "admin", ""
+    user, u = from_token(handler.headers.get("X-CoED-A2") or "")
+    return bool(user), user, u and u.get("role", "guest") or None, u and u.get("home") or ""
+
+
 def reply(handler):
     """True when the request was a page for COED.SYSTEM (ACIM's port)."""
     path = handler.path.split("?")[0]
     if not path.startswith("/a2/") and path != "/a2":
         return False
     ip = handler.client_address[0].replace("::ffff:", "")
-    if not (C.cim.is_private_ipv4(ip) or ip == "::1" or ip.startswith("fe80")):
+    if not _lan(ip):
         handler.send_response(403)
         handler.send_header("Content-Length", "0")
         handler.end_headers()
@@ -590,6 +614,14 @@ def reply(handler):
     mach = (handler.headers.get("X-CoED-M") or "gs").lower()
     wid = (handler.headers.get("X-CoED-W") or "40").strip()
     q = _q(handler)
+    if path == "/a2/fd/blk":
+        if who(handler)[0]:
+            realdisk.raw(handler, path, q)
+        else:
+            handler.send_response(403)
+            handler.send_header("Content-Length", "0")
+            handler.end_headers()
+        return True
     try:
         body = page(path, q, lang, mach, handler, ip, wid).body()
     except Exception as e:                   # an honest page beats a silent Apple
@@ -619,6 +651,7 @@ def page(path, q, lang, mach, handler, ip, wid="40", demo=False):
     p.lat = demo or x is not None
     p.acc = (x or "").strip() == "1"
     p.demo = demo
+    p.fd = handler is not None and (handler.headers.get("X-CoED-F") or "").strip() == "1"
     A = C.ACCOUNTS
     user, role = None, "admin"
     if demo:
@@ -639,6 +672,9 @@ def page(path, q, lang, mach, handler, ip, wid="40", demo=False):
         return p
     if path in ("/a2/", "/a2"):
         return page_home(p, user, mach)
+    if path.startswith("/a2/fd/"):
+        home = "" if demo or not user else A.users[user].get("home") or ""
+        return realdisk.page(p, path, q, user, role, home)
     if path == "/a2/list":
         return page_list(p, q, user, mach)
     if path == "/a2/dirs":

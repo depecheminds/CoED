@@ -44,6 +44,7 @@ import bdx
 import selfupdate
 import everywhere
 import a2
+import realdisk
 import gs
 import sources
 import sos
@@ -53,7 +54,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.25.0"
+VERSION = "1.26.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -161,6 +162,8 @@ def hook_handler():
         setattr(H, name, method)
     wrap("do_GET")
     wrap("do_PUT")
+    if not hasattr(H, "do_POST"):        # ACIM takes none; COED.SYSTEM sends floppies
+        H.do_POST = realdisk.post
 
 
 # ------------------------------------------------------------------ paths

@@ -27,6 +27,8 @@
  *   L|fr / L|en           the language of the program's own words
  *   R|target              open target in place of this page
  *   B|url                 boot this disk image now
+ *   W|key|blocks|name     write that image to a real floppy (disk.c)
+ *   A|id|name             read a real floppy and send it (disk.c)
  * A target is a path on the NAS ("/a2/..."), the same with "=" first (it
  * takes the place of the current page: next page of a list), "!back",
  * "!quit", "!host" (ask the NAS address), "!cols" (40/80 columns) or
@@ -40,10 +42,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include <device.h>
 
+#include "coed.h"
 #include "logo.h"
 
-#define VERSION "1.0"
+#define VERSION "1.1"
 
 /* cogs.s */
 extern unsigned char cogs_slot;
@@ -62,31 +67,35 @@ unsigned char cogs_link(void);
 #define HIST_MAX 10
 #define URL_MAX 200
 
-static char page[PAGE_MAX + 1];
+/* The page's text sits in free memory below the program ($0800); a floppy
+   copy (disk.c) borrows it as its track buffer, then loads a new page. */
+#pragma bss-name (push, "LOWBSS")
+char page[TRACK_BYTES];
+#pragma bss-name (pop)
 static char *line[LINES_MAX];
 static unsigned char nlines;
-static unsigned char rbuf[64];          /* small replies */
-static char host[64];                   /* "192.168.1.50:8271" */
-static char token[120];
-static char url[URL_MAX + 80];
+unsigned char rbuf[64];          /* small replies */
+char host[64];                   /* "192.168.1.50:8271" */
+char token[120];
+char url[URL_MAX + 80];
 static char hist[HIST_MAX][URL_MAX];
 static unsigned char nhist;
 static char input[60];
-static unsigned char en;                /* 1: English words */
+unsigned char en;                /* 1: English words */
 static unsigned char iie;               /* a //e or later (lowercase) */
-static unsigned char gs;
+unsigned char gs;
 static unsigned char enh;               /* 65C02: enhanced //e, IIc, IIGS */
-static unsigned char cols = 40;         /* 80 with an 80-column card */
+unsigned char cols = 40;         /* 80 with an 80-column card */
 static unsigned char mt;                /* MouseText on screen */
 void __fastcall__ cputraw(unsigned char c);
 static void mode40(void);
 static unsigned char can80;             /* an 80-column card is there */
 static unsigned char want40;            /* COLS=40 in COED.CFG */
 static unsigned char acc;               /* ACC=1: French character set accents */
-static unsigned char timed_out;
+unsigned char timed_out;
 static unsigned char demo;              /* no card: pages from DEMOxx files */
-static unsigned int http_status;
-static char msg[41];
+unsigned int http_status;
+char msg[41];
 static char *footer;
 static char *title;
 
@@ -94,7 +103,7 @@ static char *title;
 
 /* ------------------------------------------------------------ words */
 
-static const char *W(const char *fr, const char *eng)
+const char *W(const char *fr, const char *eng)
 {
     return en ? eng : fr;
 }
@@ -116,9 +125,8 @@ static unsigned char getb(void)
     return b;
 }
 
-static void send_frame(unsigned char op, const unsigned char *p, unsigned int n)
+static void send_head(unsigned char op, unsigned int n)
 {
-    unsigned int i;
     if (desync) {
         cogs_resync();
         desync = 0;
@@ -126,8 +134,13 @@ static void send_frame(unsigned char op, const unsigned char *p, unsigned int n)
     cogs_put(op);
     cogs_put((unsigned char)n);
     cogs_put((unsigned char)(n >> 8));
-    for (i = 0; i < n; ++i)
-        cogs_put(p[i]);
+}
+
+void send_frame(unsigned char op, const unsigned char *p, unsigned int n)
+{
+    send_head(op, n);
+    if (n)
+        cogs_give(p, n);
 }
 
 /* Read one frame: its opcode, its length in *n; the first `cap` payload
@@ -228,25 +241,25 @@ static unsigned char demo_fetch(const char *u)
     return 0;
 }
 
-/* GET url with RETAIN, then pull the body through handle 2 into page[].
-   0 on success, else a short reason in msg. */
-static unsigned char fetch(const char *u)
+/* One HTTP request on socket 0 with CoED's headers, up to HTTP_DONE.
+   flags: 0x04 RETAIN (the card keeps the body), 0x10 DISCARD.
+   0 when done (http_status, rbuf[3..6] = length), else a reason in msg. */
+unsigned char http(const char *method, const char *u, unsigned char flags,
+                   const unsigned char *body, unsigned int blen)
 {
-    static unsigned char req[URL_MAX + 320];
-    unsigned int n, k, hl, got, total;
-    unsigned char idle = 0;
-    unsigned char op, ul;
+    static unsigned char req[URL_MAX + 340];
+    unsigned int n, k, hl;
+    unsigned char idle, op, ul;
     char *h;
 
-    if (demo)
-        return demo_fetch(u);
     ul = (unsigned char)strlen(u);
     n = 0;
     req[n++] = 0;                           /* socket 0 */
-    req[n++] = 0x04;                        /* RETAIN */
-    req[n++] = 3;
-    memcpy(req + n, "GET", 3);
-    n += 3;
+    req[n++] = flags;
+    k = strlen(method);
+    req[n++] = (unsigned char)k;
+    memcpy(req + n, method, k);
+    n += k;
     req[n++] = ul;
     memcpy(req + n, u, ul);
     n += ul;
@@ -255,6 +268,7 @@ static unsigned char fetch(const char *u)
     strcat(h, gs ? "gs" : (enh ? "2ee" : (iie ? "2e" : "2p")));
     strcat(h, en ? "\nX-CoED-L: en\n" : "\nX-CoED-L: fr\n");
     strcat(h, acc ? "X-CoED-X: 1\n" : "X-CoED-X: 0\n");
+    strcat(h, "X-CoED-F: 1\n");             /* knows W| and A| */
     strcat(h, can80 && !want40 ? "X-CoED-W: 80\n" : (can80 ? "X-CoED-W: 40/80\n" : "X-CoED-W: 40\n"));
     if (token[0]) {
         strcat(h, "X-CoED-A2: ");
@@ -265,12 +279,15 @@ static unsigned char fetch(const char *u)
     req[n++] = (unsigned char)hl;
     req[n++] = (unsigned char)(hl >> 8);
     n += hl;
-    req[n++] = 0;                           /* no body */
-    req[n++] = 0;
-    send_frame(0x20, req, n);
+    req[n++] = (unsigned char)blen;
+    req[n++] = (unsigned char)(blen >> 8);
+    send_head(0x20, n + blen);
+    cogs_give(req, n);
+    if (blen)
+        cogs_give(body, blen);
 
     for (idle = 0;; ) {
-        op = recv_frame(rbuf, sizeof rbuf, &k);
+        op = recv_frame(rbuf, 64, &k);
         if (timed_out) {
             strcpy(msg, W("La carte ne repond pas.", "The card does not answer."));
             return 1;
@@ -292,45 +309,77 @@ static unsigned char fetch(const char *u)
             return 1;
         }
     }
-    idle = 0;
     http_status = rbuf[1] | ((unsigned int)rbuf[2] << 8);
+    return 0;
+}
+
+/* STREAM_READ on handle 2, the retained body: ask for `want` bytes at
+   most, read the reply up to its data. -> how many data bytes follow
+   (0 while none, or at the end: rbuf[1] = result, rbuf[2] = flags). */
+unsigned int stream_head(unsigned int want)
+{
+    static unsigned char q[3];
+    unsigned char op, i;
+    unsigned int k;
+    if (want > 4096)
+        want = 4096;
+    q[0] = 2;
+    q[1] = (unsigned char)want;
+    q[2] = (unsigned char)(want >> 8);
+    send_frame(0x71, q, 3);
+    /* the reply: F1, length, then handle, result, flags, level, len(2), data */
+    timed_out = 0;
+    cogs_to = 0;
+    do {
+        op = getb();
+        k = getb();
+        k |= (unsigned int)getb() << 8;
+        if (op != 0xF1) {                   /* an event in front: skip it */
+            while (k-- && !timed_out)
+                getb();
+        }
+    } while (op != 0xF1 && !timed_out);
+    for (i = 0; i < 6 && i < k; ++i)
+        rbuf[i] = getb();
+    return k > 6 && !timed_out ? k - 6 : 0;
+}
+
+/* The data bytes stream_head() announced. */
+void take(unsigned char *p, unsigned int n)
+{
+    cogs_take(p, n);
+    if (cogs_to)
+        timed_out = desync = 1;
+}
+
+/* GET url with RETAIN, then pull the body through handle 2 into page[].
+   0 on success, else a short reason in msg. */
+static unsigned char fetch(const char *u)
+{
+    unsigned int n, got, total;
+    unsigned char idle = 0;
+
+    if (demo)
+        return demo_fetch(u);
+    if (http("GET", u, 0x04, 0, 0))
+        return 1;
     total = rbuf[3] | ((unsigned int)rbuf[4] << 8);
     if (rbuf[5] || rbuf[6] || total > PAGE_MAX)
         total = PAGE_MAX;
-
     got = 0;
-    for (;;) {
-        req[0] = 2;                         /* handle 2: the retained body */
-        req[1] = 0x00;
-        req[2] = 0x04;                      /* up to 1024 bytes a read */
-        send_frame(0x71, req, 3);
-        /* the reply: F1, length, then handle, result, flags, level, len(2), data */
-        timed_out = 0;
-        cogs_to = 0;
-        do {
-            op = getb();
-            k = getb();
-            k |= (unsigned int)getb() << 8;
-            if (op != 0xF1) {               /* an event in front: skip it */
-                while (k-- && !timed_out)
-                    getb();
-            }
-        } while (op != 0xF1 && !timed_out);
-        for (n = 0; n < 6 && n < k; ++n)
-            rbuf[n] = getb();
-        hl = k > 6 ? k - 6 : 0;
-        for (n = 0; n < hl; ++n) {
-            ul = getb();
-            if (got < PAGE_MAX)
-                page[got++] = ul;
-        }
+    while (got < total) {
+        n = stream_head(total - got);
+        if (n > total - got)
+            n = total - got;
+        take((unsigned char *)page + got, n);
+        got += n;
         if (timed_out) {
             strcpy(msg, W("Lecture interrompue.", "Read interrupted."));
             return 1;
         }
-        if (rbuf[1] != 0 || (rbuf[2] & 2) || got >= total)
-            break;                          /* error, END, or all of it */
-        if (hl == 0 && ++idle > 50)
+        if (rbuf[1] != 0 || (rbuf[2] & 2))
+            break;                          /* error or END */
+        if (n == 0 && ++idle > 50)
             break;
     }
     page[got] = 0;
@@ -496,7 +545,7 @@ static void inv_raw(const char *s)
    mixed case between MouseText lines: on a real green screen, small
    inverse capitals in a full-width bar were hard to read (first test on
    an Apple IIc). Without it, a whole inverse row in capitals as before. */
-static void bar(unsigned char y, const char *s, const char *right)
+void bar(unsigned char y, const char *s, const char *right)
 {
     static char b[81];
     unsigned char n, r, blk;
@@ -563,7 +612,7 @@ static void put_at(unsigned char x, unsigned char y, const char *s, unsigned cha
     revers(0);
 }
 
-static void row(unsigned char y, const char *s)
+void row(unsigned char y, const char *s)
 {
     put_at(0, y, s, cols, 0);
 }
@@ -892,7 +941,7 @@ static unsigned char load(const char *target)
         title = 0;
         footer = 0;
         redirect = 0;
-        for (i = 1; i < nlines; ++i) {
+        for (i = 1; i < nlines && !redirect; ++i) {
             char *l = line[i];
             if (l[1] != '|')
                 continue;
@@ -903,6 +952,8 @@ static unsigned char load(const char *target)
             case 'S': if (!demo) { strncpy(token, l + 2, sizeof token - 1); cfg_save(); } break;
             case 'L': en = l[2] == 'e'; break;
             case 'B': if (!demo) boot(l + 2); break;
+            case 'W': floppy_write(l + 2, t); redirect = 1; break;
+            case 'A': floppy_read(l + 2, t); redirect = 1; break;
             case 'R': strncpy(t, l + 2, URL_MAX - 1); redirect = 1; break;
             }
         }
@@ -1110,6 +1161,18 @@ static unsigned char card_ok(void)
     return 1;
 }
 
+/* ProDOS starts us with an empty prefix: a bare name then means "on the
+   last drive used". Once floppies change in the drives (disk.c), COED.CFG
+   could land on someone's disk, so name our own volume from the start. */
+static void home_volume(void)
+{
+    static char p[65];
+    if (getcwd(p, sizeof p) && p[0])
+        return;
+    if (getdevicedir(getcurrentdevice(), p, sizeof p))
+        chdir(p);
+}
+
 int main(void)
 {
     unsigned char s;
@@ -1121,6 +1184,7 @@ int main(void)
     if (can80)
         videomode(VIDEOMODE_40COL);
     cursor(0);
+    home_volume();
     cfg_load();
     title_screen(W(" Recherche de la carte CoGS...", " Looking for the CoGS card..."));
     s = cogs_find();
