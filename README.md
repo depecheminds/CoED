@@ -6,9 +6,13 @@
 
 *Green phosphor or IIGS Finder · English / Français · runs in Docker beside ACIM*
 
+*…and CoED on the Apple II and the IIGS themselves, from a floppy: library, game sheets, weather, news, real floppies*
+
 🇫🇷 **[Lire en français → LISEZMOI.md](LISEZMOI.md)**
 
 <img src="docs/screenshots/en-8-lib.png" width="49%" alt="CoED, 8-bit green phosphor look"> <img src="docs/screenshots/en-gs-lib.png" width="49%" alt="CoED, IIGS Finder look">
+
+<img src="docs/screenshots/en-a2-80-menu.png" width="49%" alt="COED.SYSTEM on the Apple II, 80 columns"> <img src="docs/screenshots/en-a2-80-sheet.png" width="49%" alt="A game sheet on the Apple II">
 
 </div>
 
@@ -108,6 +112,8 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 **Comfort**: four looks (Modern, Apple ///, Apple //e green, amber or white phosphor, or IIGS Finder), English or French, explanations everywhere (the `? TIPS` button hides them), accounts with three roles, login page.
 
 **Apple /// too** (1.21): the same CoGS card boots SOS on an Apple ///. CoED makes the `iii` folder and the WORK disk the card looks for, spots SOS disks, adds an Apple /// catalog (Washington Apple Pi library) and an Apple /// look (5.26).
+
+**CoED on the Apple II itself** (1.18 to 1.26): COED.SYSTEM, on a 140 KB ProDOS floppy that CoED makes for you. It browses the library, folders, favorites and game sheets, and starts a disk through the card. It runs in 40 or 80 columns on a ][+, //e, IIc or IIGS, shows French accents on a French Apple, has a demo with no card, and writes or archives **real floppies** through the card (1.26, so far checked in an emulator only) (5.23).
 
 **CoED on the IIGS itself** (1.22): a Super Hi-Res program with the mouse and the box covers in color, booting from its own disk (5.27).
 

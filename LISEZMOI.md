@@ -6,9 +6,13 @@
 
 *Phosphore vert ou Finder du IIGS · Français / English · tourne dans Docker à côté d'ACIM*
 
+*…et CoED sur l'Apple II et le IIGS eux-mêmes, depuis une disquette : bibliothèque, fiches, météo, actus, vraies disquettes*
+
 🇬🇧 **[Read in English → README.md](README.md)**
 
 <img src="docs/screenshots/fr-8-lib.png" width="49%" alt="CoED, style 8-bit phosphore vert"> <img src="docs/screenshots/fr-gs-lib.png" width="49%" alt="CoED, style Finder du IIGS">
+
+<img src="docs/screenshots/fr-a2-80-menu.png" width="49%" alt="COED.SYSTEM sur l'Apple II, 80 colonnes"> <img src="docs/screenshots/fr-a2-80-sheet.png" width="49%" alt="Une fiche de jeu sur l'Apple II">
 
 </div>
 
@@ -108,6 +112,8 @@ Trois morceaux s'emboîtent. Si vous ne retenez qu'une phrase : **la carte lit l
 **Confort** : quatre styles (Moderne, Apple ///, écran Apple //e vert, ambre ou blanc, ou Finder du IIGS), français ou anglais, des explications partout (le bouton `? AIDE` les masque), comptes avec trois rôles, page de connexion.
 
 **L'Apple /// aussi** (1.21) : la même carte CoGS démarre SOS sur un Apple ///. CoED crée le dossier `iii` et le disque WORK que la carte cherche, reconnaît les disques SOS, ajoute un catalogue Apple /// (bibliothèque du Washington Apple Pi) et un look Apple /// (5.26).
+
+**CoED sur l'Apple II lui-même** (1.18 à 1.26) : COED.SYSTEM, sur une disquette ProDOS de 140 Ko que CoED fabrique pour vous. Il parcourt la bibliothèque, les dossiers, les favoris et les fiches, et démarre un disque par la carte. Il tourne en 40 ou 80 colonnes sur ][+, //e, IIc ou IIGS, affiche les accents sur un Apple français, a une démo sans carte, et écrit ou archive de **vraies disquettes** par la carte (1.26, vérifié pour l'instant dans un émulateur seulement) (5.23).
 
 **CoED sur le IIGS lui-même** (1.22) : un programme en Super Hi-Res, à la souris, avec les jaquettes en couleurs, qui démarre depuis son propre disque (5.27).
 
