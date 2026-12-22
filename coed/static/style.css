@@ -390,6 +390,9 @@ table.list { width:100%; }
 .mosaic { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px; padding:8px; }
 .mosaic .tile { cursor:pointer; padding:4px; border:2px solid transparent; }
 .mosaic .tile canvas, .mosaic .tile img { width:100%; aspect-ratio:320/200; display:block; image-rendering:pixelated; object-fit:cover; }
+.mosaic .tile img { object-fit:contain; background:#000; }
+.mosaic.picks { max-height:56vh; overflow:auto; }
+.mosaic.picks .tile .mute { font-size:14px; }
 .mosaic .tile .noart { aspect-ratio:320/200; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; opacity:.7; overflow:hidden; }
 .mosaic .tile .noart .ico { font-size:30px; }
 .mosaic .tile .noart .vol { font-size:14px; max-width:95%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -447,6 +450,7 @@ body.t8 .daily { border:1px dashed var(--fg); }
 body.tgs .daily { background:#fff; border:2px solid #000; border-radius:6px; }
 .dailyart { flex:0 0 auto; width:128px; height:80px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
 .dailyart canvas, .dailyart img { width:128px; height:80px; image-rendering:pixelated; object-fit:cover; }
+.mosaic .tile img { object-fit:contain; background:#000; }
 .dailyart .ico { transform:scale(2); }
 .dailytxt { flex:1; min-width:0; }
 .dailytxt .dname { font-size:1.15em; }

@@ -40,6 +40,7 @@ import dupes
 import wishes
 import bulletin
 import more
+import pictures
 import bdx
 import selfupdate
 import everywhere
@@ -54,7 +55,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.26.0"
+VERSION = "1.27.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -221,7 +222,7 @@ EN = [
     ("adresse http", "http:// or https:// addresses only"), ("adresse du réseau local", "local network addresses are refused"),
     ("redirection refusée", "redirect refused"), ("c'est une page web", "this is a web page, not a file"),
     ("image introuvable sur le disque", "picture not found on the disk"),
-    ("aucune jaquette trouvée", "no box cover found for this name in the a2cogs catalog"), ("pas de jaquette", "no box cover for this disk"),
+    ("aucune jaquette trouvée", "no box cover found for this name in the a2cogs catalog"), ("pas de jaquette", "no box cover for this disk"), ("aucune image trouvée", "no picture found for this name"),
     ("archive ShrinkIt", "ShrinkIt archive: open it with CiderPress II, then import the .po"),
     ("type de fichier non pris en charge", "file type not supported"), ("fichier trop gros", "file too big"),
     ("archive .gz sans", "a .gz archive without a disk image"), ("aucune image disque dans ce zip", "no disk image in this zip"),
@@ -482,6 +483,7 @@ def library_view():
                           "ext": os.path.splitext(i.file_name)[1][1:].lower(),
                           "read": now - L.last_read.get(rel, 0), "write": now - L.last_write.get(rel, 0),
                           "flags": extras.flags(rel, REQ.user), "cov": bool(covers.STATE.get(rel, {}).get("file")),
+                          "pic": (pictures.STATE.get(rel) or {}).get("file") and pictures.STATE[rel]["at"] or 0,
                           "plays": extras.META.get(rel, {}).get("plays", 0),
                           "played": extras.META.get(rel, {}).get("played", 0),
                           "mach": extras.machine(i.path)})
@@ -1217,6 +1219,11 @@ def act_title(a):
     if f and f not in [t["file"] for t in extras.find_titles(p)]:
         raise Bad("image introuvable sur le disque")
     extras.set_title(rel, f)
+    if f:
+        try:
+            pictures.keep_from_disk(rel, p, f)       # the mosaic and the IIGS show it too
+        except Exception:
+            pass
     return {"picked": f}
 
 
@@ -1313,6 +1320,33 @@ def act_cover_find(a):
     return covers.info(rel)
 
 
+def act_pic_find(a):
+    """Look again, everywhere: the cover, then the other sources."""
+    p, rel = disk_rel(a)
+    covers.forget(rel)
+    pictures.forget(rel)
+    if not pictures.look(rel, p, _disk_names(p, rel)):
+        raise Bad("aucune image trouvée pour ce nom")
+    return dict(covers.info(rel), **pictures.info(rel))
+
+
+def act_pic_search(a):
+    p, rel = disk_rel(a)
+    return pictures.search(rel, p, _disk_names(p, rel), str(a.get("q") or "").strip()[:80])
+
+
+def act_pic_choose(a):
+    p, rel = disk_rel(a)
+    try:
+        data = pictures.candidate(str(a.get("id") or ""))
+    except Exception as e:
+        raise Bad("image illisible : %s" % e)
+    if not data:
+        raise Bad("introuvable")
+    extras.set_shot(rel, data)
+    return {}
+
+
 def act_cover_iigs(a):
     p, rel = disk_rel(a)
     L = lib()
@@ -1354,6 +1388,7 @@ def card_view(rel_in):
     out["rel"] = rel
     out["versions"] = extras.list_versions(rel)
     out.update(covers.info(rel))
+    out.update(pictures.info(rel))
     out["keep"] = extras.keep_versions()
     out["info"] = more.info(rel)
     out["caps"] = more.captures(rel)
@@ -1645,7 +1680,7 @@ def act_update_rollback(a):
 
 ROLE_RANK = {"guest": 0, "user": 1, "admin": 2}
 ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mycopy": "user", "disk/check": "guest", "disk/repair": "user", "disk/mkdir": "user", "disk/delete": "user", "mkdir": "user", "convert": "user", "import": "user", "import/peek": "user",
-               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "cover/iigs": "user", "cover/w2gs": "user", "tidy/plan": "user", "tidy": "user", "compile/plan": "user", "dupes": "user", "wish/list": "guest", "wish/add": "user", "wish/del": "user", "wish/seen": "user", "compile": "user", "version/keep": "user",
+               "note": "user", "fav": "guest", "shot/clear": "user", "title": "user", "cover/find": "user", "pic/find": "user", "pic/search": "user", "pic/choose": "user", "cover/iigs": "user", "cover/w2gs": "user", "tidy/plan": "user", "tidy": "user", "compile/plan": "user", "dupes": "user", "wish/list": "guest", "wish/add": "user", "wish/del": "user", "wish/seen": "user", "compile": "user", "version/keep": "user",
                "daily": "guest", "daily/next": "guest", "info/set": "user", "manuals": "guest", "manual/keep": "user",
                "manual/forget": "user", "capture/del": "user", "capture/use": "user", "next/list": "guest",
                "next/add": "user", "next/del": "user", "music": "guest", "playlist/save": "user",
@@ -1660,7 +1695,7 @@ ACTIONS = {
     "categories/reset": act_categories_reset, "reconvert": act_reconvert,
     "local": act_local, "files/delete": act_files_delete,
     "convert": act_convert, "import": act_import, "import/peek": act_import_peek, "note": act_note, "fav": act_fav,
-    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "wish/list": act_wish_list, "wish/add": act_wish_add, "wish/del": act_wish_del, "wish/seen": act_wish_seen, "dupes": act_dupes, "backup/config": act_backup_config, "backup/run": act_backup_run, "compile/plan": act_compile_plan, "compile": act_compile, "watch/check": act_watch_check, "asimov/build": act_asimov_build, "cover/find": act_cover_find, "cover/iigs": act_cover_iigs, "version/keep": act_version_keep, "version/restore": act_version_restore,
+    "shot/clear": act_shot_clear, "title": act_title, "tidy/plan": act_tidy_plan, "tidy": act_tidy, "wish/list": act_wish_list, "wish/add": act_wish_add, "wish/del": act_wish_del, "wish/seen": act_wish_seen, "dupes": act_dupes, "backup/config": act_backup_config, "backup/run": act_backup_run, "compile/plan": act_compile_plan, "compile": act_compile, "watch/check": act_watch_check, "asimov/build": act_asimov_build, "cover/find": act_cover_find, "pic/find": act_pic_find, "pic/search": act_pic_search, "pic/choose": act_pic_choose, "cover/iigs": act_cover_iigs, "version/keep": act_version_keep, "version/restore": act_version_restore,
     "daily": act_daily, "daily/next": act_daily_next, "info/set": act_info_set, "manuals": act_manuals,
     "manual/keep": act_manual_keep, "manual/forget": act_manual_forget, "capture/del": act_capture_del,
     "capture/use": act_capture_use, "next/list": act_next_list, "next/add": act_next_add, "next/del": act_next_del,
@@ -1893,6 +1928,25 @@ class Web(BaseHTTPRequestHandler):
                     raise Bad("introuvable")
                 with open(p, "rb") as f:
                     return self.send(200, f.read(), "application/octet-stream")
+            if path == "/api/pic":
+                p = pictures.cached(rel_of(lib_path(q.get("rel", ""))))
+                if not p:
+                    raise Bad("introuvable")
+                with open(p, "rb") as f:
+                    return self.send(200, f.read(), "image/png")
+            if path in ("/api/pic/disk", "/api/pic/candidate"):
+                try:
+                    if path == "/api/pic/disk":
+                        p = lib_path(q.get("rel", ""))
+                        t = next(t for t in extras.find_titles(p) if t["file"] == q.get("file", ""))
+                        data = pictures.png(pictures.draw(t["kind"], pictures.read_on_disk(p, t["file"])))
+                    else:
+                        data = pictures.candidate(q.get("id", ""))
+                except Exception:
+                    data = None
+                if not data:
+                    raise Bad("introuvable")
+                return self.send(200, data, "image/png")
             if path == "/api/card":
                 return self.send(200, card_view(q.get("rel", "")))
             if path == "/api/capture":
@@ -2187,6 +2241,7 @@ def start(module, port, data_dir):
     watch.init(sys.modules[__name__], data_dir)
     asimov.init(sys.modules[__name__], extras, data_dir)
     covers.init(sys.modules[__name__], data_dir)
+    pictures.init(sys.modules[__name__], extras, data_dir)
     backup.init(sys.modules[__name__], data_dir)
     settings.init(sys.modules[__name__], data_dir)
     checks.init(sys.modules[__name__], data_dir)

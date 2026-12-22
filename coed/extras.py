@@ -30,6 +30,7 @@ import urllib.request
 import zipfile
 import zlib
 
+import pictures
 import prodos
 import shrinkit
 import woz
@@ -846,11 +847,12 @@ def _boot_words(v, root):
 
 
 def find_titles(path):
-    """Pictures stored on the disk itself: Super Hi-Res screens ($C1, 32 KB)
-    and Hi-Res pages ($08, or BIN of 8 KB), best first. The picture that the
+    """Pictures stored on the disk itself: Super Hi-Res (plain, packed, APF,
+    Paintworks, 3,200 colors), Hi-Res and Double Hi-Res, best first. The picture that the
     boot program loads by name comes first, then pictures at the root of the
     disk, then names with TITLE/LOGO/SPLASH/INTRO/PIC, then the rest.
-    -> [{"file": "/DIR/NAME", "kind": "shr"|"hgr"}, ...] (at most 40)."""
+    -> [{"file": "/DIR/NAME", "kind": "shr", "sure": True}, ...] (at most 40;
+    kinds in pictures.draw; "sure": the title, not just some picture)."""
     try:
         mt = os.path.getmtime(path)
     except OSError:
@@ -858,7 +860,7 @@ def find_titles(path):
     hit = TITLES.get(path)
     if hit and hit[0] == mt:
         return hit[1]
-    found = []
+    found, dos = [], []
     try:
         with prodos.Volume(path) as v:
             root = v.entries(2)
@@ -873,22 +875,38 @@ def find_titles(path):
                         if depth < 3:
                             todo.append((full, e["key"], depth + 1, None))
                         continue
-                    kind = None
-                    if e["type"] == 0xC1 and e["eof"] == 32768:
-                        kind = "shr"
-                    elif e["type"] in (0x08, 0x06) and 8184 <= e["eof"] <= 8192:
-                        kind = "hgr"
+                    kind = pictures.kind_of(e)
                     if not kind:
                         continue
                     up = e["name"].upper()
+                    named = re.search(r"TITLE|TITRE|LOGO|SPLASH|INTRO|PIC|PRES|MENU", up)
                     score = ((100 if up in boot else 0) + (20 if depth == 0 else 0)
-                             + (8 if re.search(r"TITLE|TITRE|LOGO|SPLASH|INTRO|PIC|PRES|MENU", up) else 0)
-                             + (1 if kind == "shr" else 0) - depth)
-                    found.append((-score, n, {"file": full, "kind": kind}))
+                             + (8 if named else 0) + (0 if kind == "hgr" else 1 if kind == "dhgr" else 2) - depth)
+                    sure = pictures.is_title(up)
+                    score += 4 if sure else 0
+                    sure = sure or up in boot
+                    found.append((-score, n, {"file": full, "kind": kind, "sure": sure}))
                     n += 1
+            # a type and a size promise a picture; its bytes must look like one
+            found.sort(key=lambda t: (t[0], t[1]))
+            good = []
+            for t in found[:120]:
+                try:
+                    if pictures.looks(t[2]["kind"], bytes(v.read_file(t[2]["file"])[1])):
+                        good.append(t)
+                except Exception:
+                    pass
+                if len(good) >= 40:
+                    break
+            found = good
+            dos = pictures.dos_titles(path, v)
     except Exception:
         found = []
-    res = [x[2] for x in sorted(found, key=lambda t: (t[0], t[1]))][:40]
+        try:
+            dos = pictures.dos_titles(path)      # not ProDOS: a DOS 3.3 floppy, perhaps
+        except Exception:
+            pass
+    res = ([x[2] for x in found] + dos)[:40]
     TITLES[path] = (mt, res)
     return res
 
@@ -1008,15 +1026,14 @@ _COVER_T = [0]
 
 
 def _cover_pass():
-    """Every 10 minutes: look for box covers for a few disks never looked at."""
-    if time.time() - _COVER_T[0] < 600 or os.environ.get("COED_COVERS", "1") == "0":
+    """Every 2 minutes: a cover or another picture for a few disks never looked at."""
+    if time.time() - _COVER_T[0] < 120 or os.environ.get("COED_COVERS", "1") == "0":
         return
     _COVER_T[0] = time.time()
-    import covers
     L = C.lib()
     with L.lock:
-        items = [(i.rel_path(), [i.display, i.volume, os.path.splitext(i.file_name)[0]]) for i in L.disks.images]
-    covers.scan_all(items)
+        items = [(i.rel_path(), i.path, [i.display, i.volume, os.path.splitext(i.file_name)[0]]) for i in L.disks.images]
+    pictures.scan(items)
 
 
 def loop():

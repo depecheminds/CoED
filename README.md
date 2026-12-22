@@ -295,11 +295,25 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 
 <p align="center"><img src="docs/screenshots/en-gs-mosaic.png" width="49%" alt="The mosaic of box covers"> <img src="docs/screenshots/en-8-covercard.png" width="49%" alt="A disk card with its box cover"></p>
 
-The a2cogs.com catalog gives many games a **cover**: the real box, already turned into a Super Hi-Res picture for the IIGS. CoED compares your disks' names (and their ProDOS volume names) with that catalog and, when one matches, keeps the cover on the NAS (`cache/coed/covers/`, 32 KB each). It looks a few disks at a time in the background, and **Find the cover** on a disk card looks right away. The catalog comes from your Catalog Local copy when there is one (no network at all), otherwise from a2cogs.com, at most once a day; the covers are the ones a2cogs already serves to every CoGS card.
+The a2cogs.com catalog gives many games a **cover**: the real box, already turned into a Super Hi-Res picture for the IIGS. CoED compares your disks' names (and their ProDOS volume names) with that catalog and, when one matches, keeps the cover on the NAS (`cache/coed/covers/`, 32 KB each). It looks a few disks at a time in the background, and **Search again** on a disk card looks right away. The catalog comes from your Catalog Local copy when there is one (no network at all), otherwise from a2cogs.com, at most once a day; the covers are the ones a2cogs already serves to every CoGS card.
 
-* **▦ Mosaic** (Disks tab, beside *Search*) shows the library as a wall of boxes. A disk with no cover shows the photo you added on its card, or its name. Click to select, double-click to open the card. **☰ List** goes back.
+* **▦ Mosaic** (Disks tab, beside *Search*) shows the library as a wall of boxes. The picture chosen on the card comes first, then the cover, then a picture found elsewhere (below), else the name. Click to select, double-click to open the card. **☰ List** goes back.
 * The **disk card** shows the box first; **Title screen** swaps to the picture found on the disk.
 * **Cover on the IIGS** copies the box into a `Covers` folder of your library under the disk's name. ACIM matches pictures to disks by name, so the card then shows it as the disk's box in Browse Disks. Nothing is copied unless you click it. `COED_COVERS=0` stops the background search.
+
+**No cover? CoED looks elsewhere (1.27).**
+
+<p align="center"><img src="docs/screenshots/en-pro-pictures.png" width="49%" alt="The mosaic with the title screens found"> <img src="docs/screenshots/en-pro-pick.png" width="49%" alt="Choosing a picture"></p>
+
+For a disk with no a2cogs cover, CoED tries these in order and keeps the first picture it finds (`cache/coed/pictures/`):
+
+1. **the disk itself**, when a picture is clearly the title screen: the boot program loads it, or its name says TITLE, INTRO, COVER… CoED reads Hi-Res, Double Hi-Res and Super Hi-Res, plain or packed (PackBytes, Apple Preferred, Paintworks, 3,200 colors). It also reads **DOS 3.3** floppies, even the ones that Asimov's "PRODOS (4am pack)" disks hold whole in a `SIDE.A` file;
+2. **Total Replay** (4am's [4cade](https://github.com/a2-4am/4cade) and [4sports](https://github.com/a2-4am/4sports) projects): the title screen of 610 8-bit games, often the box and a view of the game. CoED knows the list of names and fetches a picture from GitHub only for a game you have;
+3. **What is the 2gs?**: the photo of the box, if you built that list (Archives tab);
+4. the **Internet Archive**: the title's screen in its Apple II library, useful for **applications** and educational software;
+5. the disk again: another picture it holds.
+
+**🖼 Choose a picture…**, on the disk card, shows everything these sources have. The search field takes another title, for a disk with an unclear name. The picture you click becomes the disk's, on the card, in the mosaic and in CoED on the IIGS; **Remove** goes back. Names have to match: a disk called "DISK1" finds nothing by itself. Requests only go out, and send nothing but the title looked for.
 
 ### 5.6 Compilations: many games on one disk (1.8)
 
@@ -534,7 +548,7 @@ The same CoED as COED.SYSTEM (5.23), drawn for the IIGS: menu bar, windows, butt
 
 **Keyboard.** The arrows move the selection, <kbd>Return</kbd> opens, <kbd>Esc</kbd> goes back. In a list, <kbd>←</kbd> and <kbd>→</kbd> change page. On a sheet: <kbd>S</kbd> starts, <kbd>F</kbd> favorite, <kbd>N</kbd> Play next, <kbd>P</kbd> picture. <kbd>/</kbd> searches.
 
-**The pictures.** CoED takes the box cover from the a2cogs catalog, else the title screen found on the disk, else it draws a floppy. The NAS prepares each picture once and keeps it in its cache.
+**The pictures.** CoED takes the picture chosen on the disk card, else the box cover from the a2cogs catalog, else the picture found on the disk or online (5.5), else it draws a floppy. The NAS prepares each picture once and keeps it in its cache.
 
 **With accounts**, it is the same **Apple II code** as COED.SYSTEM (5.23). The card needs firmware **1.32 or later**. Starting a game puts its address in the card's drive 1: to come back to CoED, boot its disk again.
 
