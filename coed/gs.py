@@ -559,15 +559,23 @@ def _art(name):
 
 
 def picture(i):
-    """Where the picture of a disk comes from: ("cover", path), ("shr" or
-    "hgr", file on the disk) or ("art", ""). Never waits for the network: a
+    """Where the picture of a disk comes from: ("png", path) for the one chosen
+    on its card, ("cover", path), ("png", path) for one found elsewhere, ("shr",
+    "hgr"..., file on the disk) or ("art", ""). Never waits for the network: a
     cover that was never looked for is looked for in the background."""
     rel = i.rel_path()
+    try:
+        return "png", X.shot_file(rel)
+    except C.Bad:
+        pass
     c = C.covers.cached(rel)
     if c:
         return "cover", c
+    c = C.pictures.cached(rel)
+    if c:
+        return "png", c
     st = C.covers.STATE.get(rel) or {}
-    if not st.get("none") and rel not in LOOKING:
+    if rel not in LOOKING and not (st.get("none") and C.pictures.STATE.get(rel)):
         LOOKING.add(rel)
         threading.Thread(target=_look, args=(i.path, rel), daemon=True).start()
     try:
@@ -579,7 +587,7 @@ def picture(i):
 
 def _look(path, rel):
     try:
-        C.covers.find(rel, C._disk_names(path, rel))
+        C.pictures.look(rel, path, C._disk_names(path, rel))
     except Exception:
         pass                                  # no network: the title screen or the drawing will do
     finally:
@@ -590,11 +598,23 @@ def _source(i, kind, f):
     if kind == "cover":
         with open(f, "rb") as h:
             return _rgb(h.read())
-    if kind in ("shr", "hgr"):
-        with prodos.Volume(i.path) as v:
-            data = v.read_file(f)[1]
-        return _rgb(bytes(data)) if kind == "shr" else _hgr(bytes(data))
+    if kind == "png":
+        return _fit(f)
+    if kind != "art":
+        return C.pictures.draw(kind, C.pictures.read_on_disk(i.path, f)) or _art(i.display)
     return _art(i.display)
+
+
+def _fit(path):
+    """A picture of any shape on a 320 x 200 screen: a tall box keeps its shape."""
+    from PIL import Image
+    im = Image.open(path).convert("RGB")
+    if 1.2 < im.width / im.height < 1.8:
+        return im
+    im.thumbnail((640, 400))
+    out = Image.new("RGB", (640, 400))
+    out.paste(im, ((640 - im.width) // 2, (400 - im.height) // 2))
+    return out
 
 
 def _rgb12(c):
@@ -643,7 +663,7 @@ def small(p, i, size):
         if not i.bootable:
             lines.append(p.T("ne démarre pas", "does not start"))
     kind, f = picture(i)
-    stamp = "%s|%s|%s|%d|%d" % (i.rel_path(), kind, f, os.path.getmtime(f if kind == "cover" else i.path), PIC_REV)
+    stamp = "%s|%s|%s|%d|%d" % (i.rel_path(), kind, f, os.path.getmtime(f if kind in ("cover", "png") else i.path), PIC_REV)
     path = os.path.join(CACHE, "%s-%s.bin" % (hashlib.sha1(stamp.encode("utf-8")).hexdigest()[:20], size))
     try:
         with open(path, "rb") as g:
@@ -672,8 +692,7 @@ def full(i):
         with open(f, "rb") as h:
             shr = h.read()
     elif kind == "shr":
-        with prodos.Volume(i.path) as v:
-            shr = bytes(v.read_file(f)[1])
+        shr = C.pictures.read_on_disk(i.path, f)
     else:
         im = _source(i, kind, f)
         pals, scb, pix = cut(im, 320, 200)

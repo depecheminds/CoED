@@ -295,11 +295,25 @@ CoED a aussi une mise en page faite pour les écrans tactiles. Rien à installer
 
 <p align="center"><img src="docs/screenshots/fr-gs-mosaic.png" width="49%" alt="La mosaïque des jaquettes"> <img src="docs/screenshots/fr-8-covercard.png" width="49%" alt="Une fiche avec sa jaquette"></p>
 
-Le catalogue a2cogs.com donne à beaucoup de jeux une **jaquette** : la vraie boîte, déjà convertie en image Super Hi-Res pour le IIGS. CoED compare les noms de vos disques (et leurs noms de volume ProDOS) à ce catalogue et, quand l'un correspond, garde la jaquette sur le NAS (`cache/coed/covers/`, 32 Ko chacune). Il cherche quelques disques à la fois en arrière-plan, et **Chercher la jaquette** dans une fiche cherche tout de suite. Le catalogue vient de votre copie du Catalogue Local quand il y en a une (aucun accès réseau), sinon d'a2cogs.com, au plus une fois par jour ; les jaquettes sont celles qu'a2cogs sert déjà à toutes les cartes CoGS.
+Le catalogue a2cogs.com donne à beaucoup de jeux une **jaquette** : la vraie boîte, déjà convertie en image Super Hi-Res pour le IIGS. CoED compare les noms de vos disques (et leurs noms de volume ProDOS) à ce catalogue et, quand l'un correspond, garde la jaquette sur le NAS (`cache/coed/covers/`, 32 Ko chacune). Il cherche quelques disques à la fois en arrière-plan, et **Chercher** dans une fiche cherche tout de suite. Le catalogue vient de votre copie du Catalogue Local quand il y en a une (aucun accès réseau), sinon d'a2cogs.com, au plus une fois par jour ; les jaquettes sont celles qu'a2cogs sert déjà à toutes les cartes CoGS.
 
-* **▦ Mosaïque** (onglet Disques, à côté de *Rechercher*) montre la bibliothèque en mur de boîtes. Un disque sans jaquette montre la photo ajoutée sur sa fiche, ou son nom. Un clic sélectionne, un double-clic ouvre la fiche. **☰ Liste** revient à la liste.
+* **▦ Mosaïque** (onglet Disques, à côté de *Rechercher*) montre la bibliothèque en mur de boîtes. L'image choisie sur la fiche passe d'abord, puis la jaquette, puis l'image trouvée ailleurs (ci-dessous), sinon le nom. Un clic sélectionne, un double-clic ouvre la fiche. **☰ Liste** revient à la liste.
 * La **fiche** montre d'abord la boîte ; **Écran titre** bascule sur l'image trouvée dans le disque.
 * **Jaquette sur le IIGS** copie la boîte dans un dossier `Covers` de votre bibliothèque, au nom du disque. ACIM associe les images aux disques par leur nom : la carte la montre alors comme boîte du disque dans Browse Disks. Rien n'est copié si vous ne cliquez pas. `COED_COVERS=0` arrête la recherche en arrière-plan.
+
+**Pas de jaquette ? CoED cherche ailleurs (1.27).**
+
+<p align="center"><img src="docs/screenshots/fr-pro-pictures.png" width="49%" alt="La mosaïque avec les écrans titres trouvés"> <img src="docs/screenshots/fr-pro-pick.png" width="49%" alt="Choisir une image"></p>
+
+Pour un disque sans jaquette a2cogs, CoED essaie dans cet ordre et garde la première image trouvée (`cache/coed/pictures/`) :
+
+1. **le disque lui-même**, si une image est clairement l'écran titre : le programme de démarrage la charge, ou son nom dit TITLE, INTRO, COVER… CoED lit le Hi-Res, le Double Hi-Res et le Super Hi-Res, simple ou compressé (PackBytes, Apple Preferred, Paintworks, 3 200 couleurs). Il lit aussi les disquettes **DOS 3.3**, même celles que les disques « PRODOS (4am pack) » d'Asimov contiennent entières dans un fichier `SIDE.A` ;
+2. **Total Replay** (les projets [4cade](https://github.com/a2-4am/4cade) et [4sports](https://github.com/a2-4am/4sports) de 4am) : l'écran titre de 610 jeux 8 bits, souvent la boîte et une vue du jeu. CoED connaît la liste des noms et prend chaque image sur GitHub seulement pour un jeu que vous avez ;
+3. **What is the 2gs?** : la photo de la boîte, si vous avez construit cette liste (onglet Archives) ;
+4. **Internet Archive** : l'écran du titre dans sa bibliothèque Apple II, utile pour les **applications** et les logiciels éducatifs ;
+5. le disque encore : une autre image qu'il contient.
+
+**🖼 Choisir une image…**, sur la fiche, montre tout ce que ces sources ont. Le champ de recherche accepte un autre titre, pour un disque au nom peu clair. L'image cliquée devient celle du disque, sur la fiche, dans la mosaïque et dans CoED sur le IIGS ; **Retirer** revient en arrière. Le nom doit correspondre : un disque nommé « DISK1 » ne trouvera rien tout seul. Les requêtes sortent seulement, et n'envoient que le titre cherché.
 
 ### 5.6 Compilations : plein de jeux sur un seul disque (1.8)
 
@@ -534,7 +548,7 @@ Le même CoED que COED.SYSTEM (5.23), dessiné pour le IIGS : barre de menus, fe
 
 **Clavier.** Les flèches déplacent la sélection, <kbd>Return</kbd> ouvre, <kbd>Esc</kbd> revient. Dans une liste, <kbd>←</kbd> et <kbd>→</kbd> changent de page. Sur une fiche : <kbd>D</kbd> démarre, <kbd>F</kbd> favori, <kbd>J</kbd> À jouer, <kbd>I</kbd> image. <kbd>R</kbd> cherche.
 
-**Les images.** CoED prend la jaquette du catalogue a2cogs, sinon l'écran titre trouvé sur le disque, sinon il dessine une disquette. Le NAS prépare chaque image une fois et la garde dans son cache.
+**Les images.** CoED prend l'image choisie sur la fiche, sinon la jaquette du catalogue a2cogs, sinon l'image trouvée sur le disque ou en ligne (5.5), sinon il dessine une disquette. Le NAS prépare chaque image une fois et la garde dans son cache.
 
 **Avec des comptes**, c'est le même **code Apple II** que pour COED.SYSTEM (5.23). Il faut un firmware de carte **1.32 ou plus récent**. Démarrer un jeu met son adresse dans le lecteur 1 de la carte : pour revenir à CoED, redémarrez son disque.
 

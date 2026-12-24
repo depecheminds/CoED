@@ -160,7 +160,7 @@ def daily():
     pool = order
     i = imgs[rel]
     return {"rel": rel, "name": i.display, "folder": i.folder, "day": day, "fresh": fresh,
-            "pool": total, "boot": len(boot), "n": n + 1, "cov": bool(covers.STATE.get(rel, {}).get("file")),
+            "pool": total, "boot": len(boot), "n": n + 1, "cov": bool(covers.STATE.get(rel, {}).get("file")), "pic": bool(C.pictures.cached(rel)),
             "info": info(rel)}
 
 

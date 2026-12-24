@@ -443,15 +443,18 @@ function paintList() {
   });
   paintLeds();
 }
-/* Mosaic: one tile per disk, its box cover (a2cogs catalog), else the photo
-   added on its card, else its name. Pictures load as the tiles scroll in. */
+/* The address of a disk's own picture: the one chosen on its card, else (no
+   a2cogs cover) the one CoED found elsewhere. "" = use the cover, or nothing. */
+const picUrl = x => x.flags & 4 ? "/api/shot?rel=" + encodeURIComponent(x.rel) : !x.cov && x.pic ? "/api/pic?rel=" + encodeURIComponent(x.rel) + "&t=" + x.pic : "";
+/* Mosaic: one tile per disk, the picture chosen on its card, else its box
+   cover (a2cogs catalog), else a picture found elsewhere, else its name. Pictures load as the tiles scroll in. */
 function paintMosaic(it, t) {
   t.classList.add("hidden");
   let m = $("#mosaic");
   if (!m) { m = document.createElement("div"); m.id = "mosaic"; m.className = "mosaic"; t.parentNode.appendChild(m); }
   const disks = it.filter(x => x.kind === "disk");
   m.innerHTML = disks.map((x, i) => `<div class="tile${SEL && SEL.rel === x.rel ? " sel" : ""}" data-i="${i}" title="${esc(x.name)}">
-      ${x.cov ? `<canvas data-cov="${esc(x.rel)}" width="320" height="200"></canvas>` : x.flags & 4 ? `<img loading="lazy" src="/api/shot?rel=${encodeURIComponent(x.rel)}" alt="">` : `<div class="noart"><span class="ico">${iconFor(x)}</span><span class="vol">${esc(x.volume ? "/" + x.volume : "")}</span></div>`}
+      ${picUrl(x) ? `<img loading="lazy" src="${picUrl(x)}" alt="">` : x.cov ? `<canvas data-cov="${esc(x.rel)}" width="320" height="200"></canvas>` : `<div class="noart"><span class="ico">${iconFor(x)}</span><span class="vol">${esc(x.volume ? "/" + x.volume : "")}</span></div>`}
       <div class="cap">${x.boot ? "B " : ""}${x.flags & 1 ? "★ " : ""}${esc(x.name)}</div></div>`).join("") ||
     `<p class="mute" style="padding:14px">${T("Aucun disque ici.", "No disk here.")}</p>`;
   const io = new IntersectionObserver(ents => ents.forEach(async e => {
@@ -1360,14 +1363,15 @@ async function partyArt(box, rel) {
   let c = null;
   try { c = await api("/api/card?rel=" + encodeURIComponent(rel)); } catch (e) {}
   if (!PARTY || PARTY.rel !== rel) return;
-  if (c && c.cover) {
+  if (c && c.shot) {
+    box.innerHTML = `<img src="/api/shot?rel=${encodeURIComponent(rel)}" alt="">`;
+  } else if (c && c.cover) {
     const cv = document.createElement("canvas"); box.appendChild(cv);
     fetch("/api/cover?rel=" + encodeURIComponent(rel)).then(r => r.arrayBuffer()).then(b => drawSHR(cv, b, b.byteLength >= 32768 ? 32256 : 32200));
-  } else if (c && c.shot) {
-    box.innerHTML = `<img src="/api/shot?rel=${encodeURIComponent(rel)}" alt="">`;
+  } else if (c && c.pic) {
+    box.innerHTML = `<img src="/api/pic?rel=${encodeURIComponent(rel)}&t=${c.pic.at}" alt="">`;
   } else if (c && c.title) {
-    const cv = document.createElement("canvas"); box.appendChild(cv);
-    fetch("/api/extract?rel=" + encodeURIComponent(rel) + "&file=" + encodeURIComponent(c.title.file)).then(r => r.arrayBuffer()).then(b => c.title.kind === "shr" ? drawSHR(cv, b, 32256) : drawHGR(cv, b));
+    box.innerHTML = `<img src="${diskPic(rel, c.title.file)}" alt="">`;
   } else {
     box.innerHTML = `<div class="pnoart">◘</div>`;
   }
@@ -1392,12 +1396,15 @@ function partyPaint() {
   } else {
     if (PARTY.rel !== "") { PARTY.rel = ""; box.innerHTML = ""; }
     // idle: a slow wall of the boxes we have
-    const withArt = disks.filter(x => x.cov);
+    const withArt = disks.filter(x => x.cov || picUrl(x));
     if (withArt.length && (!PARTY.idle || Date.now() - PARTY.idle > 8000)) {
       PARTY.idle = Date.now();
       const pick = withArt[Math.floor(Math.random() * withArt.length)];
-      const cv = document.createElement("canvas"); box.innerHTML = ""; box.appendChild(cv);
-      fetch("/api/cover?rel=" + encodeURIComponent(pick.rel)).then(r => r.arrayBuffer()).then(b => drawSHR(cv, b, b.byteLength >= 32768 ? 32256 : 32200));
+      if (picUrl(pick)) box.innerHTML = `<img src="${picUrl(pick)}" alt="">`;
+      else {
+        const cv = document.createElement("canvas"); box.innerHTML = ""; box.appendChild(cv);
+        fetch("/api/cover?rel=" + encodeURIComponent(pick.rel)).then(r => r.arrayBuffer()).then(b => drawSHR(cv, b, b.byteLength >= 32768 ? 32256 : 32200));
+      }
       box.dataset.name = pick.name;
     } else if (!withArt.length && !box.innerHTML) box.innerHTML = `<div class="pnoart">][</div>`;
     info.innerHTML = `<div class="pnow">${T("L'APPLE II ATTEND", "THE APPLE II IS WAITING")}</div>
@@ -1544,13 +1551,41 @@ function drawHGR(cv, buf) {
   }
   c.putImageData(img, 0, 0);
 }
+const diskPic = (rel, file) => "/api/pic/disk?rel=" + encodeURIComponent(rel) + "&file=" + encodeURIComponent(file);
+const PICSRC = {disk: ["Sur le disque", "On the disk"], tr: ["Total Replay", "Total Replay"], w2gs: ["What is the 2gs?", "What is the 2gs?"], ia: ["Internet Archive", "Internet Archive"]};
+const picWhat = w => ({title: T("écran titre", "title screen"), box: T("boîte", "box"), game: T("en jeu", "in the game"), screen: T("écran", "screen"), disk: ""})[w] || "";
+/* "Choose a picture": everything the sources have for this name, or another one. */
+async function pickPicture(c, name, done) {
+  dialog(T("Choisir une image", "Choose a picture") + " · " + name, `<form class="toolbar" id="ppF"><input type="text" id="ppQ" placeholder="${T("Titre du jeu ou de l'application", "Title of the game or application")}" style="flex:1;min-width:160px"><button class="btn" type="submit">${T("Chercher", "Search")}</button></form>
+    <div id="ppR" class="mosaic picks"></div><p class="mute" id="ppM"></p>`, [{label: T("Fermer", "Close"), primary: true, value: null}]);
+  let turn = 0;
+  const go = async q => {
+    const me = ++turn, box = $("#ppR"), msg = $("#ppM");
+    box.innerHTML = ""; msg.textContent = T("Recherche…", "Searching…");
+    let r;
+    try { r = await api("/api/pic/search", {rel: c.rel, q}); } catch (e) { if (me === turn && msg.isConnected) msg.textContent = e.message; return; }
+    if (me !== turn || !box.isConnected) return;
+    if (!$("#ppQ").value) $("#ppQ").value = r.q;
+    box.innerHTML = r.rows.map(p => `<div class="tile" role="button" tabindex="0" data-id="${esc(p.id)}" title="${esc(p.label)}"><img loading="lazy" src="/api/pic/candidate?id=${encodeURIComponent(p.id)}" alt=""><div class="cap">${esc(p.label)}</div><div class="mute">${esc([T(...(PICSRC[p.src] || [p.src, p.src])), picWhat(p.what)].filter(Boolean).join(" · "))}</div></div>`).join("");
+    msg.textContent = (r.rows.length ? T("Cliquez une image : elle devient celle du disque.", "Click a picture: it becomes the disk's.") : T("Rien sous ce nom. Essayez un titre plus court.", "Nothing under this name. Try a shorter title."))
+      + (r.errors.length ? " " + T("N'a pas répondu : ", "Did not answer: ") + r.errors.join(", ") + "." : "");
+    $$(".tile", box).forEach(el => {
+      $("img", el).onerror = () => el.remove();
+      el.onclick = async () => { try { await act("pic/choose", {rel: c.rel, id: el.dataset.id}, T("Image choisie.", "Picture chosen.")); } catch (e) { return; } done(); };
+      el.onkeydown = e => { if (e.key === "Enter") el.click(); };
+    });
+  };
+  $("#ppF").onsubmit = e => { e.preventDefault(); go($("#ppQ").value.trim()); };
+  go("");
+}
 async function diskCard(x) {
   const c = await api("/api/card?rel=" + encodeURIComponent(x.rel));
+  const main = c.shot ? "" : c.cover ? "cover" : c.pic && c.pic.src !== "disk" ? "pic" : "";
   const ro = !can("user");
   const vers = c.versions.map(v => `<tr><td>${esc(v.when.replace(/(\d+)\.(\d+)\.(\d+)$/, "$1:$2"))}</td><td class="num">${mb(v.bytes)}</td><td class="nowrap"><button class="btn" data-vd="${esc(v.id)}">${T("Télécharger","Download")}</button> <button class="btn needs-admin" data-vr="${esc(v.id)}">${T("Restaurer","Restore")}</button></td></tr>`).join("");
   const p = dialog("◘ " + x.name, `<div class="cardgrid">
-      <div class="titlebox">${c.cover && !c.shot ? `<canvas class="big" id="cCover"></canvas><div class="mute">${T("Jaquette du catalogue a2cogs", "Box cover from the a2cogs catalog")}${c.on_iigs ? " · " + T("aussi sur le IIGS", "on the IIGS too") : ""}${c.title ? ` <button class="btn" id="cSwap">${T("Écran titre", "Title screen")}</button>` : ""}</div>` : ""}<div id="cTBox" ${c.cover && !c.shot ? 'class="hidden"' : ""}>${c.shot ? `<img id="cShot" src="/api/shot?rel=${encodeURIComponent(c.rel)}&t=${Date.now()}" alt="">` : c.title ? `<canvas class="big" id="cTitle"></canvas><div class="mute"><span id="cTFile">${T("Trouvé sur le disque : ", "Found on the disk: ")}${esc(c.title.file)}</span>${c.titles.length > 1 ? ` <span class="nowrap"><button class="btn" id="cTPrev" title="${T("Image précédente trouvée sur le disque", "Previous picture found on the disk")}">◂</button> <span id="cTN"></span> <button class="btn" id="cTNext" title="${T("Autre image trouvée sur le disque. CoED retient votre choix.", "Another picture found on the disk. CoED remembers your pick.")}">${T("Autre image", "Other picture")} ▸</button></span>` : ""}</div>` : `<div class="notitle">${T("Pas d'écran titre.<br>Ajoutez une photo de l'écran !", "No title screen.<br>Add a photo of the screen!")}</div>`}</div>
-        <div class="toolbar" style="margin-top:6px"><button class="btn needs-user" id="cAddShot">${T("Capture…", "Screenshot…")}</button>${c.cover ? (c.on_iigs ? "" : `<button class="btn needs-user" id="cIIGS" title="${T("Copier la jaquette dans le dossier Covers : la carte la montre comme boîte du disque dans Browse Disks", "Copy the cover into the Covers folder: the card shows it as the disk's box in Browse Disks")}">${T("Jaquette sur le IIGS", "Cover on the IIGS")}</button>`) : `<button class="btn needs-user" id="cFind" title="${T("Chercher la boîte de ce jeu dans le catalogue a2cogs", "Look for this game's box in the a2cogs catalog")}">${T("Chercher la jaquette", "Find the cover")}</button>`}${c.shot ? `<button class="btn needs-user" id="cDelShot">${T("Retirer", "Remove")}</button>` : ""}</div></div>
+      <div class="titlebox">${main ? `${main === "cover" ? `<canvas class="big" id="cCover"></canvas>` : `<img id="cCover" src="/api/pic?rel=${encodeURIComponent(c.rel)}&t=${c.pic.at}" alt="">`}<div class="mute">${main === "cover" ? T("Jaquette du catalogue a2cogs", "Box cover from the a2cogs catalog") + (c.on_iigs ? " · " + T("aussi sur le IIGS", "on the IIGS too") : "") : `${esc(T(...(PICSRC[c.pic.src] || ["", ""])))} · ${esc(c.pic.label)}${picWhat(c.pic.what) ? " · " + picWhat(c.pic.what) : ""}`}${c.title ? ` <button class="btn" id="cSwap">${T("Écran titre", "Title screen")}</button>` : ""}</div>` : ""}<div id="cTBox" ${main ? 'class="hidden"' : ""}>${c.shot ? `<img id="cShot" src="/api/shot?rel=${encodeURIComponent(c.rel)}&t=${Date.now()}" alt="">` : c.title ? `<img id="cTitle" alt=""><div class="mute"><span id="cTFile">${T("Trouvé sur le disque : ", "Found on the disk: ")}${esc(c.title.file)}</span>${c.titles.length > 1 ? ` <span class="nowrap"><button class="btn" id="cTPrev" title="${T("Image précédente trouvée sur le disque", "Previous picture found on the disk")}">◂</button> <span id="cTN"></span> <button class="btn" id="cTNext" title="${T("Autre image trouvée sur le disque. CoED retient votre choix.", "Another picture found on the disk. CoED remembers your pick.")}">${T("Autre image", "Other picture")} ▸</button></span>` : ""}</div>` : `<div class="notitle">${T("Pas d'écran titre.<br>Ajoutez une photo de l'écran !", "No title screen.<br>Add a photo of the screen!")}</div>`}</div>
+        <div class="toolbar" style="margin-top:6px"><button class="btn needs-user" id="cPick" title="${T("Voir les images trouvées sur le disque, dans Total Replay, What is the 2gs? et Internet Archive, et en choisir une", "See the pictures found on the disk, in Total Replay, What is the 2gs? and the Internet Archive, and choose one")}">🖼 ${T("Choisir une image…", "Choose a picture…")}</button><button class="btn needs-user" id="cAddShot">${T("Capture…", "Screenshot…")}</button>${c.cover ? (c.on_iigs ? "" : `<button class="btn needs-user" id="cIIGS" title="${T("Copier la jaquette dans le dossier Covers : la carte la montre comme boîte du disque dans Browse Disks", "Copy the cover into the Covers folder: the card shows it as the disk's box in Browse Disks")}">${T("Jaquette sur le IIGS", "Cover on the IIGS")}</button>`) : `<button class="btn needs-user" id="cFind" title="${T("Chercher de nouveau, partout, une image pour ce disque", "Look again, everywhere, for a picture of this disk")}">${T("Chercher", "Search again")}</button>`}${c.shot ? `<button class="btn needs-user" id="cDelShot">${T("Retirer", "Remove")}</button>` : ""}</div></div>
       <div>
         <p><button class="btn" id="cFav">${c.fav ? "★ " + T("Favori", "Favorite") : "☆ " + T("Ajouter aux favoris", "Add to favorites")}</button> <button class="btn needs-user" id="cNext" title="${T("Le mettre dans « > A JOUER » sur l'Apple II", "Put it in “> A JOUER” on the Apple II")}">${c.next ? "📲 " + T("Dans > A JOUER", "In > A JOUER") : "📲 " + T("Sur l'Apple II", "On the Apple II")}</button> ${c.favs > (c.fav ? 1 : 0) ? `<span class="mute">${T("aussi favori de ", "also a favorite of ")}${c.favs - (c.fav ? 1 : 0)}</span>` : ""}</p>
         <p>${c.volume ? `<b>/${esc(c.volume)}</b> · ` : ""}${mb(x.bytes)}${c.total ? ` · ${c.total - c.free} / ${c.total} ${T("blocs utilisés", "blocks used")}` : ""}${x.boot ? " · " + T("démarre tout seul", "boots by itself") : ""}<br>${c.plays ? `<span>${T(`Lancé ${c.plays} fois par la carte, la dernière le ${dt(c.played)}`, `Started ${c.plays} time${c.plays > 1 ? "s" : ""} by the card, last on ${dt(c.played)}`)}</span><br>` : ""}${c.src ? `<span class="mute" style="word-break:break-all">${T("Venu de ", "From ")}${esc(decodeURIComponent(c.src.replace(/^https?:\/\//, "")))}</span><br>` : ""}<span class="mute">${esc(x.folder || T("(racine)", "(top level)"))} · ${dt(x.mtime)}</span></p>
@@ -1565,17 +1600,17 @@ async function diskCard(x) {
       ${vers ? `<table class="list" id="cVers"><tr><th>${T("Date","Date")}</th><th class="num">${T("Taille","Size")}</th><th></th></tr>${vers}</table>` : `<p class="mute">${T("Pas encore de version : la carte n'a pas encore écrit sur ce disque.", "No version yet: the card has not written to this disk yet.")}</p>`}
       <div class="toolbar" style="margin-top:6px"><button class="btn needs-user" id="cKeep">${T("Garder une version maintenant", "Keep a version now")}</button></div>
     </fieldset>`, (canTry(x) ? [{label: "▶ " + T("Essayer", "Try"), value: "try"}] : []).concat([{label: "Catalog", value: "cat"}, {label:T("Fermer","Close"), primary:true, value:null}]));
-  if (c.cover && !c.shot) {
-    fetch("/api/cover?rel=" + encodeURIComponent(c.rel)).then(r => r.arrayBuffer()).then(b => { const cv = $("#cCover"); if (cv) drawSHR(cv, b, b.byteLength >= 32768 ? 32256 : 32200); });
-    if ($("#cSwap")) $("#cSwap").onclick = () => { $("#cCover").classList.toggle("hidden"); $("#cTBox").classList.toggle("hidden"); $("#cSwap").textContent = $("#cCover").classList.contains("hidden") ? T("Jaquette", "Box cover") : T("Écran titre", "Title screen"); };
+  if (main) {
+    if (main === "cover") fetch("/api/cover?rel=" + encodeURIComponent(c.rel)).then(r => r.arrayBuffer()).then(b => { const cv = $("#cCover"); if (cv) drawSHR(cv, b, b.byteLength >= 32768 ? 32256 : 32200); });
+    if ($("#cSwap")) $("#cSwap").onclick = () => { $("#cCover").classList.toggle("hidden"); $("#cTBox").classList.toggle("hidden"); $("#cSwap").textContent = $("#cCover").classList.contains("hidden") ? (main === "cover" ? T("Jaquette", "Box cover") : T("Image trouvée", "Found picture")) : T("Écran titre", "Title screen"); };
   }
-  if ($("#cFind")) $("#cFind").onclick = async () => { try { await act("cover/find", {rel: c.rel}, T("Jaquette trouvée.", "Cover found.")); refresh(); } catch (e) {} };
+  if ($("#cFind")) $("#cFind").onclick = async () => { try { await act("pic/find", {rel: c.rel}, T("Image trouvée.", "Picture found.")); refresh(); } catch (e) {} };
   if ($("#cIIGS")) $("#cIIGS").onclick = async () => { await act("cover/iigs", {rel: c.rel}, T("Copiée dans Covers : la carte la montre comme boîte de ce disque.", "Copied to Covers: the card shows it as this disk's box.")); refresh(); };
   if (c.title && !c.shot) {
     let ti = Math.max(0, c.titles.findIndex(t => t.file === c.title.file));
     const show = save => {
       const t = c.titles[ti] || c.title;
-      fetch("/api/extract?rel=" + encodeURIComponent(c.rel) + "&file=" + encodeURIComponent(t.file)).then(r => r.arrayBuffer()).then(b => { const cv = $("#cTitle"); if (cv) t.kind === "shr" ? drawSHR(cv, b, 32256) : drawHGR(cv, b); });
+      $("#cTitle").src = diskPic(c.rel, t.file);
       $("#cTFile").textContent = T("Trouvé sur le disque : ", "Found on the disk: ") + t.file;
       if ($("#cTN")) $("#cTN").textContent = (ti + 1) + "/" + c.titles.length;
       if (save && can("user")) act("title", {rel: c.rel, file: t.file}).catch(() => {});
@@ -1591,6 +1626,7 @@ async function diskCard(x) {
   $("#cNext").onclick = async () => { await playNext(c.rel, x.name); refresh(); };
   bindInfo(c, refresh);
   if ($("#cSave")) $("#cSave").onclick = async () => { await act("note", {rel: c.rel, note: $("#cNote").value}); $("#cMsg").textContent = T("Enregistré.", "Saved."); LIB = null; };
+  $("#cPick").onclick = () => pickPicture(c, x.name, refresh);
   $("#cAddShot").onclick = () => {
     const f = document.createElement("input"); f.type = "file"; f.accept = "image/*";
     f.onchange = async () => { if (!f.files[0]) return; try { await putFile("/api/upload?to=shot&rel=" + encodeURIComponent(c.rel), f.files[0], () => {}); refresh(); } catch (e) { toast(e.message || e); } };
@@ -2122,11 +2158,11 @@ async function paintDaily() {
   const x = (LIB && LIB.disks.find(y => y.rel === d.rel)) || {rel: d.rel, name: d.name, kind: "disk", ext: d.rel.split(".").pop().toLowerCase()};
   x.kind = "disk";
   const inf = d.info || {}, bits = [inf.year, inf.pub, LANG === "fr" ? inf.genre : inf.genre_en].filter(Boolean);
-  box.innerHTML = `<button class="btn dhide" id="dHide" title="${T("Masquer jusqu'à demain", "Hide until tomorrow")}">✕</button><div class="dailyart">${d.cov ? `<canvas id="dCov" width="320" height="200"></canvas>` : x.flags & 4 ? `<img src="/api/shot?rel=${encodeURIComponent(d.rel)}" alt="">` : `<span class="ico">${iconFor(x)}</span>`}</div>
+  box.innerHTML = `<button class="btn dhide" id="dHide" title="${T("Masquer jusqu'à demain", "Hide until tomorrow")}">✕</button><div class="dailyart">${picUrl(x) ? `<img src="${picUrl(x)}" alt="">` : d.cov ? `<canvas id="dCov" width="320" height="200"></canvas>` : `<span class="ico">${iconFor(x)}</span>`}</div>
     <div class="dailytxt"><div class="mute">☀ ${T("Disque du jour", "Disk of the day")} · ${d.fresh ? T("jamais lancé par la carte", "never started by the card") : T("parmi les moins joués", "among the least played")}</div>
       <b class="dname">${esc(d.name)}</b>${bits.length ? `<div class="mute">${esc(bits.join(" · "))}</div>` : ""}
       <div class="toolbar"><button class="btn" id="dOther">↻ ${T("Un autre", "Another")}</button><button class="btn" id="dCard">${T("Fiche", "Card")}</button>${canTry(x) ? `<button class="btn" id="dTry">▶ ${T("Essayer", "Try")}</button>` : ""}<button class="btn needs-user" id="dNext" title="${T("Le mettre dans « > A JOUER » sur l'Apple II", "Put it in “> A JOUER” on the Apple II")}">📲 ${T("Sur l'Apple II", "On the Apple II")}</button></div></div>`;
-  if (d.cov) fetch("/api/cover?rel=" + encodeURIComponent(d.rel)).then(r => r.arrayBuffer()).then(b => { const cv = $("#dCov"); if (cv) drawSHR(cv, b, b.byteLength >= 32768 ? 32256 : 32200); });
+  if ($("#dCov")) fetch("/api/cover?rel=" + encodeURIComponent(d.rel)).then(r => r.arrayBuffer()).then(b => { const cv = $("#dCov"); if (cv) drawSHR(cv, b, b.byteLength >= 32768 ? 32256 : 32200); });
   $("#dCard").onclick = () => diskCard(x);
   if ($("#dTry")) $("#dTry").onclick = () => tryDisk(x);
   $("#dNext").onclick = () => playNext(x.rel, x.name);
