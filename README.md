@@ -115,7 +115,7 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 
 **CoED on the Apple II itself** (1.18 to 1.26): COED.SYSTEM, on a 140 KB ProDOS floppy that CoED makes for you. It browses the library, folders, favorites and game sheets, and starts a disk through the card. It runs in 40 or 80 columns on a ][+, //e, IIc or IIGS, shows French accents on a French Apple, has a demo with no card, and writes or archives **real floppies** through the card (1.26, so far checked in an emulator only) (5.23).
 
-**CoED on the IIGS itself** (1.22): a Super Hi-Res program with the mouse and the box covers in color, booting from its own disk (5.27).
+**CoED on the IIGS itself** (1.22): a Super Hi-Res program with the mouse and the box covers in color, booting from its own disk. It also writes and archives **real floppies** (1.29, so far checked in an emulator only) (5.27).
 
 **Weather, news and messages on the Apple II** (1.25): the NAS fetches them, the Apple II shows them (5.28).
 
@@ -476,6 +476,8 @@ A real Apple II program, **COED.SYSTEM**, to browse CoED from the machine, no ph
 
 **edlib, for other ED programs (1.25).** The folder [edlib/](edlib/README.md) holds the small library that finds the CoGS card and talks to it and to CoED. It works from plain 6502 or from cc65 C. It also has the shared ED look (the `]CoED` header with its block, solid lines, French accents) and a ready-made card test, `COGSTEST.SYSTEM`, that another program such as DiagED-II can reuse.
 
+**Title screens (1.28).** On a 128K Apple (an enhanced //e or a //e with an extended 80-column card, a IIc, a IIGS), a game's sheet has **See the title screen** when CoED has a picture for it (the one found by 1.27, or chosen on the disk card). The NAS turns it into a Hi-Res page, the Apple shows it in full screen, and any key brings the sheet back. The Hi-Res page is where COED.SYSTEM itself runs, so the picture goes through the auxiliary memory: the program steps aside for a moment and comes back intact. For that, the RAM disk /RAM is unplugged (it is empty after booting the COED floppy). The demo floppy carries up to three title screens, packed, so the demo shows them too. A ][+ or a 64K //e does not get the item.
+
 **Real floppies (1.26).** The menu has a **Real floppies** item (and each sheet of a 140 KB or 800 KB disk has **Write to a real floppy**). Everything goes through the CoGS card, with no PC and no serial cable.
 
 * **Write**: pick a disk of the library, then the drive. The Apple says what the floppy already in the drive holds and waits for your yes, because **everything on it is erased**. It writes track by track, reads back and compares. A blank 5.25" floppy is formatted first: press <kbd>F</kbd>. The list also shows **DOS 3.3** disks in .dsk or .do files, which the card cannot start but a real drive runs just fine.
@@ -546,7 +548,16 @@ The same CoED as COED.SYSTEM (5.23), drawn for the IIGS: menu bar, windows, butt
 
 **Mouse.** One click in a list picks a disk, a second click opens its sheet. Menus and buttons take a single click.
 
-**Keyboard.** The arrows move the selection, <kbd>Return</kbd> opens, <kbd>Esc</kbd> goes back. In a list, <kbd>←</kbd> and <kbd>→</kbd> change page. On a sheet: <kbd>S</kbd> starts, <kbd>F</kbd> favorite, <kbd>N</kbd> Play next, <kbd>P</kbd> picture. <kbd>/</kbd> searches.
+**Keyboard.** The arrows move the selection, <kbd>Return</kbd> opens, <kbd>Esc</kbd> goes back. In a list, <kbd>←</kbd> and <kbd>→</kbd> change page. On a sheet: <kbd>S</kbd> starts, <kbd>F</kbd> favorite, <kbd>N</kbd> Play next, <kbd>P</kbd> picture, <kbd>R</kbd> real floppy. <kbd>/</kbd> searches.
+
+**Real floppies (1.29).** Like COED.SYSTEM (5.23), with windows and the mouse. Home has a **Real floppies** line, and the sheet of a 140 KB or 800 KB disk has a **Real floppy** button.
+
+<p align="center"><img src="docs/screenshots/en-iigs-floppies.png" width="49%" alt="The real floppies menu"> <img src="docs/screenshots/en-iigs-writing.png" width="49%" alt="A 3.5-inch floppy being written"></p>
+
+* **Write**: pick the disk, then the drive. CoED says what the floppy in it holds and waits for your word, because **everything on it is erased**; the button chosen in advance is **Cancel**. **Write** keeps the formatting, **Format, write** redoes it (needed for a blank floppy). Every block is read back and compared: a green mark means checked. The list also has the **DOS 3.3** disks.
+* **Archive**: the floppy is only read, and lands in the library's **Disquettes** folder, under the name you give or its volume name. A red mark shows unreadable blocks, replaced by zeros; the disk's note lists them.
+* **Drives**: 5.25" and 800 KB 3.5", in slot 5, 6 or elsewhere. Hard disks, the RAM disk and the card's own disks are never offered. <kbd>Esc</kbd> or a click on **Stop** interrupts.
+* It takes the CoED IIGS disk of 1.29: the one in the library is remade by itself, a copy on a real floppy must be written again. Start with a floppy you do not care about: none of this has run with a real drive yet.
 
 **The pictures.** CoED takes the picture chosen on the disk card, else the box cover from the a2cogs catalog, else the picture found on the disk or online (5.5), else it draws a floppy. The NAS prepares each picture once and keeps it in its cache.
 
