@@ -528,6 +528,11 @@ def page_disk(p, q, user, mach, role):
         p.item(p.T("Retirer de A JOUER", "Remove from PLAY NEXT") if inn else
                p.T("Ajouter à A JOUER", "Add to PLAY NEXT"), "/a2/next?i=" + k)
         p.key("J" if p.fr else "N", "/a2/next?i=" + k)
+    if p.pic and has_picture(i):
+        if not p.demo:
+            p.item(p.T("Voir l'écran titre", "See the title screen"), "!pic/a2/pic?i=" + k)
+        elif k in DEMO_PICS:
+            p.item(p.T("Voir l'écran titre", "See the title screen"), "!pic=" + DEMO_PICS[k])
     if p.fd and realdisk.source(k):
         p.item(p.T("Ecrire sur une vraie disquette", "Write to a real floppy"), "/a2/fd/w?i=" + k)
     p.item(p.T("Retour", "Back"), "!back")
@@ -614,6 +619,23 @@ def reply(handler):
     mach = (handler.headers.get("X-CoED-M") or "gs").lower()
     wid = (handler.headers.get("X-CoED-W") or "40").strip()
     q = _q(handler)
+    if path == "/a2/pic":
+        i = _by_key(q.get("i", ""))
+        data = b""
+        if i and (who(handler)[0] or not C.ACCOUNTS.enabled):
+            try:
+                data = hgr_of(i)
+            except Exception:
+                import traceback
+                traceback.print_exc()
+        handler.send_response(200 if data else 404)
+        handler.send_header("Content-Type", "application/octet-stream")
+        handler.send_header("Content-Length", str(len(data)))
+        handler.send_header("Cache-Control", "no-store")
+        handler.end_headers()
+        if handler.command != "HEAD":
+            handler.wfile.write(data)
+        return True
     if path == "/a2/fd/blk":
         if who(handler)[0]:
             realdisk.raw(handler, path, q)
@@ -652,6 +674,7 @@ def page(path, q, lang, mach, handler, ip, wid="40", demo=False):
     p.acc = (x or "").strip() == "1"
     p.demo = demo
     p.fd = handler is not None and (handler.headers.get("X-CoED-F") or "").strip() == "1"
+    p.pic = demo or (handler is not None and (handler.headers.get("X-CoED-P") or "").strip() == "1")
     A = C.ACCOUNTS
     user, role = None, "admin"
     if demo:
@@ -749,9 +772,167 @@ def page(path, q, lang, mach, handler, ip, wid="40", demo=False):
 #   page lines, then a line "@" after each page
 # Nothing that changes anything is visited: favorites, PLAY NEXT, logout
 # "another disk of the day" and the boot itself (only its question) stay out.
+# ------------------------------------------------------------ title screens
+
+def has_picture(i):
+    """A real picture (not the drawing CoED makes up) for this disk."""
+    try:
+        return C.gs.picture(i)[0] != "art"
+    except Exception:
+        return False
+
+
+def _hgr_row(y):
+    return (y & 7) << 10 | ((y >> 3) & 7) << 7 | (y >> 6) * 40
+
+
+VIOLET, GREEN, BLUE, ORANGE = (255, 68, 253), (20, 245, 60), (20, 207, 253), (255, 106, 60)
+
+
+def _dist(c, ref):
+    return abs(c[0] - ref[0]) + abs(c[1] - ref[1]) + abs(c[2] - ref[2])
+
+
+def to_hgr(im):
+    """Any picture -> the 8192 bytes of a Hi-Res page. Brightness decides
+    the dots (Floyd-Steinberg on the 280 x 192 grid, which is what a green
+    or white monitor shows), and each group of seven dots takes the
+    palette (violet/green or blue/orange) closer to the picture's colors
+    there, for a color monitor."""
+    from PIL import Image
+    im = im.convert("RGB")
+    if not 1.2 < im.width / im.height < 1.8:
+        im.thumbnail((256, 192))
+        box = Image.new("RGB", (256, 192))
+        box.paste(im, ((256 - im.width) // 2, (192 - im.height) // 2))
+        im = box
+    im = im.resize((280, 192), Image.LANCZOS)
+    rgb = im.tobytes()
+    lum = [(r * 299 + g * 587 + b * 114) / 1000.0 for r, g, b in zip(rgb[0::3], rgb[1::3], rgb[2::3])]
+    out = bytearray(8192)
+    for y in range(192):
+        row = y * 280
+        nxt = row + 280
+        base = _hgr_row(y)
+        for bx in range(40):
+            v, p0, p1 = 0, 0, 0
+            for k in range(7):
+                x = bx * 7 + k
+                n = row + x
+                old = lum[n]
+                on = old >= 128
+                if on:
+                    v |= 1 << k
+                err = old - (255 if on else 0)
+                if x + 1 < 280:
+                    lum[n + 1] += err * 7 / 16
+                if y + 1 < 192:
+                    if x:
+                        lum[nxt + x - 1] += err * 3 / 16
+                    lum[nxt + x] += err * 5 / 16
+                    if x + 1 < 280:
+                        lum[nxt + x + 1] += err / 16
+                c = rgb[n * 3:n * 3 + 3]
+                p0 += min(_dist(c, VIOLET), _dist(c, GREEN))
+                p1 += min(_dist(c, BLUE), _dist(c, ORANGE))
+            if p1 < p0:
+                v |= 0x80
+            out[base + bx] = v
+    return bytes(out)
+
+
+def hgr_of(i):
+    """The title screen of a disk as Hi-Res bytes, kept in the cache."""
+    kind, f = C.gs.picture(i)
+    if kind == "art":
+        return b""
+    stamp = "%s|%s|%s|%d|hgr1" % (i.rel_path(), kind, f, os.path.getmtime(f if kind in ("cover", "png") else i.path))
+    path = os.path.join(os.path.dirname(STATE_PATH), "hgr-%s.bin" % hashlib.sha1(stamp.encode("utf-8")).hexdigest()[:20])
+    try:
+        with open(path, "rb") as h:
+            return h.read()
+    except OSError:
+        pass
+    if kind == "hgr":
+        data = bytes(C.pictures.read_on_disk(i.path, f)[:8192]).ljust(8192, b"\0")
+    else:
+        data = to_hgr(C.gs._source(i, kind, f))
+    tmp = "%s.%d.tmp" % (path, threading.get_ident())
+    with open(tmp, "wb") as h:
+        h.write(data)
+    os.replace(tmp, path)
+    return data
+
+
+DEMO_PICS = {}                   # disk key -> PIC1..: title screens on the demo floppy
+DEMO_PIC_MAX = 3
+
+
+def pack(data):
+    """The demo floppy's pictures: c < $80, c + 1 bytes as they are;
+    c >= $80, the next byte c - $7E times (2 to 129)."""
+    out, lit, i, n = bytearray(), bytearray(), 0, len(data)
+    while i < n:
+        j = i
+        while j < n and j - i < 129 and data[j] == data[i]:
+            j += 1
+        if j - i >= 3:
+            while lit:
+                out += bytes([len(lit[:128]) - 1]) + lit[:128]
+                lit = lit[128:]
+            out += bytes([j - i + 0x7E, data[i]])
+            i = j
+        else:
+            lit.append(data[i])
+            i += 1
+    while lit:
+        out += bytes([len(lit[:128]) - 1]) + lit[:128]
+        lit = lit[128:]
+    return bytes(out)
+
+
+def unpack(data):
+    out, i = bytearray(), 0
+    while i < len(data):
+        c = data[i]
+        if c < 0x80:
+            out += data[i + 1:i + 2 + c]
+            i += 2 + c
+        else:
+            out += bytes([data[i + 1]]) * (c - 0x7E)
+            i += 2
+    return bytes(out)
+
+
+def demo_pictures(room):
+    """Up to DEMO_PIC_MAX title screens for the demo, favorites first, in
+    `room` blocks. Sets DEMO_PICS. -> [(name, packed bytes)]."""
+    DEMO_PICS.clear()
+    out = []
+    imgs = [i for i in _images() if _fits(i, "2ee")]
+    imgs.sort(key=lambda i: (not X.META.get(i.rel_path(), {}).get("fav"), not i.bootable))
+    for i in imgs:
+        if len(out) >= DEMO_PIC_MAX:
+            break
+        if not has_picture(i):
+            continue
+        try:
+            data = pack(hgr_of(i))
+        except Exception:
+            continue
+        need = (len(data) + 511) // 512 + (1 if len(data) > 512 else 0)
+        if need > room:
+            continue
+        room -= need
+        name = "PIC%d" % (len(out) + 1)
+        DEMO_PICS[_key(i.rel_path())] = name
+        out.append((name, data))
+    return out
+
+
 DEMO_VARIANTS = (("F8", "fr", "80"), ("F4", "fr", "40/80"), ("F2", "fr", "40"),
                  ("E8", "en", "80"), ("E4", "en", "40/80"), ("E2", "en", "40"))
-DEMO_MAX = 14000                 # bytes per file: six fit beside the program
+DEMO_MAX = 12000                 # bytes per file: six fit beside the program and a few pictures
 DEMO_SKIP = ("/a2/fav", "/a2/next", "/a2/logout", "/a2/login", "/a2/say")
 
 
@@ -950,6 +1131,14 @@ def floppy(host=None):
     im.root_add(_file_raw("COED.SYSTEM", 0xFF, 0x2000, 0x21), *im.fork(program()))
     cfg = ("HOST=%s\r" % (host or host_guess())).encode("ascii")
     im.root_add(_file_raw("COED.CFG", 0x04, 0), *im.fork(cfg))
+    pics = []
+    try:
+        pics = demo_pictures(280 - im.used() - len(DEMO_VARIANTS) * (DEMO_MAX // 512 + 2))
+    except Exception:
+        import traceback
+        traceback.print_exc()
+    for name, data in pics:
+        im.root_add(_file_raw(name, 0x06, 0x2000), *im.fork(data))
     for name, lang, wid in DEMO_VARIANTS:
         try:
             im.root_add(_file_raw("DEMO" + name, 0x04, 0), *im.fork(demo_file(lang, wid)))

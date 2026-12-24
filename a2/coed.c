@@ -32,7 +32,9 @@
  * A target is a path on the NAS ("/a2/..."), the same with "=" first (it
  * takes the place of the current page: next page of a list), "!back",
  * "!quit", "!host" (ask the NAS address), "!cols" (40/80 columns) or
- * "!acc" (French character set accents on or off). Text may hold the
+ * "!acc" (French character set accents on or off), "!pic/a2/pic?i=..."
+ * (a title screen, 8192 Hi-Res bytes; "!pic=FILE" reads it from the
+ * floppy, for the demo). Text may hold the
  * Latin-1 bytes of a-grave, c-cedilla, e-acute, e-grave, u-grave.
  *
  * by Emmanuel D. - MIT licence, like the rest of CoED.
@@ -91,6 +93,7 @@ void __fastcall__ cputraw(unsigned char c);
 static void mode40(void);
 static unsigned char can80;             /* an 80-column card is there */
 static unsigned char want40;            /* COLS=40 in COED.CFG */
+static unsigned char aux128;            /* 128K: room for a picture */
 static unsigned char acc;               /* ACC=1: French character set accents */
 unsigned char timed_out;
 static unsigned char demo;              /* no card: pages from DEMOxx files */
@@ -269,6 +272,8 @@ unsigned char http(const char *method, const char *u, unsigned char flags,
     strcat(h, en ? "\nX-CoED-L: en\n" : "\nX-CoED-L: fr\n");
     strcat(h, acc ? "X-CoED-X: 1\n" : "X-CoED-X: 0\n");
     strcat(h, "X-CoED-F: 1\n");             /* knows W| and A| */
+    if (aux128)
+        strcat(h, "X-CoED-P: 1\n");         /* can show a Hi-Res picture */
     strcat(h, can80 && !want40 ? "X-CoED-W: 80\n" : (can80 ? "X-CoED-W: 40/80\n" : "X-CoED-W: 40\n"));
     if (token[0]) {
         strcat(h, "X-CoED-A2: ");
@@ -350,6 +355,117 @@ void take(unsigned char *p, unsigned int n)
     cogs_take(p, n);
     if (cogs_to)
         timed_out = desync = 1;
+}
+
+/* ------------------------------------------------------------ pictures */
+
+void __fastcall__ pic_chunk(unsigned int offset);
+void pic_show(void);
+
+/* ProDOS puts its /RAM disk in the auxiliary 64K that the picture goes
+   through: unplug it the way ProDOS 8 Technical Note #10 says (slot 3,
+   drive 2 taken out of the device list). COED.SYSTEM starts from a fresh
+   boot, so /RAM holds nothing of yours. */
+static void ram_off(void)
+{
+    unsigned char *list = (unsigned char *)0xBF32;
+    unsigned char *cnt = (unsigned char *)0xBF31;
+    unsigned char i, j;
+    if (*(unsigned int *)0xBF26 == *(unsigned int *)0xBF10)
+        return;                             /* no /RAM */
+    for (i = 0; i <= *cnt; ++i)
+        if ((list[i] & 0xF0) == 0xB0) {
+            for (j = i; j < *cnt; ++j)
+                list[j] = list[j + 1];
+            --*cnt;
+            break;
+        }
+    *(unsigned int *)0xBF26 = *(unsigned int *)0xBF10;
+}
+
+static unsigned char inbuf[128], inat, inlen;
+
+static int pic_byte(FILE *f)
+{
+    if (inat == inlen) {
+        inlen = (unsigned char)fread(inbuf, 1, sizeof inbuf, f);
+        inat = 0;
+        if (!inlen)
+            return -1;
+    }
+    return inbuf[inat++];
+}
+
+/* Show a title screen: from the NAS (t = "/a2/pic?i=...") or from a file
+   of the floppy (t = "=PIC1"). 8 KB in two pieces of page[], each sent
+   to the auxiliary memory, then pic_show(). page[] is lost: the caller
+   loads its page again. */
+static void show_pic(const char *t)
+{
+    static char u[URL_MAX];
+    unsigned int off = 0, got, n, total;
+    FILE *f;
+    if (!aux128) {
+        strcpy(msg, W(" Il faut un Apple de 128 Ko.", " This needs a 128K Apple."));
+        return;
+    }
+    row(22, W(" Un instant...", " One moment..."));
+    ram_off();
+    if (*t == '=') {
+        /* packed on the floppy: c < $80, c + 1 bytes as they are;
+           c >= $80, the next byte c - $7E times */
+        f = fopen(t + 1, "rb");
+        if (f) {
+            inat = inlen = 0;
+            got = 0;
+            while (off < 8192) {
+                int c = pic_byte(f), v;
+                if (c < 0)
+                    break;
+                n = c < 0x80 ? c + 1 : c - 0x7E;
+                v = c < 0x80 ? -1 : pic_byte(f);
+                while (n--) {
+                    page[got++] = v < 0 ? pic_byte(f) : v;
+                    if (got == 4096) {
+                        pic_chunk(off);
+                        off += 4096;
+                        got = 0;
+                    }
+                }
+            }
+            fclose(f);
+        }
+    } else if (!demo) {
+        strcpy(u, "http://");
+        strcat(u, host);
+        strcat(u, t);
+        if (http("GET", u, 0x04, 0, 0))
+            return;
+        total = rbuf[3] | ((unsigned int)rbuf[4] << 8);
+        if (rbuf[5] || rbuf[6] || total > 8192)
+            total = 8192;
+        while (off < total) {
+            got = 0;
+            while (got < 4096 && off + got < total) {
+                n = stream_head(4096 - got);
+                if (n > 4096 - got)
+                    n = 4096 - got;
+                take((unsigned char *)page + got, n);
+                got += n;
+                if (timed_out || n == 0 || rbuf[1] != 0)
+                    break;
+            }
+            if (!got || timed_out)
+                break;
+            pic_chunk(off);
+            off += got;
+        }
+    }
+    if (off < 8184) {
+        strcpy(msg, W(" Pas d'image pour ce disque.", " No picture for this disk."));
+        return;
+    }
+    pic_show();
 }
 
 /* GET url with RETAIN, then pull the body through handle 2 into page[].
@@ -1110,6 +1226,14 @@ static void run(void)
                 go(t, 0);
                 break;
             }
+            if (!strncmp(t, "!pic", 4)) {
+                show_pic(t + 4);
+                strcpy(f, msg);
+                strcpy(t, hist[nhist - 1]);
+                go(t, 0);
+                strcpy(msg, f);
+                break;
+            }
             if (!strcmp(t, "!acc")) {
                 acc = !acc;
                 cfg_save();
@@ -1179,6 +1303,7 @@ int main(void)
     iie = get_ostype() >= APPLE_IIE;
     gs = get_ostype() >= APPLE_IIGS;
     enh = get_ostype() >= APPLE_IIEENH;
+    aux128 = iie && (*(unsigned char *)0xBF98 & 0x30) == 0x30;   /* MACHID: 128K */
     allow_lowercase(iie);
     can80 = iie && videomode(VIDEOMODE_80COL) != -1;
     if (can80)
