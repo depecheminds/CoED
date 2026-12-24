@@ -8,9 +8,9 @@
 
         .export _card_find, _card_put, _card_avail, _card_rd, _card_link
         .export _card_busy, _card_resync, _card_burst, _card_slot
-        .export _boot_slot
+        .export _boot_slot, _card_send, _gs
         .import popax
-        .importzp ptr1, ptr2, tmp1
+        .importzp ptr1, ptr2, ptr3, tmp1
 
 DATA    = $C080
 STATUS  = $C081
@@ -19,6 +19,9 @@ ID      = $C085
 VERSION = $C086
 USEL    = $C08D
 UFLG    = $C08F
+
+        .rodata
+_gs:            .byte 1         ; for ../a2/drive.s: always a IIGS here
 
         .bss
 _card_slot:     .res 1          ; 1 to 7, 0 when no card
@@ -102,6 +105,32 @@ _card_put:
         lda     #1
         ldx     #0
         rts
+
+; void __fastcall__ card_send(const unsigned char *p, unsigned int n): n bytes,
+; stopping early when the card takes no more
+_card_send:
+        sta     ptr2
+        stx     ptr2+1
+        jsr     popax
+        sta     ptr3
+        stx     ptr3+1
+@loop:  lda     ptr2
+        ora     ptr2+1
+        beq     @done
+        ldy     #0
+        lda     (ptr3),y
+        jsr     _card_put
+        tax
+        beq     @done
+        inc     ptr3
+        bne     @n
+        inc     ptr3+1
+@n:     lda     ptr2
+        bne     @l
+        dec     ptr2+1
+@l:     dec     ptr2
+        jmp     @loop
+@done:  rts
 
 ; unsigned char card_avail(void): nonzero when a byte waits
 _card_avail:

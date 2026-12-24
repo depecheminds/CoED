@@ -8,14 +8,18 @@
 ; cycles after the one before it (40 for a self-sync $FF, which gives it
 ; its two extra zero bits). Every path in write_track is counted; the
 ; timing was checked cycle by cycle in an emulator.
+;
+; The IIGS program (../gs) builds this file too, with COEDGS defined.
 
         .export _blk_unit, _blk_buf, _blk_num, _blk_io
         .export _dev_blocks, _dev_command, _dev_result
         .export _disk_format, _fmt_track, _fmt_drive, _fmt_open, _fmt_close
         .export _sum_a, _sum_b, _sum_add, _mem_diff
+        .import _gs, popax
+.ifndef COEDGS
         .export _cogs_take, _cogs_give
-
-        .import _cogs_get, _cogs_put, _cogs_to, _gs, popax
+        .import _cogs_get, _cogs_put, _cogs_to
+.endif
         .importzp ptr1, ptr2, tmp1, tmp2, tmp3, tmp4, sreg
 
 MLI     = $BF00
@@ -42,8 +46,13 @@ sec1    = TIMED - 64            ; the 4-and-4 bytes of each sector number
 sec2    = TIMED - 48
 chk1    = TIMED - 32            ; and of its header checksum
 chk2    = TIMED - 16
+.ifdef COEDGS
+        .import _page           ; eight blocks to copy, one to compare
+        .assert _page + 4608 <= sec1, lderror, "the track runs into the timed code"
+.else
         .import __LOW_LAST__
         .assert __LOW_LAST__ <= sec1, lderror, "LOWBSS runs into the timed code"
+.endif
 
         .bss
 parm:           .res 1          ; the MLI parameter list: count, unit, buffer, block
@@ -105,6 +114,9 @@ _dev_command:
         php
         sei
 @go:    jsr     $C000
+.ifdef COEDGS
+        bit     $C080           ; part of the program is in the language card
+.endif
         bcs     @bad
         lda     #0
         beq     @end
@@ -144,6 +156,7 @@ _sum_add:
         bne     @loop
 @done:  rts
 
+.ifndef COEDGS
 ; void __fastcall__ cogs_take(unsigned char *p, unsigned int n): n bytes
 ; from the card into p, added to the checksum. Stops on a timeout.
 _cogs_take:
@@ -167,6 +180,8 @@ _cogs_give:
         jsr     next
         bne     @loop
 @done:  rts
+
+.endif
 
 args:   sta     ptr2            ; n in ptr2, p in ptr1, Z when n = 0
         stx     ptr2+1

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Real floppies, from the Apple II (1.24): the NAS side of a2/disk.c.
+"""Real floppies, from the Apple II (1.26) and the IIGS (1.29): the NAS side
+of a2/disk.c and gs/floppy.c.
 
 COED.SYSTEM writes a disk of the library to a real floppy, or reads a real
 floppy and sends it here, through the CoGS card. This module makes its
@@ -21,6 +22,9 @@ pages (/a2/fd/...), hands out blocks and takes them in:
 
 A card command holds 2048 bytes in all, hence two blocks at a time.
 Only a program that says it can (X-CoED-F) is shown these pages.
+
+The IIGS has the same pages in Super Hi-Res under /gs/fd/ (gs_page). Its
+blocks go through /a2/fd/blk and /a2/fd/up like the others.
 """
 import os
 import re
@@ -41,6 +45,7 @@ FOLDER = "Disquettes"
 SIZES = (280, 1600)
 HELD = 56            # 28 KB: a card keeps at most 32 KB of an answer
 DIR = None
+GREY, RED, PURPLE = 4, 9, 10              # colors of gs.py
 
 
 def init(a2_module, coed_module, extras_module, data_dir):
@@ -400,6 +405,176 @@ def page_archived(p, q, user):
                 p.item(p.T("Voir la fiche", "Open the sheet"), "/a2/disk?i=" + A._key(d["rel"]))
     p.item(p.T("Archiver une autre", "Archive another"), "=/a2/fd/")
     return _back(p)
+
+
+# ------------------------------------------------------------ the IIGS's pages
+
+def _gs_window(p, title, x=20, y=24, w=280, h=148):
+    return p.desktop("fd").window(x, y, w, h, title)
+
+
+def _gs_say(p, y, text, c=0, most=4):
+    import gs
+    for l in gs.wrap(text, 42, most):
+        p.text(32, y, l, c)
+        y += 10
+    return y
+
+
+def gs_page(p, path, q, user, role, home):
+    can = C.ROLE_RANK.get(role, 0) >= 1
+    back = p.T("Retour", "Back")
+    if not p.fd:
+        _gs_window(p, p.T("Vraies disquettes", "Real floppies"))
+        _gs_say(p, 50, p.T("Ce disque CoED IIGS est trop ancien : redémarrez depuis celui de la bibliothèque, ou "
+                           "refaites-le depuis la console web.",
+                           "This CoED IIGS disk is too old: start from the one in the library, or make a new one "
+                           "from the web console."))
+        return p.button(32, 150, 70, back, "!back", default=True, first=True)
+    if path == "/gs/fd/list":
+        return gs_list(p, q)
+    if path == "/gs/fd/w":
+        s = source(q.get("i", ""))
+        if not s:
+            _gs_window(p, p.T("Disquette", "Floppy"))
+            p.text(32, 50, p.T("Ce disque n'est plus sur le NAS.", "That disk is no longer on the NAS."))
+            return p.button(32, 150, 70, back, "!back", default=True, first=True)
+        C.lib().log("CoED: the IIGS writes %s to a floppy (%s)" % (s.rel, user or "-"))
+        return p.add("W", A._key(s.rel), s.blocks, _latin(s.name))
+    if path == "/gs/fd/wd":
+        return gs_written(p, q)
+    if path == "/gs/fd/a" and can:
+        name = _file_name(q.get("n", ""))
+        return p.add("A", start(name, user, home), _latin(name))
+    if path == "/gs/fd/ad":
+        return gs_archived(p, q, user)
+    _gs_window(p, p.T("Vraies disquettes", "Real floppies"))
+    y = _gs_say(p, 42, p.T("Écrire un disque du NAS sur une vraie disquette, ou garder une vraie disquette sur le NAS.",
+                           "Write a disk of the NAS to a real floppy, or keep a real floppy on the NAS."))
+    src = sources()
+    p.text(32, y + 4, p.T("Écrire", "Write"), PURPLE)
+    n5, n3 = (sum(1 for s in src if s.blocks == n) for n in SIZES)
+    p.row(30, y + 15, 256, p.T("Une 5,25 pouces, 140 Ko (%d disques)", "A 5.25-inch, 140 KB (%d disks)") % n5,
+          "/gs/fd/list?s=280", first=True)
+    p.row(30, y + 26, 256, p.T("Une 3,5 pouces, 800 Ko (%d disques)", "A 3.5-inch, 800 KB (%d disks)") % n3,
+          "/gs/fd/list?s=1600")
+    if can:
+        p.text(32, y + 43, p.T("Archiver, dans le dossier Disquettes", "Archive, to the Disquettes folder"), PURPLE)
+        p.ask(30, y + 54, 256, 10, 0, p.T("En lui donnant un nom", "Give it a name"), "/gs/fd/a?n=",
+              p.T("Nom de la disquette", "Name of the floppy"))
+        p.row(30, y + 65, 256, p.T("Sous le nom de son volume", "Under its volume name"), "/gs/fd/a?n=")
+    p.button(32, 152, 70, back, "!back")
+    p.foot(p.T("Flèches ou souris, Return : ouvrir", "Arrows or mouse, Return: open"))
+    return p
+
+
+def _latin(s, n=40):
+    import gs
+    return gs.latin(s, n)
+
+
+def gs_list(p, q):
+    import gs
+    size = 1600 if q.get("s") == "1600" else 280
+    rows = [s for s in sources() if s.blocks == size]
+    pages = max(1, (len(rows) + gs.PER_PAGE - 1) // gs.PER_PAGE)
+    try:
+        n = min(max(0, int(q.get("p") or 0)), pages - 1)
+    except ValueError:
+        n = 0
+    _gs_window(p, p.T("Écrire une 3,5 pouces", "Write a 3.5-inch") if size == 1600
+               else p.T("Écrire une 5,25 pouces", "Write a 5.25-inch"), 4, 16, 308, 166)
+    if not rows:
+        p.text(16, 60, p.T("Aucun disque de cette taille.", "No disk of that size."), GREY)
+        return p.button(16, 80, 70, p.T("Retour", "Back"), "!back", default=True, first=True)
+    p.box(212, 29, 1, 152, 0)
+    p.add("D", 216, 32)
+    for y, s in enumerate(rows[n * gs.PER_PAGE:(n + 1) * gs.PER_PAGE]):
+        k = A._key(s.rel)
+        # DOS 3.3 disks are not in the card's library: no picture for them
+        p.row(5, 30 + 10 * y, 207, " " + gs.latin(s.name, 24).ljust(25) + s.kind, "/gs/fd/w?i=" + k,
+              "" if s.kind else "/gs/pic?s=s&i=" + k, first=(y == 0))
+    p.box(5, 170, 207, 1, GREY)
+    p.text(82, 173, "%d / %d" % (n + 1, pages), GREY)
+    p.text(142, 173, p.T("%d disques", "%d disks") % len(rows) if len(rows) > 1 else p.T("1 disque", "1 disk"), GREY, 11)
+    base = "=/gs/fd/list?s=%d&p=" % size
+    if n > 0:
+        p.item(8, 171, 30, 10, 3, " " + gs.LEFT + " ", base + str(n - 1))
+        p.key("<", base + str(n - 1)).key("P", base + str(n - 1))
+    if n + 1 < pages:
+        p.item(42, 171, 30, 10, 3, " " + gs.RIGHT + " ", base + str(n + 1))
+        p.key(">", base + str(n + 1)).key("S" if p.fr else "N", base + str(n + 1))
+    return p.foot(p.T("Return : écrire  Flèches %s %s : pages  Esc : retour" % (gs.LEFT, gs.RIGHT),
+                      "Return: write   Arrows %s %s: pages   Esc: back" % (gs.LEFT, gs.RIGHT)))
+
+
+def gs_written(p, q):
+    e = q.get("e")
+    s = source(q.get("i", ""))
+    _gs_window(p, p.T("Disquette", "Floppy"))
+    if s:
+        p.text(32, 42, _latin(s.name), PURPLE)
+    if e == "0":
+        _gs_say(p, 62, p.T("La disquette est écrite, puis relue et comparée : tout est bon.",
+                           "The floppy is written, then read back and compared: all good."))
+        if s:
+            C.lib().log("CoED: floppy written: %s" % s.rel)
+    elif e == "2":
+        _gs_say(p, 62, p.T("L'écriture a échoué au bloc %s. Essayez une autre disquette, ou formatez-la d'abord.",
+                           "Writing failed at block %s. Try another floppy, or format it first.") % A.ascii(q.get("b", "?"), 5), RED)
+    elif e == "4":
+        _gs_say(p, 62, p.T("La disquette est protégée en écriture, rien n'a changé.",
+                           "The floppy is write protected: nothing changed."), RED)
+    elif e == "3":
+        _gs_say(p, 62, p.T("La liaison avec le NAS s'est coupée : la disquette est incomplète.",
+                           "The link to the NAS was lost: the floppy is incomplete."), RED)
+    else:
+        _gs_say(p, 62, p.T("Pas de disquette écrite.", "No floppy written."))
+    p.button(32, 150, 70, p.T("Retour", "Back"), "!back", default=True, first=True)
+    if s:
+        p.button(116, 150, 130, p.T("En écrire une autre", "Write another") if e == "0" else p.T("Recommencer", "Try again"),
+                 "=/gs/fd/w?i=" + A._key(s.rel))
+    return p
+
+
+def gs_archived(p, q, user):
+    uid = q.get("i", "")
+    _gs_window(p, p.T("Archive", "Archived"))
+    sheet = None
+    if q.get("e") != "0":
+        with LOCK:
+            u = UP.get(uid)
+            if u and u["user"] == user and not u["done"]:
+                _drop(uid)
+        p.text(32, 62, p.T("Rien n'a été gardé.", "Nothing was kept."))
+    else:
+        u = finish(uid, user)
+        if not u:
+            _gs_say(p, 62, p.T("Il manque des blocs : rien n'a été gardé. Recommencez.",
+                               "Some blocks are missing: nothing was kept. Try again."), RED)
+        else:
+            d = u["done"]
+            p.text(32, 42, _latin(os.path.basename(d["rel"])), PURPLE)
+            p.text(32, 52, "/" + _latin(os.path.dirname(d["rel"])), GREY)
+            p.text(32, 62, "%d %s, %s" % (u["total"] // 2, p.T("Ko", "KB"),
+                                          d["kind"] if d["kind"] != "?" else p.T("format inconnu", "unknown format")), GREY)
+            if u["bad"]:
+                y = _gs_say(p, 80, p.T("%d bloc(s) illisible(s), remplis de zéros. Leur liste est dans la note du disque.",
+                                       "%d unreadable block(s), filled with zeros. The disk's note lists them.") % len(u["bad"]), RED)
+            else:
+                y = _gs_say(p, 80, p.T("Tous les blocs ont été lus.", "Every block was read."))
+            if d["ext"] == ".dsk":
+                _gs_say(p, y + 6, p.T("La carte ne démarre pas DOS 3.3 : écrivez-le sur une vraie disquette, ou Essayer "
+                                      "dans la console.",
+                                      "The card does not start DOS 3.3: write it to a real floppy, or Try it in the "
+                                      "console."), GREY)
+            else:
+                sheet = "/gs/disk?i=" + A._key(d["rel"])
+    p.button(32, 150, 70, p.T("Retour", "Back"), "!back", default=True, first=True)
+    p.button(112, 150, 100, p.T("Une autre", "Another"), "=/gs/fd/")
+    if sheet:
+        p.button(222, 150, 66, p.T("Fiche", "Sheet"), sheet)
+    return p
 
 
 # ------------------------------------------------------------ the wire

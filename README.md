@@ -115,7 +115,7 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 
 **CoED on the Apple II itself** (1.18 to 1.26): COED.SYSTEM, on a 140 KB ProDOS floppy that CoED makes for you. It browses the library, folders, favorites and game sheets, and starts a disk through the card. It runs in 40 or 80 columns on a ][+, //e, IIc or IIGS, shows French accents on a French Apple, has a demo with no card, and writes or archives **real floppies** through the card (1.26, so far checked in an emulator only) (5.23).
 
-**CoED on the IIGS itself** (1.22): a Super Hi-Res program with the mouse and the box covers in color, booting from its own disk (5.27).
+**CoED on the IIGS itself** (1.22): a Super Hi-Res program with the mouse and the box covers in color, booting from its own disk. It also writes and archives **real floppies** (1.29, so far checked in an emulator only) (5.27).
 
 **Weather, news and messages on the Apple II** (1.25): the NAS fetches them, the Apple II shows them (5.28).
 
@@ -548,7 +548,16 @@ The same CoED as COED.SYSTEM (5.23), drawn for the IIGS: menu bar, windows, butt
 
 **Mouse.** One click in a list picks a disk, a second click opens its sheet. Menus and buttons take a single click.
 
-**Keyboard.** The arrows move the selection, <kbd>Return</kbd> opens, <kbd>Esc</kbd> goes back. In a list, <kbd>←</kbd> and <kbd>→</kbd> change page. On a sheet: <kbd>S</kbd> starts, <kbd>F</kbd> favorite, <kbd>N</kbd> Play next, <kbd>P</kbd> picture. <kbd>/</kbd> searches.
+**Keyboard.** The arrows move the selection, <kbd>Return</kbd> opens, <kbd>Esc</kbd> goes back. In a list, <kbd>←</kbd> and <kbd>→</kbd> change page. On a sheet: <kbd>S</kbd> starts, <kbd>F</kbd> favorite, <kbd>N</kbd> Play next, <kbd>P</kbd> picture, <kbd>R</kbd> real floppy. <kbd>/</kbd> searches.
+
+**Real floppies (1.29).** Like COED.SYSTEM (5.23), with windows and the mouse. Home has a **Real floppies** line, and the sheet of a 140 KB or 800 KB disk has a **Real floppy** button.
+
+<p align="center"><img src="docs/screenshots/en-iigs-floppies.png" width="49%" alt="The real floppies menu"> <img src="docs/screenshots/en-iigs-writing.png" width="49%" alt="A 3.5-inch floppy being written"></p>
+
+* **Write**: pick the disk, then the drive. CoED says what the floppy in it holds and waits for your word, because **everything on it is erased**; the button chosen in advance is **Cancel**. **Write** keeps the formatting, **Format, write** redoes it (needed for a blank floppy). Every block is read back and compared: a green mark means checked. The list also has the **DOS 3.3** disks.
+* **Archive**: the floppy is only read, and lands in the library's **Disquettes** folder, under the name you give or its volume name. A red mark shows unreadable blocks, replaced by zeros; the disk's note lists them.
+* **Drives**: 5.25" and 800 KB 3.5", in slot 5, 6 or elsewhere. Hard disks, the RAM disk and the card's own disks are never offered. <kbd>Esc</kbd> or a click on **Stop** interrupts.
+* It takes the CoED IIGS disk of 1.29: the one in the library is remade by itself, a copy on a real floppy must be written again. Start with a floppy you do not care about: none of this has run with a real drive yet.
 
 **The pictures.** CoED takes the picture chosen on the disk card, else the box cover from the a2cogs catalog, else the picture found on the disk or online (5.5), else it draws a floppy. The NAS prepares each picture once and keeps it in its cache.
 

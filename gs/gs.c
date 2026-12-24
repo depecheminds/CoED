@@ -30,6 +30,8 @@
  *   S|token  L|fr or en          keep the session token, the language
  *   R|target                     open target in place of this page
  *   Z|url                        boot this disk image now
+ *   W|key|blocks|name            write this disk to a real floppy (floppy.c)
+ *   A|id|name                    read a real floppy for the NAS (floppy.c)
  * A target is a path on the NAS; "=" first replaces the current page; "*"
  * first is a full-screen picture; "!back", "!quit", "!host" are done here.
  *
@@ -45,50 +47,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include <device.h>
 
-/* card.s */
-extern unsigned char card_slot;
-unsigned char card_find(void);
-unsigned char card_busy(void);
-unsigned char __fastcall__ card_put(unsigned char b);
-unsigned char card_avail(void);
-unsigned char card_rd(void);
-unsigned char __fastcall__ card_burst(unsigned char *dst, unsigned char n);
-unsigned char card_link(void);
-void card_resync(void);
-void boot_slot(void);
-
-/* gfx.s */
-extern unsigned int g_x, g_y, g_w, g_h, g_d;
-extern unsigned char g_p0, g_p1;
-extern const void *g_s;
-extern unsigned int cur_x, cur_y;
-extern unsigned char cur_shape;
-extern signed char mouse_dx, mouse_dy;
-extern unsigned char mouse_up;
-void g_on(void);
-void g_off(void);
-void g_fill(void);
-void g_text(void);
-void g_text2(void);
-void g_copy(void);
-void cur_draw(void);
-void cur_erase(void);
-unsigned char mouse_read(void);
-
-/* data.s */
-extern const unsigned char font[];
+#include "gs.h"
 
 #define PAGE_MAX 6000
 #define LINES_MAX 120
 #define ITEMS_MAX 40
 #define HIST_MAX 12
-#define URL_MAX 200
 #define CHUNK 1024
 #define CFG "COED.CFG"
-#define NONE 0xFF
 #define LF 0x0A
-#define IO(a) (*(volatile unsigned char *)(a))
 
 #define SCB 0x9D00u
 #define PAL 0x9E00u
@@ -97,7 +67,7 @@ extern const unsigned char font[];
 
 /* $0800 to $1FFF is free for a ProDOS 8 system program: the page lives there */
 #pragma bss-name(push, "LOWBSS")
-static unsigned char page[PAGE_MAX + 16];
+unsigned char page[PAGE_MAX + 16];
 #pragma bss-name(pop)
 static unsigned char *line[LINES_MAX];
 static unsigned char nlines;
@@ -113,25 +83,21 @@ static unsigned char nhist;
 static char input[60];
 static unsigned char en;
 static unsigned char timed_out;
-static unsigned int http_status;
-static char msg[53];
+unsigned int http_status;
+char msg[53];
 static char *footer;
 
-struct item {
-    unsigned int x, w;
-    unsigned char y, h, style, kind;
-    char *label, *target, *extra;
-};
-static struct item items[ITEMS_MAX];
-static unsigned char nitems;
-static unsigned char sel;
+struct item items[ITEMS_MAX];
+unsigned char nitems;
+unsigned char sel;
 
 static unsigned char pics[4];               /* the C lines still to load */
 static unsigned char npics, picn;
 static unsigned int prev_x;
 static unsigned char prev_y, prev_on, prev_due;
 
-static unsigned char mdown, mclick, mrel;   /* the button: now, pressed, released */
+static unsigned char mdown;
+unsigned char mclick, mrel;   /* the button: pressed, released */
 static unsigned char cur_shown;
 static unsigned char vbl, ticks;
 
@@ -143,14 +109,14 @@ static const unsigned int base_pal[16] = {
     0xF80, 0xE33, 0x939, 0x09D, 0xDDD, 0x94D, 0x2D5, 0x333 };
 static const unsigned char stripe[7] = { 7, 6, 8, 9, 9, 10, 11 };
 
-static const char *W(const char *fr, const char *eng)
+const char *W(const char *fr, const char *eng)
 {
     return en ? eng : fr;
 }
 
 /* ------------------------------------------------------------ drawing */
 
-static void fill(unsigned int x, unsigned int y, unsigned int w, unsigned int h, unsigned char p, unsigned char q)
+void fill(unsigned int x, unsigned int y, unsigned int w, unsigned int h, unsigned char p, unsigned char q)
 {
     g_x = x;
     g_y = y;
@@ -161,13 +127,13 @@ static void fill(unsigned int x, unsigned int y, unsigned int w, unsigned int h,
     g_fill();
 }
 
-static void solid(unsigned int x, unsigned int y, unsigned int w, unsigned int h, unsigned char c)
+void solid(unsigned int x, unsigned int y, unsigned int w, unsigned int h, unsigned char c)
 {
     c |= c << 4;
     fill(x, y, w, h, c, c);
 }
 
-static void outline(unsigned int x, unsigned int y, unsigned int w, unsigned int h, unsigned char c)
+void outline(unsigned int x, unsigned int y, unsigned int w, unsigned int h, unsigned char c)
 {
     solid(x, y, w, 1, c);
     solid(x, y + h - 1, w, 1, c);
@@ -176,7 +142,7 @@ static void outline(unsigned int x, unsigned int y, unsigned int w, unsigned int
 }
 
 /* text never runs off the right side: cut to what fits */
-static void text(unsigned int x, unsigned int y, unsigned char c, const char *s)
+void text(unsigned int x, unsigned int y, unsigned char c, const char *s)
 {
     static char b[54];
     unsigned char n = (unsigned char)((320 - x) / 6);
@@ -207,7 +173,7 @@ static void text2(unsigned int x, unsigned int y, unsigned char c, const char *s
 }
 
 /* the ]CoED mark: ED in the six stripes, then the cursor block */
-static void mark(unsigned int x, unsigned int y, unsigned char n, unsigned char ink)
+void mark(unsigned int x, unsigned int y, unsigned char n, unsigned char ink)
 {
     static const char name[6] = "]CoED";
     unsigned char i, r, b, k, run;
@@ -239,7 +205,7 @@ static void to_e1(unsigned int d, const void *s, unsigned int n)
 }
 
 /* every line back to palette 0 */
-static void plain_lines(void)
+void plain_lines(void)
 {
     static unsigned char z[200];
     to_e1(SCB, z, 200);
@@ -248,7 +214,7 @@ static void plain_lines(void)
 
 /* ------------------------------------------------------------ pointer */
 
-static void cur_show(void)
+void cur_show(void)
 {
     if (!cur_shown) {
         cur_draw();
@@ -256,7 +222,7 @@ static void cur_show(void)
     }
 }
 
-static void cur_hide(void)
+void cur_hide(void)
 {
     if (cur_shown) {
         cur_erase();
@@ -264,7 +230,7 @@ static void cur_hide(void)
     }
 }
 
-static void cur_set(unsigned char shape)
+void cur_set(unsigned char shape)
 {
     unsigned char s = cur_shown;
     if (shape != cur_shape) {
@@ -276,7 +242,7 @@ static void cur_set(unsigned char shape)
 }
 
 /* the mouse and the clock; called whenever the program waits */
-static void poll(void)
+void poll(void)
 {
     int v;
     unsigned char b = IO(0xC019) & 0x80;    /* flips twice a frame */
@@ -305,7 +271,7 @@ static void poll(void)
     }
 }
 
-static unsigned char key(void)
+unsigned char key(void)
 {
     unsigned char c = IO(0xC000);
     if (!(c & 0x80))
@@ -346,13 +312,17 @@ static unsigned char getb(void)
     return 0;
 }
 
+/* a command: its first n bytes, with more to come after them */
+static void send_part(unsigned char op, const unsigned char *p, unsigned int n, unsigned int more)
+{
+    unsigned int all = n + more;
+    if (card_put(op) && card_put((unsigned char)all) && card_put((unsigned char)(all >> 8)))
+        card_send(p, n);
+}
+
 static void send_frame(unsigned char op, const unsigned char *p, unsigned int n)
 {
-    if (!card_put(op) || !card_put((unsigned char)n) || !card_put((unsigned char)(n >> 8)))
-        return;
-    while (n--)
-        if (!card_put(*p++))
-            return;
+    send_part(op, p, n, 0);
 }
 
 /* One frame: its opcode, its length in *n, the first cap bytes in dst. */
@@ -387,10 +357,13 @@ static unsigned char wait_reply(unsigned char op, unsigned char *dst, unsigned i
     return 0;
 }
 
-/* GET http://host/target; the card keeps the body. 0, or 1 with msg set. */
-static unsigned char fetch(const char *target)
+/* An HTTP request to http://host/target. flags: 0x04, the card keeps the
+   answer (RETAIN); 0x10, it drops it (DISCARD), only http_status matters.
+   0, or 1 with msg set. */
+unsigned char http(const char *method, const char *target, unsigned char flags,
+                   const unsigned char *data, unsigned int len)
 {
-    static unsigned char req[URL_MAX + 300];
+    static unsigned char req[URL_MAX + 320];
     unsigned int n, k, hl;
     unsigned char op, ul, ev = 0;
     char *h;
@@ -398,18 +371,20 @@ static unsigned char fetch(const char *target)
     chunk_n = chunk_at = 0;
     body_end = 0;
     req[0] = 0;                             /* socket 0 */
-    req[1] = 0x04;                          /* RETAIN */
-    req[2] = 3;
-    memcpy(req + 3, "GET", 3);
-    h = (char *)req + 7;
+    req[1] = flags;
+    n = strlen(method);
+    req[2] = (unsigned char)n;
+    memcpy(req + 3, method, n);
+    n += 4;                                 /* past the length of the address */
+    h = (char *)req + n;
     strcpy(h, "http://");
     strcat(h, host);
     strcat(h, target);
     ul = (unsigned char)strlen(h);
-    req[6] = ul;
-    n = 7 + ul;
+    req[n - 1] = ul;
+    n += ul;
     h = (char *)req + n + 2;
-    strcpy(h, "X-CoED-M: gs");
+    strcpy(h, "X-CoED-M: gs\nX-CoED-F: 1");  /* F: knows W| and A| */
     strcat(h, en ? "\nX-CoED-L: en\n" : "\nX-CoED-L: fr\n");
     if (token[0]) {
         strcat(h, "X-CoED-A2: ");
@@ -420,9 +395,11 @@ static unsigned char fetch(const char *target)
     req[n++] = (unsigned char)hl;
     req[n++] = (unsigned char)(hl >> 8);
     n += hl;
-    req[n++] = 0;                           /* no body */
-    req[n++] = 0;
-    send_frame(0x20, req, n);
+    req[n++] = (unsigned char)len;
+    req[n++] = (unsigned char)(len >> 8);
+    send_part(0x20, req, n, len);
+    if (len)
+        card_send(data, len);
 
     for (;;) {
         op = recv_frame(rbuf, sizeof rbuf, &k);
@@ -444,6 +421,11 @@ static unsigned char fetch(const char *target)
     }
     http_status = rbuf[1] | ((unsigned int)rbuf[2] << 8);
     return 0;
+}
+
+static unsigned char fetch(const char *target)
+{
+    return http("GET", target, 0x04, 0, 0);
 }
 
 /* The next piece of the body into chunk[]. 0 at the end or on a fault.
@@ -506,7 +488,7 @@ static unsigned char more(void)
 }
 
 /* exactly n bytes of the body, or 0 */
-static unsigned char body(unsigned char *dst, unsigned int n)
+unsigned char body(unsigned char *dst, unsigned int n)
 {
     unsigned int k;
     while (n) {
@@ -527,12 +509,12 @@ static unsigned char body(unsigned char *dst, unsigned int n)
    port when it is a share on the local network. */
 static unsigned char host_from(unsigned char op)
 {
-    static unsigned char r[260];
+    unsigned char *r = chunk;               /* free: nothing is being read */
     unsigned int n;
     unsigned char i;
     char *s = (char *)r + 1;
     send_frame(op, 0, 0);
-    if (!wait_reply(op | 0x80, r, sizeof r - 1, &n) || n < 1)
+    if (!wait_reply(op | 0x80, r, 256, &n) || n < 1)
         return 0;
     r[1 + r[0]] = 0;
     if (strncmp(s, "http://", 7) != 0)
@@ -574,15 +556,18 @@ static void boot(const char *u)
 
 /* ------------------------------------------------------------ COED.CFG */
 
+/* ProDOS's file buffer is at $0800 (apple2-iobuf-0800.o), over page[]: these
+   two run only when the page is done with. */
+
 static void cfg_load(void)
 {
-    static char b[300];
+    char *b = (char *)chunk;
     char *l, *e;
     unsigned int n;
     FILE *f = fopen(CFG, "rb");
     if (!f)
         return;
-    n = fread(b, 1, sizeof b - 1, f);
+    n = fread(b, 1, 299, f);
     fclose(f);
     b[n] = 0;
     for (l = b; *l; l = e) {                /* lines end with CR (or LF) */
@@ -632,16 +617,16 @@ static void parse(void)
     memset(s, 0, 8);
 }
 
-static char *fp;                            /* the next field of a line */
+char *fp;                            /* the next field of a line */
 
-static char *str(void)
+char *str(void)
 {
     char *s = fp;
     fp += strlen(fp) + 1;
     return s;
 }
 
-static unsigned int num(void)
+unsigned int num(void)
 {
     unsigned int v = 0;
     while (*fp >= '0' && *fp <= '9')
@@ -652,7 +637,7 @@ static unsigned int num(void)
     return v;
 }
 
-static void draw_item(unsigned char i, unsigned char on)
+void draw_item(unsigned char i, unsigned char on)
 {
     struct item *t = &items[i];
     unsigned int tx;
@@ -681,7 +666,7 @@ static void draw_item(unsigned char i, unsigned char on)
 }
 
 /* the ring around the default button */
-static void ring(struct item *t)
+void ring(struct item *t)
 {
     solid(t->x - 1, t->y - 3, t->w + 2, t->h + 6, 0);
     solid(t->x - 3, t->y - 1, t->w + 6, t->h + 2, 0);
@@ -801,10 +786,16 @@ static void draw_page(void)
 
 /* ------------------------------------------------------------ pictures */
 
+/* is the pointer on one of the h lines from y on? */
+unsigned char cur_hits(unsigned char y, unsigned char h)
+{
+    return cur_shown && y < cur_y + 12 && y + h > cur_y;
+}
+
 /* the pointer must not be on the lines a picture is about to replace */
 static void put_row(unsigned int d, const unsigned char *s, unsigned int n, unsigned char y)
 {
-    if (cur_shown && y + 1 >= cur_y && y < cur_y + 12) {
+    if (cur_hits(y, 1)) {
         cur_hide();
         to_e1(d, s, n);
         cur_show();
@@ -1014,7 +1005,7 @@ static void push_hist(const char *t)
 static unsigned char load(const char *target)
 {
     static char t[URL_MAX];
-    unsigned char i, again;
+    unsigned char i, again, save;
     unsigned int n;
     strncpy(t, target, URL_MAX - 1);
     t[URL_MAX - 1] = 0;
@@ -1046,19 +1037,28 @@ static unsigned char load(const char *target)
                 sprintf(msg, W("R\xE9ponse inattendue (HTTP %u).", "Unexpected answer (HTTP %u)."), http_status);
             return 0;
         }
-        again = 0;
+        again = save = 0;
         for (i = 1; i < nlines; ++i) {
             char *l = (char *)line[i];
             if (l[1])
                 continue;
             switch (l[0]) {
             case 'M': strncpy(msg, l + 2, sizeof msg - 1); break;
-            case 'S': strncpy(token, l + 2, sizeof token - 1); cfg_save(); break;
-            case 'L': en = l[2] == 'e'; cfg_save(); break;
+            case 'S': strncpy(token, l + 2, sizeof token - 1); save = 1; break;
+            case 'L': en = l[2] == 'e'; save = 1; break;
             case 'Z': boot(l + 2); break;
             case 'R': strncpy(t, l + 2, URL_MAX - 1); again = 1; break;
+            case 'W':
+            case 'A':                       /* they use page[]: nothing left to read here */
+                fp = l + 2;
+                floppy(l[0] == 'W', t);
+                again = 1;
+                i = nlines - 1;
+                break;
             }
         }
+        if (save)
+            cfg_save();                     /* page[] is lost: R always follows */
         if (!again)
             return 1;
         if (nhist)
@@ -1119,7 +1119,7 @@ static void ask_host(void)
     }
 }
 
-static void select(unsigned char i)
+void select(unsigned char i)
 {
     if (i == sel)
         return;
@@ -1138,7 +1138,7 @@ static void select(unsigned char i)
 }
 
 /* the closest thing in one direction: 0 up, 1 down, 2 left, 3 right */
-static unsigned char toward(unsigned char dir)
+unsigned char toward(unsigned char dir)
 {
     unsigned char i, best = NONE;
     int dx, dy, a, b;
@@ -1175,7 +1175,7 @@ static unsigned char toward(unsigned char dir)
     return best;
 }
 
-static unsigned char under_pointer(void)
+unsigned char under_pointer(void)
 {
     unsigned char i;
     struct item *t = items;
@@ -1323,6 +1323,18 @@ static void wait_key(void)
     mclick = mrel = 0;
 }
 
+/* ProDOS starts us with no prefix, and cc65 then opens files on the last
+   drive used: once a floppy was read, that could be the floppy. Name our
+   own volume, while it is still the last one. */
+static void home_volume(void)
+{
+    static char p[65];
+    if (getcwd(p, sizeof p) && p[0])
+        return;
+    if (getdevicedir(getcurrentdevice(), p, sizeof p))
+        chdir(p);
+}
+
 int main(void)
 {
     unsigned int n;
@@ -1331,6 +1343,7 @@ int main(void)
         cgetc();
         return 0;
     }
+    home_volume();
     cfg_load();
     cur_x = 160;
     cur_y = 170;

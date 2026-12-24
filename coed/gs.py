@@ -9,7 +9,7 @@ CoED and the disk stays the same.
 
 Pages: home with the disk of the day, library with a preview of the picked
 disk, folders, favorites, "À JOUER", newest, most played, search, a disk's
-sheet, and the boot. The pictures are the box covers CoED already keeps for
+sheet, the boot, and real floppies (realdisk.py). The pictures are the box covers CoED already keeps for
 the web console, else the title screen found on the disk itself, else a
 drawing of a disk. They are cut to size here, with one palette of nine
 colors every few lines, because the 65816 has better things to do.
@@ -33,6 +33,7 @@ import a2
 import bulletin
 import compil
 import prodos
+import realdisk
 
 C = None             # the coed module
 X = None             # extras
@@ -119,6 +120,7 @@ class Page(object):
     def __init__(self, lang):
         self.fr = lang != "en"
         self.lines = ["COEDG1"]
+        self.fd = False                      # the program writes real floppies
 
     def T(self, fr, en):
         return fr if self.fr else en
@@ -306,6 +308,7 @@ def page_home(p, user):
             (p.T("Derniers arrivés", "Newest"), "/gs/list?k=new"),
             (p.T("Les plus joués", "Most played"), "/gs/list?k=top"),
             (p.T("Météo, actus, messages", "Weather, news, messages"), "/gs/infos"),
+            (p.T("Vraies disquettes", "Real floppies"), "/gs/fd/"),
             None,
             (p.T("In English", "En français"), "=/gs/lang?l=" + (p.fr and "en" or "fr")),
             (p.T("Adresse du NAS", "NAS address"), "!host")]
@@ -319,7 +322,7 @@ def page_home(p, user):
             continue
         p.row(158, y, 146, r[0], r[1], first=first)
         first = False
-        y += 11
+        y += 11 if len(rows) < 13 else 10
     p.foot(p.T("Flèches ou souris, Return : ouvrir", "Arrows or mouse, Return: open"))
     return p
 
@@ -419,7 +422,8 @@ def page_disk(p, q, user, role):
         p.text(180, y, "/" + latin(i.folder), GREY, 21)
         y += 9
     note = X.META.get(rel, {}).get("note", "")
-    lines = wrap(note, 21, max(0, (140 - y - 3) // 9)) if note else []
+    fd = p.fd and realdisk.source(k)
+    lines = wrap(note, 21, max(0, ((123 if fd else 140) - y - 3) // 9)) if note else []
     if lines:
         y += 3
         p.box(178, y - 2, 130, 9 * len(lines) + 3, PALE)
@@ -437,6 +441,9 @@ def page_disk(p, q, user, role):
     else:
         why = p.T("Disque de données : il ne démarre pas.", "Data disk: it does not start.")
     p.text(12, 144, why, GREY)
+    if fd:                                   # it fits a floppy
+        p.button(180, 125, 124, p.T("Vraie disquette", "Real floppy"), "/gs/fd/w?i=" + k)
+        p.key("V" if p.fr else "R", "/gs/fd/w?i=" + k)
     fav = _isfav(i, user)
     p.button(96, 162, 64, (STAR + " " if fav else "") + p.T("Favori", "Favorite"), "=/gs/fav?i=" + k, first=not start)
     p.key("F", "=/gs/fav?i=" + k)
@@ -750,6 +757,7 @@ def _send(handler, code, body, kind="text/plain"):
 def answer(path, q, lang, handler, ip):
     """-> a Page, bytes (a picture), or None (nothing there)."""
     p = Page(lang)
+    p.fd = (handler.headers.get("X-CoED-F") or "").strip() == "1"
     user, role = None, "admin"
     if path == "/gs/lang":
         return p.add("L", "en" if q.get("l") == "en" else "fr").add("R", "/gs/")
@@ -778,6 +786,9 @@ def answer(path, q, lang, handler, ip):
     if path == "/gs/daily":
         M.daily_next()
         return p.add("R", "/gs/")
+    if path.startswith("/gs/fd/"):
+        home = C.ACCOUNTS.users[user].get("home") or "" if user else ""
+        return realdisk.gs_page(p, path, q, user, role, home)
     if path in bulletin.GS_PATHS:
         return bulletin.gs_page(p, path, q, user, role)
     if path in ("/gs/fav", "/gs/next", "/gs/boot") and i:

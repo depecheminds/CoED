@@ -115,7 +115,7 @@ Trois morceaux s'emboîtent. Si vous ne retenez qu'une phrase : **la carte lit l
 
 **CoED sur l'Apple II lui-même** (1.18 à 1.26) : COED.SYSTEM, sur une disquette ProDOS de 140 Ko que CoED fabrique pour vous. Il parcourt la bibliothèque, les dossiers, les favoris et les fiches, et démarre un disque par la carte. Il tourne en 40 ou 80 colonnes sur ][+, //e, IIc ou IIGS, affiche les accents sur un Apple français, a une démo sans carte, et écrit ou archive de **vraies disquettes** par la carte (1.26, vérifié pour l'instant dans un émulateur seulement) (5.23).
 
-**CoED sur le IIGS lui-même** (1.22) : un programme en Super Hi-Res, à la souris, avec les jaquettes en couleurs, qui démarre depuis son propre disque (5.27).
+**CoED sur le IIGS lui-même** (1.22) : un programme en Super Hi-Res, à la souris, avec les jaquettes en couleurs, qui démarre depuis son propre disque. Il écrit et archive aussi de **vraies disquettes** (1.29, vérifié pour l'instant dans un émulateur seulement) (5.27).
 
 **Météo, actus et messages sur l'Apple II** (1.25) : le NAS va les chercher, l'Apple II les affiche (5.28).
 
@@ -548,7 +548,16 @@ Le même CoED que COED.SYSTEM (5.23), dessiné pour le IIGS : barre de menus, fe
 
 **Souris.** Un clic dans une liste choisit un disque, un second clic ouvre sa fiche. Un seul clic suffit pour les menus et les boutons.
 
-**Clavier.** Les flèches déplacent la sélection, <kbd>Return</kbd> ouvre, <kbd>Esc</kbd> revient. Dans une liste, <kbd>←</kbd> et <kbd>→</kbd> changent de page. Sur une fiche : <kbd>D</kbd> démarre, <kbd>F</kbd> favori, <kbd>J</kbd> À jouer, <kbd>I</kbd> image. <kbd>R</kbd> cherche.
+**Clavier.** Les flèches déplacent la sélection, <kbd>Return</kbd> ouvre, <kbd>Esc</kbd> revient. Dans une liste, <kbd>←</kbd> et <kbd>→</kbd> changent de page. Sur une fiche : <kbd>D</kbd> démarre, <kbd>F</kbd> favori, <kbd>J</kbd> À jouer, <kbd>I</kbd> image, <kbd>V</kbd> vraie disquette. <kbd>R</kbd> cherche.
+
+**Vraies disquettes (1.29).** Comme COED.SYSTEM (5.23), avec des fenêtres et la souris. L'accueil a une ligne **Vraies disquettes**, et la fiche d'un disque de 140 Ko ou 800 Ko a un bouton **Vraie disquette**.
+
+<p align="center"><img src="docs/screenshots/fr-iigs-floppies.png" width="49%" alt="Le menu des vraies disquettes"> <img src="docs/screenshots/fr-iigs-writing.png" width="49%" alt="Une disquette 3,5 pouces en cours d'écriture"></p>
+
+* **Écrire** : choisissez le disque, puis le lecteur. CoED dit ce que contient la disquette en place et attend votre accord, car **tout ce qu'elle contient est effacé** ; le bouton choisi d'avance est **Annuler**. **Écrire** garde le formatage, **Formater, écrire** le refait (obligatoire pour une disquette vierge). Chaque bloc est relu et comparé : une case verte veut dire vérifié. La liste a aussi les disques **DOS 3.3**.
+* **Archiver** : la disquette est seulement lue et arrive dans le dossier **Disquettes** de la bibliothèque, sous le nom que vous donnez ou celui de son volume. Une case rouge marque des blocs illisibles, remplacés par des zéros ; la note du disque en donne la liste.
+* **Lecteurs** : 5,25" et 3,5" de 800 Ko, en slot 5, 6 ou ailleurs. Les disques durs, le disque RAM et les disques de la carte ne sont jamais proposés. <kbd>Esc</kbd> ou un clic sur **Arrêter** interrompt.
+* Il faut le disque CoED IIGS de la 1.29 : celui de la bibliothèque se refait tout seul, une copie sur vraie disquette est à refaire. Commencez par une disquette sans valeur : rien de cela n'a encore tourné avec un vrai lecteur.
 
 **Les images.** CoED prend l'image choisie sur la fiche, sinon la jaquette du catalogue a2cogs, sinon l'image trouvée sur le disque ou en ligne (5.5), sinon il dessine une disquette. Le NAS prépare chaque image une fois et la garde dans son cache.
 
