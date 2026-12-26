@@ -1,9 +1,9 @@
 {
  "version": "1.29.3",
- "tag": "ab4c049f0a5dce197fe8d3e7e807716f1f36893d",
+ "tag": "cc1dd8287703fbb04fd53b504a382828469dd9f5",
  "image_rev": 1,
- "notes_fr": "« ▶ Lancer ici » (avant : Essayer) ouvre l'émulateur dans la page de CoED, « À jouer sur l'Apple II » prépare le disque pour la vraie machine.",
- "notes_en": "“▶ Run here” (was: Try) opens the emulator inside the CoED page, “Play on the Apple II” lines the disk up for the real machine.",
+ "notes_fr": "« ▶ Lancer ici » (avant : Essayer) ouvre l'émulateur dans la page, « 📸 Capturer l'écran » en fait l'image de la fiche, « À jouer sur l'Apple II » prépare le disque pour la vraie machine.",
+ "notes_en": "“▶ Run here” (was: Try) opens the emulator inside the page, “📸 Capture the screen” makes it the card's picture, “Play on the Apple II” lines the disk up for the real machine.",
  "files": {
   "VERSION": "b40709bf8afe2ff11917539e49632e2034af5033a547591f8e01d67e1ec0add8",
   "a2.py": "70188e8105ebe5513b813cf5047b00539361a155a3cbfa505197a6f57326726f",
@@ -15,7 +15,7 @@
   "bdx.py": "accb0349759c67b9c9fa16bd625c029f4ecf6989182f9792c1fadfb032335d22",
   "bulletin.py": "d8b5051a21edb0dfb436e5febbd6bf7b4377045968b6ef6c675004e06fdb576e",
   "checks.py": "b28d971426267b3587e1b59bd7d52dbee13d494aea9a69a0cd185c9e0bf61775",
-  "coed.py": "e89a23e640b41cbef708c16ee1ccb59e8a8b9beb35c9ddc7378a48872ce955fe",
+  "coed.py": "c49bcb3280267700f567678e6f3804dff0dbf767b0d31ffb52ef335a7b8f7eff",
   "compil.py": "7b62e61fe62dbc436c47f2a8a9c7d7fa65e74d107a698d64fee3de7328a0af85",
   "covers.py": "66785a8566d771a18f99f0f5035652dc4136daa37957c0980098dda4f1b245ed",
   "dupes.py": "16b2f4aa0a48da944b9ce3829b5abc0fceb54a0f5eca168ef128e084cd2f3e78",
@@ -39,9 +39,9 @@
   "watch.py": "abb702e646b5f855bbba1c4ab4bad6e5cd6464da5769c379e3fa9e9fe4044e1d",
   "wishes.py": "51d201c78a6fd28f5374ae0d78efc2ec4b5091b2a1462c5e32e929b879e34f65",
   "woz.py": "0cb8d9b3ae0738c15105758c85ba017966ca2991225ea2d511cacc8643824f61",
-  "static/app.js": "6d0163bbf94deea349322ac34ebcc46a3103055e1ecf62c9ea4b4b6d76836189",
+  "static/app.js": "ce1978cb05fd73d9654f161428d6d2aa740ba8687e5bee8ddc14aa87447634eb",
   "static/apple-touch-icon.png": "17b275554c98177d9418048423b76f5dcd58e84434853ecd0038d5ce4d952278",
-  "static/coed-emu.js": "034fd2b34e161474657e78d05a4ce00949ad9c6d6ef48f6ab813fb06cc5e4f94",
+  "static/coed-emu.js": "73689eeaa85c71e510666ff3daf8730d45f3061fbd6048afb6f08dbc9b997b24",
   "static/cogs5x7.ttf": "14174ba5c15b5bfe20cc3deb28e563d2118b23a6b8a458c3be9a49fed99ad618",
   "static/favicon.svg": "10a1e5ad8f0907e40592608fbb6b940ec0ad5f410c87c062c0191750efd3ba38",
   "static/icon-192.png": "9830f4e24d2ba309fe8b3d81460d5c2fcca452a1caaa0efcae49a2bc6b5598d3",
@@ -50,6 +50,6 @@
   "static/manifest.webmanifest": "a7763966599ee497fd32ad6dc3e32d48b6f230102c1d912bd282718478832216",
   "static/mark-signed.svg": "6b10686f011697dc18b993c41b6c87d44728b9e0ff501e9674dcfa0aee43669b",
   "static/mark.svg": "ab43295af3a7a9c5e86cd9bea7501b811cc59859ee17bae523406d31439f41a1",
-  "static/style.css": "185e354d757581dba2f43cddf9da011cf6da4672bd8cd6191df5a39284ea8d97"
+  "static/style.css": "d8b34ebdb9e81433e5e4a3d352034c95f8ac4831ad81cf7e4796f2688c714988"
  }
 }

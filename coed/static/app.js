@@ -578,9 +578,10 @@ function mainActs(x) {
   if (x.kind === "audio") return [{t: T("Écouter", "Play"), fn: () => playTrack(x)}];
   if (x.kind === "picture") return [{t: T("Voir", "View"), fn: () => viewPicture(x)}];
   const run = canTry(x) && {t: "▶ " + T("Lancer ici", "Run here"), d: T("Lancer ce disque dans un Apple //e émulé, dans le navigateur", "Run this disk on an emulated Apple //e, in the browser"), fn: () => tryDisk(x)};
-  if (x.kind === "disk") return [run, {t: T("Fiche", "Card"), d: T("Écran titre, notes, favori, versions", "Title screen, notes, favorite, versions"), fn: () => diskCard(x)}].filter(Boolean);
+  const card = {t: T("Fiche", "Card"), d: T("Écran titre, notes, favori, versions", "Title screen, notes, favorite, versions"), fn: () => diskCard(x)};
+  if (x.kind === "disk") return [run, card].filter(Boolean);
   const conv = x.code === "prodos" && {t: T("Convertir maintenant", "Convert now"), need: "user", fn: async () => { const r = await act("convert", {rel: x.rel}, T("Converti en .po.", "Converted to .po.")); LIB = null; await showLib(); selectRel(r.rel); }};
-  return [conv, run].filter(m => m && (!m.need || can(m.need)));
+  return [conv, run, run && card].filter(m => m && (!m.need || can(m.need)));
 }
 function moreActs(x) {
   const isDisk = x.kind === "disk", other = x.kind === "other";
@@ -620,30 +621,43 @@ function paintSel() {
 const canTry = x => ME.emu && /^(po|2mg|hdv|dsk|do|nib|woz)$/.test(x.ext || (x.file || "").split(".").pop().toLowerCase());
 /* The emulator opens over CoED, in the same page: a new tab is what pop-up
    blockers stop without a word. Esc stays with the Apple II. */
-function openEmu(name, src) {
+function openEmu(x, src) {
   closeEmu();
+  const name = x.name || x.file || "";
+  let shot = false;
   const back = document.activeElement;
   const w = document.createElement("div");
   w.id = "emuBox";
-  w.innerHTML = `<div class="bar2"><b>▶ ${esc(name)}</b><a class="btn" id="emuTab" target="_blank" rel="noopener">${T("Dans un onglet", "In a tab")}</a><button class="btn" id="emuX">✕ ${T("Fermer", "Close")}</button></div><iframe title="Apple //e" allow="autoplay; gamepad; fullscreen; clipboard-read; clipboard-write"></iframe>`;
+  w.innerHTML = `<div class="bar2"><b>▶ ${esc(name)}</b>${can("user") ? `<button class="btn cap" id="emuCap" disabled title="${T("Garder l'écran affiché comme image de ce disque", "Keep the screen shown as this disk's picture")}">📸 ${T("Capturer l'écran", "Capture the screen")}</button>` : ""}<a class="btn" id="emuTab" target="_blank" rel="noopener">${T("Dans un onglet", "In a tab")}</a><button class="btn" id="emuX">✕ ${T("Fermer", "Close")}</button></div><iframe title="Apple //e" allow="autoplay; gamepad; fullscreen; clipboard-read; clipboard-write"></iframe>`;
   document.body.appendChild(w);
   const f = w.querySelector("iframe");
-  f.onload = () => f.contentWindow.focus();
+  f.onload = () => {
+    f.contentWindow.focus();
+    const b = $("#emuCap");
+    if (b && f.contentWindow.coedShoot) {              // coed/static/coed-emu.js
+      b.disabled = false;
+      b.onclick = () => { f.contentWindow.coedShoot(() => { shot = true; }); f.contentWindow.focus(); };
+    }
+  };
   f.src = src;
   $("#emuTab").href = src;
   $("#emuTab").onclick = () => setTimeout(closeEmu, 0);
-  $("#emuX").onclick = () => { closeEmu(); if (back && back.isConnected) back.focus(); };
+  $("#emuX").onclick = async () => {
+    closeEmu();
+    if (back && back.isConnected) back.focus();
+    if (shot) { LIB = null; if (TAB === "lib") await showLib(); diskCard(x); }      // the card, with its new picture
+  };
 }
 function closeEmu() { const w = $("#emuBox"); if (w) w.remove(); }
 function tryDisk(x) {
   const url = location.origin + "/dl/emu/" + encPath(x.rel);
-  openEmu(x.name || x.file || "", "/emu/apple2jse.html#" + encodeURIComponent(url));
+  openEmu(x, "/emu/apple2jse.html#" + encodeURIComponent(url));
   if (!localStorage.coedEmuTip) {
     localStorage.coedEmuTip = 1;
     toast(T("Apple //e émulé : le disque est chargé dans le navigateur, rien n'est écrit sur le NAS.", "Emulated Apple //e: the disk is loaded in the browser, nothing is written to the NAS."));
   }
 }
-function openItem(x) { if (x.kind === "disk") diskCard(x); else if (x.kind === "audio") playTrack(x); else if (x.kind === "picture") viewPicture(x); }
+function openItem(x) { if (x.kind === "disk" || x.kind === "other" && canTry(x)) diskCard(x); else if (x.kind === "audio") playTrack(x); else if (x.kind === "picture") viewPicture(x); }
 const inUse = x => x.kind === "disk" && (x.read < 60 || x.write < 60);
 const folderOptions = (sel, skip) => [""].concat(LIB.folders.map(f => f.path)).filter(f => !skip || !skip(f)).map(f => `<option value="${esc(f)}" ${f === sel ? "selected" : ""}>${f ? esc(f) : T("(racine)", "(top level)")}</option>`).join("");
 
@@ -1675,26 +1689,26 @@ async function pickPicture(c, name, done) {
 async function diskCard(x) {
   const c = await api("/api/card?rel=" + encodeURIComponent(x.rel));
   const main = c.shot ? "" : c.cover ? "cover" : c.pic && c.pic.src !== "disk" ? "pic" : "";
-  const ro = !can("user");
+  const ro = !can("user"), mounts = x.kind !== "other";       // other: DOS 3.3, .woz... run in the emulator only
   const vers = c.versions.map(v => `<tr><td>${esc(v.when.replace(/(\d+)\.(\d+)\.(\d+)$/, "$1:$2"))}</td><td class="num">${mb(v.bytes)}</td><td class="nowrap"><button class="btn" data-vd="${esc(v.id)}">${T("Télécharger","Download")}</button> <button class="btn needs-admin" data-vr="${esc(v.id)}">${T("Restaurer","Restore")}</button></td></tr>`).join("");
   const p = dialog("◘ " + x.name, `<div class="cardgrid">
-      <div class="titlebox">${main ? `${main === "cover" ? `<canvas class="big" id="cCover"></canvas>` : `<img id="cCover" src="/api/pic?rel=${encodeURIComponent(c.rel)}&t=${c.pic.at}" alt="">`}<div class="mute">${main === "cover" ? T("Jaquette du catalogue a2cogs", "Box cover from the a2cogs catalog") + (c.on_iigs ? " · " + T("aussi sur le IIGS", "on the IIGS too") : "") : `${esc(T(...(PICSRC[c.pic.src] || ["", ""])))} · ${esc(c.pic.label)}${picWhat(c.pic.what) ? " · " + picWhat(c.pic.what) : ""}`}${c.title ? ` <button class="btn" id="cSwap">${T("Écran titre", "Title screen")}</button>` : ""}</div>` : ""}<div id="cTBox" ${main ? 'class="hidden"' : ""}>${c.shot ? `<img id="cShot" src="/api/shot?rel=${encodeURIComponent(c.rel)}&t=${Date.now()}" alt="">` : c.title ? `<img id="cTitle" alt=""><div class="mute"><span id="cTFile">${T("Trouvé sur le disque : ", "Found on the disk: ")}${esc(c.title.file)}</span>${c.titles.length > 1 ? ` <span class="nowrap"><button class="btn" id="cTPrev" title="${T("Image précédente trouvée sur le disque", "Previous picture found on the disk")}">◂</button> <span id="cTN"></span> <button class="btn" id="cTNext" title="${T("Autre image trouvée sur le disque. CoED retient votre choix.", "Another picture found on the disk. CoED remembers your pick.")}">${T("Autre image", "Other picture")} ▸</button></span>` : ""}</div>` : `<div class="notitle">${T("Pas d'écran titre.<br>Ajoutez une photo de l'écran !", "No title screen.<br>Add a photo of the screen!")}</div>`}</div>
-        <div class="toolbar" style="margin-top:6px"><button class="btn needs-user" id="cPick" title="${T("Voir les images trouvées sur le disque, dans Total Replay, What is the 2gs? et Internet Archive, et en choisir une", "See the pictures found on the disk, in Total Replay, What is the 2gs? and the Internet Archive, and choose one")}">🖼 ${T("Choisir une image…", "Choose a picture…")}</button><button class="btn needs-user" id="cAddShot">${T("Capture…", "Screenshot…")}</button>${c.cover ? (c.on_iigs ? "" : `<button class="btn needs-user" id="cIIGS" title="${T("Copier la jaquette dans le dossier Covers : la carte la montre comme boîte du disque dans Browse Disks", "Copy the cover into the Covers folder: the card shows it as the disk's box in Browse Disks")}">${T("Jaquette sur le IIGS", "Cover on the IIGS")}</button>`) : `<button class="btn needs-user" id="cFind" title="${T("Chercher de nouveau, partout, une image pour ce disque", "Look again, everywhere, for a picture of this disk")}">${T("Chercher", "Search again")}</button>`}${c.shot ? `<button class="btn needs-user" id="cDelShot">${T("Retirer", "Remove")}</button>` : ""}</div></div>
+      <div class="titlebox">${main ? `${main === "cover" ? `<canvas class="big" id="cCover"></canvas>` : `<img id="cCover" src="/api/pic?rel=${encodeURIComponent(c.rel)}&t=${c.pic.at}" alt="">`}<div class="mute">${main === "cover" ? T("Jaquette du catalogue a2cogs", "Box cover from the a2cogs catalog") + (c.on_iigs ? " · " + T("aussi sur le IIGS", "on the IIGS too") : "") : `${esc(T(...(PICSRC[c.pic.src] || ["", ""])))} · ${esc(c.pic.label)}${picWhat(c.pic.what) ? " · " + picWhat(c.pic.what) : ""}`}${c.title ? ` <button class="btn" id="cSwap">${T("Écran titre", "Title screen")}</button>` : ""}</div>` : ""}<div id="cTBox" ${main ? 'class="hidden"' : ""}>${c.shot ? `<img id="cShot" src="/api/shot?rel=${encodeURIComponent(c.rel)}&t=${Date.now()}" alt="">` : c.title ? `<img id="cTitle" alt=""><div class="mute"><span id="cTFile">${T("Trouvé sur le disque : ", "Found on the disk: ")}${esc(c.title.file)}</span>${c.titles.length > 1 ? ` <span class="nowrap"><button class="btn" id="cTPrev" title="${T("Image précédente trouvée sur le disque", "Previous picture found on the disk")}">◂</button> <span id="cTN"></span> <button class="btn" id="cTNext" title="${T("Autre image trouvée sur le disque. CoED retient votre choix.", "Another picture found on the disk. CoED remembers your pick.")}">${T("Autre image", "Other picture")} ▸</button></span>` : ""}</div>` : `<div class="notitle">${canTry(x) && can("user") ? T("Pas d'écran titre.<br>▶ Lancer ici, puis 📸 Capturer l'écran.", "No title screen.<br>▶ Run here, then 📸 Capture the screen.") : T("Pas d'écran titre.<br>Ajoutez une photo de l'écran !", "No title screen.<br>Add a photo of the screen!")}</div>`}</div>
+        <div class="toolbar" style="margin-top:6px"><button class="btn needs-user" id="cPick" title="${T("Voir les images trouvées sur le disque, dans Total Replay, What is the 2gs? et Internet Archive, et en choisir une", "See the pictures found on the disk, in Total Replay, What is the 2gs? and the Internet Archive, and choose one")}">🖼 ${T("Choisir une image…", "Choose a picture…")}</button><button class="btn needs-user" id="cAddShot">${T("Ajouter une photo…", "Add a photo…")}</button>${c.cover ? (c.on_iigs ? "" : `<button class="btn needs-user" id="cIIGS" title="${T("Copier la jaquette dans le dossier Covers : la carte la montre comme boîte du disque dans Browse Disks", "Copy the cover into the Covers folder: the card shows it as the disk's box in Browse Disks")}">${T("Jaquette sur le IIGS", "Cover on the IIGS")}</button>`) : `<button class="btn needs-user" id="cFind" title="${T("Chercher de nouveau, partout, une image pour ce disque", "Look again, everywhere, for a picture of this disk")}">${T("Chercher", "Search again")}</button>`}${c.shot ? `<button class="btn needs-user" id="cDelShot">${T("Retirer", "Remove")}</button>` : ""}</div></div>
       <div>
         ${canTry(x) ? `<p><button class="btn runhere" id="cTry" title="${T("Lancer ce disque dans un Apple //e émulé, dans le navigateur", "Run this disk on an emulated Apple //e, in the browser")}">▶ ${T("Lancer ici (émulateur)", "Run here (emulator)")}</button></p>` : ""}
-        <p><button class="btn" id="cFav">${c.fav ? "★ " + T("Favori", "Favorite") : "☆ " + T("Ajouter aux favoris", "Add to favorites")}</button> <button class="btn needs-user" id="cNext" title="${T("Rien ne s'ouvre ici : le disque va dans « > A JOUER », la liste que la carte montre sur le vrai Apple II", "Nothing opens here: the disk goes in “> A JOUER”, the list the card shows on the real Apple II")}">${c.next ? "📲 " + T("✓ Dans la liste de l'Apple II", "✓ In the Apple II's list") : "📲 " + T("À jouer sur l'Apple II", "Play on the Apple II")}</button> ${c.favs > (c.fav ? 1 : 0) ? `<span class="mute">${T("aussi favori de ", "also a favorite of ")}${c.favs - (c.fav ? 1 : 0)}</span>` : ""}</p>
-        <p>${c.volume ? `<b>/${esc(c.volume)}</b> · ` : ""}${mb(x.bytes)}${c.total ? ` · ${c.total - c.free} / ${c.total} ${T("blocs utilisés", "blocks used")}` : ""}${x.boot ? " · " + T("démarre tout seul", "boots by itself") : ""}<br>${c.plays ? `<span>${T(`Lancé ${c.plays} fois par la carte, la dernière le ${dt(c.played)}`, `Started ${c.plays} time${c.plays > 1 ? "s" : ""} by the card, last on ${dt(c.played)}`)}</span><br>` : ""}${c.src ? `<span class="mute" style="word-break:break-all">${T("Venu de ", "From ")}${esc(decodeURIComponent(c.src.replace(/^https?:\/\//, "")))}</span><br>` : ""}<span class="mute">${esc(x.folder || T("(racine)", "(top level)"))} · ${dt(x.mtime)}</span></p>
+        <p><button class="btn" id="cFav">${c.fav ? "★ " + T("Favori", "Favorite") : "☆ " + T("Ajouter aux favoris", "Add to favorites")}</button> <button class="btn needs-user${mounts ? "" : " hidden"}" id="cNext" title="${T("Rien ne s'ouvre ici : le disque va dans « > A JOUER », la liste que la carte montre sur le vrai Apple II", "Nothing opens here: the disk goes in “> A JOUER”, the list the card shows on the real Apple II")}">${c.next ? "📲 " + T("✓ Dans la liste de l'Apple II", "✓ In the Apple II's list") : "📲 " + T("À jouer sur l'Apple II", "Play on the Apple II")}</button> ${c.favs > (c.fav ? 1 : 0) ? `<span class="mute">${T("aussi favori de ", "also a favorite of ")}${c.favs - (c.fav ? 1 : 0)}</span>` : ""}</p>
+        <p>${c.volume ? `<b>/${esc(c.volume)}</b> · ` : ""}${mb(x.bytes)}${c.total ? ` · ${c.total - c.free} / ${c.total} ${T("blocs utilisés", "blocks used")}` : ""}${x.boot ? " · " + T("démarre tout seul", "boots by itself") : ""}<br>${c.plays ? `<span>${T(`Lancé ${c.plays} fois par la carte, la dernière le ${dt(c.played)}`, `Started ${c.plays} time${c.plays > 1 ? "s" : ""} by the card, last on ${dt(c.played)}`)}</span><br>` : ""}${c.src ? `<span class="mute" style="word-break:break-all">${T("Venu de ", "From ")}${esc(decodeURIComponent(c.src.replace(/^https?:\/\//, "")))}</span><br>` : ""}<span class="mute">${esc(x.folder || T("(racine)", "(top level)"))}${x.mtime ? " · " + dt(x.mtime) : ""}</span></p>
         <label for="cNote"><b>${T("Notes", "Notes")}</b> <span class="mute">${c.note_by ? T("(par ", "(by ") + esc(c.note_by) + ")" : ""}</span></label>
         <textarea id="cNote" rows="5" ${ro ? "readonly" : ""} placeholder="${T("Mot de passe du jeu, touches, où on en est…", "Game password, keys, where you got to…")}">${esc(c.note)}</textarea>
         ${ro ? "" : `<div class="toolbar"><button class="btn" id="cSave">${T("Enregistrer les notes", "Save notes")}</button><span id="cMsg" class="mute"></span></div>`}
       </div></div>
     ${infoHtml(c)}
-    <fieldset><legend>${T("Versions", "Versions")}</legend>
+    <fieldset class="${mounts ? "" : "hidden"}"><legend>${T("Versions", "Versions")}</legend>
       ${tip(`Avant la <b>première écriture de la journée</b> par la carte sur ce disque (une sauvegarde, un score), CoED garde une copie du disque tel qu'il était. Les ${c.keep} dernières restent. <b>Restaurer</b> remet le disque dans cet état (l'état actuel est gardé avant, au cas où). Éjectez d'abord le disque sur l'Apple II.`,
              `Before the card's <b>first write of the day</b> to this disk (a save, a high score), CoED keeps a copy of the disk as it was. The last ${c.keep} stay. <b>Restore</b> puts the disk back in that state (the current state is kept first, just in case). Eject the disk on the Apple II first.`)}
       ${vers ? `<table class="list" id="cVers"><tr><th>${T("Date","Date")}</th><th class="num">${T("Taille","Size")}</th><th></th></tr>${vers}</table>` : `<p class="mute">${T("Pas encore de version : la carte n'a pas encore écrit sur ce disque.", "No version yet: the card has not written to this disk yet.")}</p>`}
       <div class="toolbar" style="margin-top:6px"><button class="btn needs-user" id="cKeep">${T("Garder une version maintenant", "Keep a version now")}</button></div>
-    </fieldset>`, [{label: "Catalog", value: "cat"}, {label:T("Fermer","Close"), primary:true, value:null}]);
+    </fieldset>`, (mounts ? [{label: "Catalog", value: "cat"}] : []).concat([{label:T("Fermer","Close"), primary:true, value:null}]));
   if ($("#cTry")) $("#cTry").onclick = () => closeDialog("try");
   if (main) {
     if (main === "cover") fetch("/api/cover?rel=" + encodeURIComponent(c.rel)).then(r => r.arrayBuffer()).then(b => { const cv = $("#cCover"); if (cv) drawSHR(cv, b, b.byteLength >= 32768 ? 32256 : 32200); });

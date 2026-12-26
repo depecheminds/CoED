@@ -388,7 +388,7 @@ Each disk card gains a **Game sheet**. CoED fills in the **year**, **publisher**
 
 <p align="center"><img src="docs/screenshots/emu-capture.png" width="70%" alt="The capture button over the emulator"></p>
 
-In **▶ Run here**, a round **📸** button sits in the bottom right corner. One press keeps the emulator's screen as a PNG in the disk card (**Emulator captures**, the last 12). Under each one, **Photo** makes it the card's picture (the one the mosaic and party mode show), **✕** deletes it. The emulator files are not changed: CoED adds the button when it serves the page. A user account is needed (guests can look, not capture).
+In **▶ Run here**, the **📸 Capture the screen** button sits in the bar at the top (bottom right when the emulator is in its own tab). One press keeps the emulator's screen as a PNG in the disk card (**Emulator captures**, the last 12) and, when the card has no picture of its own yet, makes it the card's picture. If it has one, CoED asks before replacing it (1.29.3). Floppies the CoGS card cannot mount (DOS 3.3, .woz...) have a card too, for their picture and notes. Under each one, **Photo** makes it the card's picture (the one the mosaic and party mode show), **✕** deletes it. The emulator files are not changed: CoED adds the button when it serves the page. A user account is needed (guests can look, not capture).
 
 ### 5.15 Play next, from the iPhone (1.11)
 

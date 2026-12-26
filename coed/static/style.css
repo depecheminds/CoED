@@ -728,7 +728,11 @@ ul.iiisteps li { margin:0 0 6px; }
 #emuBox .bar2 .btn::before, #emuBox .bar2 .btn::after { content:none !important; }
 #emuBox iframe { flex:1; width:100%; border:0; }
 
-/* the card's run button: the one to see first */
+#emuBox .bar2 .btn.cap { background:#fff; color:#000; font-weight:bold; }
+#emuBox .bar2 .btn.cap:hover { background:#ddd; }
+@media (max-width:640px) { #emuBox .bar2 { flex-wrap:wrap; } #emuBox .bar2 b { flex-basis:100%; } }
+
+/* the run button, on the card and in the selection bar: the one to see first */
 button.btn.runhere { font-weight:bold; }
 body.t8 #selbar button.btn.runhere { background:var(--fg); color:#000; text-shadow:none; }
 body.tgs #selbar button.btn.runhere { background:#000; color:#fff; }
