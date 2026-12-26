@@ -729,6 +729,56 @@ ul.iiisteps li { margin:0 0 6px; }
 #emuBox iframe { flex:1; width:100%; border:0; }
 
 /* the card's run button: the one to see first */
-#dlg button.btn.runhere { font-weight:bold; }
-body.tpro #dlg button.btn.runhere { background:var(--p-accent); border-color:var(--p-accent); color:var(--p-on); }
-body.tpro #dlg button.btn.runhere:hover { background:var(--p-accent-h); }
+button.btn.runhere { font-weight:bold; }
+body.t8 #selbar button.btn.runhere { background:var(--fg); color:#000; text-shadow:none; }
+body.tgs #selbar button.btn.runhere { background:#000; color:#fff; }
+body.tpro #dlg button.btn.runhere, body.tpro #selbar button.btn.runhere { background:var(--p-accent); border-color:var(--p-accent); color:var(--p-on); }
+body.tpro #dlg button.btn.runhere:hover, body.tpro #selbar button.btn.runhere:hover { background:var(--p-accent-h); }
+
+/* 1.30: the library's bar, short: Add, search, view, Play next, Tools */
+.seg { display:inline-flex; }
+body.tgs .seg .btn { min-width:0; }
+body.tgs .seg .btn:first-child, body.tpro .seg .btn:first-child { border-top-right-radius:0; border-bottom-right-radius:0; }
+body.tgs .seg .btn + .btn { border-top-left-radius:0; border-bottom-left-radius:0; margin-left:-2px; }
+body.tpro .seg .btn + .btn { border-top-left-radius:0; border-bottom-left-radius:0; margin-left:-1px; }
+body.tpro .seg .btn.on { position:relative; }
+#selbar { min-height:34px; }
+#selbar .selname { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+
+/* its menus: under a button, at the mouse, or a sheet at the bottom of a phone */
+#menuBack { position:fixed; inset:0; z-index:40; }
+#menu { position:absolute; min-width:230px; max-width:min(380px, calc(100vw - 16px)); max-height:calc(100vh - 16px); overflow:auto; box-sizing:border-box; padding:5px; outline:none; }
+#menu .mt { padding:4px 10px 6px; font-weight:bold; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#menu .mh { padding:7px 10px 2px; font-size:.85em; opacity:.75; }
+#menu .mh:not(:first-child) { margin-top:5px; border-top:1px solid currentColor; }
+#menu .mi { display:block; width:100%; text-align:left; border:0; background:none; color:inherit; font:inherit; padding:4px 10px; cursor:pointer; outline:none; }
+#menu .mi span, #menu .mi small { display:block; }
+#menu .mi small { font-size:.85em; opacity:.75; }
+body.t8 #menu { background:#000; color:var(--fg); border:2px solid var(--fg); text-shadow:var(--glow); }
+body.t8 #menu .mi span { text-transform:uppercase; }
+body.t8 #menu .mi:focus { background:var(--fg); color:#000; text-shadow:none; }
+body.tgs #menu { background:#fff; color:#000; border:2px solid #000; box-shadow:4px 4px 0 rgba(0,0,0,.85); }
+body.tgs #menu .mi:focus { background:#000; color:#fff; }
+body.tpro #menu { background:var(--p-surface); color:var(--p-text); border:1px solid var(--p-border); border-radius:10px; box-shadow:var(--p-pop); }
+body.tpro #menu .mt { font-weight:600; }
+body.tpro #menu .mh { color:var(--p-muted); opacity:1; font-weight:600; font-size:12.5px; }
+body.tpro #menu .mh:not(:first-child) { border-top-color:var(--p-border); }
+body.tpro #menu .mi { border-radius:6px; padding:4px 10px; }
+body.tpro #menu .mi small { color:var(--p-muted); opacity:1; font-size:12.5px; }
+body.tpro #menu .mi:focus { background:var(--p-hover); outline:none; }
+body.tpro #menu .mi.danger span { color:var(--p-bad); }
+@media (pointer:coarse) { #menu .mi { padding-top:9px !important; padding-bottom:9px !important; } }
+@media (max-width:1180px) {
+  .libbar .spacer { display:none; }
+  .libbar #q { flex:1 1 100px; min-width:0; }
+  .libbar #kind { max-width:130px; }
+  body.tgs .libbar .btn { min-width:0; padding-left:7px; padding-right:7px; }
+}
+@media (max-width:640px) {
+  .libbar #kind { max-width:none; }
+  .libbar #bAdd { order:1; } .libbar #bNext { order:2; } .libbar #bTools { order:3; margin-left:auto; }
+  .libbar #q { order:4; flex:1 1 100%; } .libbar #kind { order:5; flex:1 1 90px; min-width:0; } .libbar .seg { order:6; }
+  #menuBack { background:rgba(0,0,0,.35); }
+  #menu { left:0; right:0; bottom:0; width:100%; max-width:none; max-height:82vh; padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
+  body.tpro #menu { border-radius:16px 16px 0 0; }
+}
