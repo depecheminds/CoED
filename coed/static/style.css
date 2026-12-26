@@ -718,3 +718,12 @@ ul.iiisteps li { margin:0 0 6px; }
 .looks .sw.siii i:first-child { background:#4a3b2c; color:#efe6d2; font-weight:700; border-bottom:2px solid #8a7a62; }
 .looks .sw.siii i + i { background:#f8f4ea; margin:8px 10px 0; border:1px solid #d7cdb7; border-radius:4px; }
 .looks .sw.siii b { color:#2c7a37; }
+
+/* ▶ Try: the emulator over the page */
+#emuBox { position:fixed; inset:0; z-index:900; display:flex; flex-direction:column; background:#c4c1a0; }
+#emuBox .bar2 { display:flex; align-items:center; gap:10px; padding:6px 10px; background:#222; color:#fff; font:14px system-ui, sans-serif; }
+#emuBox .bar2 b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#emuBox .bar2 .btn, #emuBox .bar2 .btn:hover { background:#444; color:#fff; border:1px solid #888; border-radius:6px; padding:4px 12px; min-width:0; font:inherit; text-decoration:none; text-transform:none; text-shadow:none; cursor:pointer; white-space:nowrap; }
+#emuBox .bar2 .btn:hover { background:#666; }
+#emuBox .bar2 .btn::before, #emuBox .bar2 .btn::after { content:none !important; }
+#emuBox iframe { flex:1; width:100%; border:0; }

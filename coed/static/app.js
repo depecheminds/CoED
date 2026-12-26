@@ -541,9 +541,26 @@ function paintSel() {
 /* ▶ Try: apple2js (Apple //e emulator, MIT) built into the Docker image.
    The disk is loaded into the browser's memory: nothing is written back. */
 const canTry = x => ME.emu && /^(po|2mg|hdv|dsk|do|nib|woz)$/.test(x.ext || (x.file || "").split(".").pop().toLowerCase());
+/* The emulator opens over CoED, in the same page: a new tab is what pop-up
+   blockers stop without a word. Esc stays with the Apple II. */
+function openEmu(name, src) {
+  closeEmu();
+  const back = document.activeElement;
+  const w = document.createElement("div");
+  w.id = "emuBox";
+  w.innerHTML = `<div class="bar2"><b>▶ ${esc(name)}</b><a class="btn" id="emuTab" target="_blank" rel="noopener">${T("Dans un onglet", "In a tab")}</a><button class="btn" id="emuX">✕ ${T("Fermer", "Close")}</button></div><iframe title="Apple //e" allow="autoplay; gamepad; fullscreen; clipboard-read; clipboard-write"></iframe>`;
+  document.body.appendChild(w);
+  const f = w.querySelector("iframe");
+  f.onload = () => f.contentWindow.focus();
+  f.src = src;
+  $("#emuTab").href = src;
+  $("#emuTab").onclick = () => setTimeout(closeEmu, 0);
+  $("#emuX").onclick = () => { closeEmu(); if (back && back.isConnected) back.focus(); };
+}
+function closeEmu() { const w = $("#emuBox"); if (w) w.remove(); }
 function tryDisk(x) {
   const url = location.origin + "/dl/emu/" + encPath(x.rel);
-  window.open("/emu/apple2jse.html#" + encodeURIComponent(url), "_blank");
+  openEmu(x.name || x.file || "", "/emu/apple2jse.html#" + encodeURIComponent(url));
   if (!localStorage.coedEmuTip) {
     localStorage.coedEmuTip = 1;
     toast(T("Apple //e émulé : le disque est chargé dans le navigateur, rien n'est écrit sur le NAS.", "Emulated Apple //e: the disk is loaded in the browser, nothing is written to the NAS."));
