@@ -13,6 +13,8 @@ them from, and what the Docker image must have: image_rev (COED_IMAGE_REV
 in the Dockerfile, raised whenever the Dockerfile changes in a way the
 running code depends on) and acim_ref (the pinned ACIM commit). A console
 whose image is older says "rebuild" instead of offering the update.
+--any-acim leaves acim_ref out: this version was tested with the older
+pinned ACIM too, so images built before the pin moved can still install it.
 """
 import argparse
 import hashlib
@@ -27,6 +29,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--fr", default="")
 ap.add_argument("--en", default="")
 ap.add_argument("--ref", default="", help="commit (or tag) the files are fetched from")
+ap.add_argument("--any-acim", action="store_true", help="do not tie this version to the pinned ACIM")
 a = ap.parse_args()
 
 docker = open(os.path.join(ROOT, "Dockerfile")).read()
@@ -45,7 +48,8 @@ for root, dirs, names in os.walk(SRC):
         with open(p, "rb") as f:
             files[rel] = hashlib.sha256(f.read()).hexdigest()
 
-man = {"version": version, "tag": a.ref or ("v" + version), "image_rev": image_rev, "acim_ref": acim_ref,
+man = {"version": version, "tag": a.ref or ("v" + version), "image_rev": image_rev,
+       **({} if a.any_acim else {"acim_ref": acim_ref}),
        "notes_fr": a.fr, "notes_en": a.en, "files": files}
 with open(os.path.join(SRC, "MANIFEST.json"), "w") as f:
     json.dump(man, f, indent=1, ensure_ascii=False)

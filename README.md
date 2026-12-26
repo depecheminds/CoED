@@ -113,7 +113,7 @@ Three pieces fit together. If you only remember one sentence: **the card plays d
 
 **Apple /// too** (1.21): the same CoGS card boots SOS on an Apple ///. CoED makes the `iii` folder and the WORK disk the card looks for, spots SOS disks, adds an Apple /// catalog (Washington Apple Pi library) and an Apple /// look (5.26).
 
-**CoED on the Apple II itself** (1.18 to 1.26): COED.SYSTEM, on a 140 KB ProDOS floppy that CoED makes for you. It browses the library, folders, favorites and game sheets, and starts a disk through the card. It runs in 40 or 80 columns on a ][+, //e, IIc or IIGS, shows French accents on a French Apple, has a demo with no card, and writes or archives **real floppies** through the card (1.26, so far checked in an emulator only) (5.23).
+**CoED on the Apple II itself** (1.18 to 1.28): COED.SYSTEM, on a 140 KB ProDOS floppy that CoED makes for you. It browses the library, folders, favorites and game sheets, and starts a disk through the card. It runs in 40 or 80 columns on a ][+, //e, IIc or IIGS, shows French accents on a French Apple, has a demo with no card, and writes or archives **real floppies** through the card (1.26, so far checked in an emulator only) (5.23).
 
 **CoED on the IIGS itself** (1.22): a Super Hi-Res program with the mouse and the box covers in color, booting from its own disk. It also writes and archives **real floppies** (1.29, so far checked in an emulator only) (5.27).
 
@@ -723,7 +723,7 @@ What still needs the manual method below: a version whose manifest asks for a ne
 * if ACIM changes in a way CoED does not know yet, nothing breaks behind your back;
 * if a downloaded file is not exactly the expected one (cut download, tampered copy), the build stops with `sha256sum: WARNING` instead of running it.
 
-Pinned today: ACIM 0.5, commit `ebe9602`.
+Pinned today: ACIM 0.7, commit `d2a3a96` (CoED 1.29.1). CoED also runs with ACIM 0.5, the one in images built before: "Update now" keeps working there, and only a rebuild brings ACIM 0.7. What 0.7 adds (a disk made from a folder of pictures, a folder tree that is remembered) is in ACIM's own text screen, which CoED does not show; what the card reads does not change.
 
 **Being told when there is something new.** Once a day CoED asks GitHub whether a newer ACIM or a newer CoED exists, and a2cogs.com whether newer card firmware or catalog titles exist (section 5.4). Admins then see a discreet **★** note in the status bar (click it to come here). Nothing is downloaded or installed by itself. Turn it off with `COED_UPDATE_CHECK=0`.
 
@@ -740,8 +740,8 @@ Read what changed first on [github.com/rperissi/acim/commits](https://github.com
 
 **Without Docker**: Python 3.8+, then
 ```sh
-curl -O https://raw.githubusercontent.com/rperissi/acim/ebe96023262c73649b93e97ae5755b6272945894/cim.py
-curl -O https://raw.githubusercontent.com/rperissi/acim/ebe96023262c73649b93e97ae5755b6272945894/img2shr.py
+curl -O https://raw.githubusercontent.com/rperissi/acim/d2a3a9612fd20724254387225828e6cd38598190/cim.py
+curl -O https://raw.githubusercontent.com/rperissi/acim/d2a3a9612fd20724254387225828e6cd38598190/img2shr.py
 ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/path/to/Disk Images"
 ```
 (`ffmpeg`, and `pip install pillow numpy`, for conversions.)

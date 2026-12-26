@@ -30,8 +30,8 @@ RUN apt-get update \
 # Pinned: one exact commit of rperissi/acim, checked by SHA-256. A new ACIM
 # on GitHub changes nothing here until these three lines change
 # (tools/bump-acim.sh does it; see README, "Updating").
-ARG ACIM_REF=ebe96023262c73649b93e97ae5755b6272945894
-ARG ACIM_CIM_SHA256=cac802ad94fa5df7348b250b4a9a4f5da5edf1ba3b81abd750c4d3e613a8a7b8
+ARG ACIM_REF=d2a3a9612fd20724254387225828e6cd38598190
+ARG ACIM_CIM_SHA256=741a2d2bbf244b28ecd3d8abcd8cd78b1ac5628537e64231b68552beb29e342a
 ARG ACIM_IMG_SHA256=fb2e8ac5ea3f605dab486e2db17c570264067d58dea4625f6af6442afbefcd38
 WORKDIR /opt/acim
 RUN curl -fsSL -o cim.py     https://raw.githubusercontent.com/rperissi/acim/${ACIM_REF}/cim.py \

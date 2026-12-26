@@ -36,7 +36,7 @@ LOCALCHK = {"checked": 0, "error": ""}
 
 # The newest firmware this CoED knows from the documentation shipped with it,
 # used until a2cogs.com has answered once.
-FW_KNOWN = ("1.51", "11/29/2026")
+FW_KNOWN = ("1.55", "12/25/2026")
 LLMS = "https://a2cogs.com/llms.txt"
 UA_RX = re.compile(r"CoGS/([0-9][0-9.]*)(?:\s+(\S+))?(?:.*?\bid/([0-9A-Fa-f]{6,16}))?")
 
