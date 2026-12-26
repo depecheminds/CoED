@@ -1487,7 +1487,7 @@ async function dupesDialog() {
 /* Several ProDOS games on one bootable .hdv: ProDOS 2.4 at the root (its
    Bitsy Bye menu starts by itself), one folder per game. */
 const CWHY = () => ({gsos: T("GS/OS : ne démarre pas depuis un dossier", "GS/OS: will not start from a folder"),
-                     nosystem: T("pas de programme .SYSTEM à lancer", "no .SYSTEM program to start"),
+                     nosystem: T("pas de programme .SYSTEM : ce disque se lance seul (▶ Essayer), pas depuis une compilation", "no .SYSTEM program: start this disk by itself (▶ Try), not from a compilation"),
                      notprodos: T("pas un disque ProDOS", "not a ProDOS disk")});
 async function compileDisk() {
   const P = await act("compile/plan", {});
