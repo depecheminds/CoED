@@ -55,7 +55,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.29.1"
+VERSION = "1.29.2"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -1970,6 +1970,9 @@ class Web(BaseHTTPRequestHandler):
                 p = lib_path(urllib.parse.unquote(path[len("/dl/emu/"):]))
                 if not os.path.isfile(p):
                     raise Bad("introuvable")
+                img = extras.emu_image(p)
+                if img:
+                    return self.send(200, img, "application/octet-stream")
                 return self.send_file(p, os.path.basename(p))
             if path == "/dl/version":
                 p = lib_path(q.get("rel", ""))

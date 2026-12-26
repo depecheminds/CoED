@@ -171,6 +171,35 @@ def convert(path):
     return dest
 
 
+EMU_HD = 800 * 1024      # apple2js: from this size on, an image goes to the hard disk port
+
+
+def emu_image(path):
+    """The image as ▶ Try needs it, or None when the file is right as it is.
+    apple2js puts everything under 800 KB in the 5.25" drive: a small .hdv is
+    dropped without a word there, and any size but 140 KB cannot work. Those
+    get empty blocks at the end, up to 800 KB, so that they land on the hard
+    disk port. Only the copy sent to the browser grows, never the file."""
+    ext = os.path.splitext(path)[1][1:].lower()
+    if ext not in ("hdv", "po", "2mg") or os.path.getsize(path) >= EMU_HD + 64:
+        return None
+    with open(path, "rb") as f:
+        data = f.read()
+    if ext != "2mg":
+        if len(data) >= EMU_HD or (ext == "po" and len(data) == SIZE_525):
+            return None
+        return data.ljust(EMU_HD, b"\0")
+    if len(data) < 64 or data[:4] != b"2IMG" or struct.unpack_from("<I", data, 12)[0] != 1:
+        return None                                    # not a 2IMG in ProDOS order
+    off, size = struct.unpack_from("<II", data, 24)
+    size = size or struct.unpack_from("<I", data, 20)[0] * 512
+    if off < 64 or size == SIZE_525 or size >= EMU_HD:
+        return None
+    head = bytearray(data[:64])
+    struct.pack_into("<IIIIIII", head, 20, EMU_HD // 512, 64, EMU_HD, 0, 0, 0, 0)
+    return bytes(head) + data[off:off + size].ljust(EMU_HD, b"\0")
+
+
 MACH = {}           # path -> (mtime, size, "gs" | "8" | "8e" | "")
 _PRODOS_VER = re.compile(rb"(?i)PRODOS\s+(?:8\s+V)?(\d\.\d[\d.]*)")
 
