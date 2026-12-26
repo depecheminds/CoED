@@ -220,7 +220,7 @@ If the `acim` project is already running (the same ACIM, without CoED): both use
 
 1. **Create your admin account**: tab **Accounts** > **New account**, role **Admin**, a long password. From now on everyone, you included, logs in. (Until the first account exists CoED only answers on your home network, with no password.)
 2. **Point the card at the share**: on the Apple II, hold **M** at power-on (or open CoGS Config) > **7** *Image/Audio Source* > **S** (scan) > pick your NAS > **B** (or **T** to also use the Catalog Local). The **CoGS card** tab repeats this with your exact address.
-3. **Make a disk**: tab **Disks** > **New ProDOS disk**, name it `MY.STUFF`, 32 MB. On the Apple: Browse Disks > **Y** > your folder > Return. It mounts, writable, ready for the Finder.
+3. **Make a disk**: tab **Disks** > **+ Add** > **New ProDOS disk…**, name it `MY.STUFF`, 32 MB. On the Apple: Browse Disks > **Y** > your folder > Return. It mounts, writable, ready for the Finder.
 4. **Watch it work**: tab **Log**. Every block the card reads appears live, and the drive light next to the disk blinks.
 
 ![New ProDOS disk](docs/screenshots/en-gs-newdisk.png)
@@ -235,9 +235,9 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 <p align="center"><img src="docs/screenshots/m-en-ipad-gs-lib.png" width="60%" alt="iPad, IIGS look"></p>
 <p align="center"><img src="docs/screenshots/m-en-ipad-8-local.png" width="49%" alt="iPad: Catalog Local as cards"> <img src="docs/screenshots/m-en-iphone-8-local.png" width="24%" alt="iPhone: Catalog Local as cards"></p>
 
-* **iPhone**: the tabs scroll sideways under the logo; the **≡** button holds tips, language, phosphor color, look and log out. Tap a disk: its actions (Catalog, Download, Snapshot…) appear in a bar at the bottom of the screen. Tips fold to three lines: tap one to read it all.
+* **iPhone**: the tabs scroll sideways under the logo; the **≡** button holds tips, language, phosphor color, look and log out. Tap a disk: **Run here**, **Card** and **More** (Catalog, Download, Snapshot…) appear in a bar at the bottom of the screen. Tips fold to three lines: tap one to read it all.
 * **iPad**: same layout as on a computer, with bigger touch targets and fewer columns in portrait.
-* **Upload from the iPhone or iPad**: **Upload…** opens the iOS menu: *Photo Library* (pictures become Super Hi-Res for the IIGS), *Take Photo*, or *Choose File* for the Files app (disk images, music, AirDrop downloads…). Drag and drop is not needed.
+* **Upload from the iPhone or iPad**: **+ Add** > **From this device…** opens the iOS menu: *Photo Library* (pictures become Super Hi-Res for the IIGS), *Take Photo*, or *Choose File* for the Files app (disk images, music, AirDrop downloads…). Drag and drop is not needed.
 * **Put CoED on the Home Screen**: in Safari, **Share** button > **Add to Home Screen**. You get the ED icon, and CoED opens full screen like an app, without Safari's bars.
 * Double-click does not exist on a touch screen: tap, then use the bottom bar.
 
@@ -251,7 +251,7 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 
 <p align="center"><img src="docs/screenshots/en-gs-webimport.png" width="49%" alt="Import from the web"> <img src="docs/screenshots/en-8-dos33.png" width="49%" alt="A DOS 3.3 disk, explained"></p>
 
-**Import from the web.** **From the web…** in the Disks tab: paste a direct link to a `.po`, `.2mg`, `.hdv`, `.dsk`, `.do`, or a `.zip` / `.gz` holding disk images, and pick a folder. The NAS downloads it itself (follow the progress above the list). To get a link on Asimov (mirrors.apple2.org.za) or the Internet Archive (archive.org > *DOWNLOAD OPTIONS*): right-click the file > *Copy link*. A **folder** link opens a list of its files to tick (see *Asimov…* in 5.3). A disk the card cannot use (a real DOS 3.3 disk, for example) still shows in the list, greyed, with the reason. For safety, addresses on your own network are refused, and a file is limited to 200 MB (`COED_IMPORT_MAX_MB`).
+**Import from the web.** **+ Add** > **From the web…** in the Disks tab: paste a direct link to a `.po`, `.2mg`, `.hdv`, `.dsk`, `.do`, or a `.zip` / `.gz` holding disk images, and pick a folder. The NAS downloads it itself (follow the progress above the list). To get a link on Asimov (mirrors.apple2.org.za) or the Internet Archive (archive.org > *DOWNLOAD OPTIONS*): right-click the file > *Copy link*. A **folder** link opens a list of its files to tick (see *Asimov…* in 5.3). A disk the card cannot use (a real DOS 3.3 disk, for example) still shows in the list, greyed, with the reason. For safety, addresses on your own network are refused, and a file is limited to 200 MB (`COED_IMPORT_MAX_MB`).
 
 **`.dsk` and `.do`.** A 140K "5.25" image" can hold two very different things. If it is a **ProDOS disk stored in DOS sector order** (very common), CoED rewrites it in ProDOS order as a `.po`, keeps the original in the trash, and the card can mount it: this happens by itself within 20 seconds of the file appearing, whether you uploaded it, imported it, or copied it to the NAS another way (`COED_AUTO_CONVERT=0` turns it off; a **Convert now** button stays). If it is a real **DOS 3.3 disk**, no conversion can help: the card is a ProDOS block drive and DOS 3.3 cannot start from one. CoED says so, and suggests copying the files onto a ProDOS disk with CiderPress II. Same for `.nib` and `.woz` (copies of the raw magnetic track, often copy-protected).
 
@@ -270,13 +270,13 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 
 **▶ Run here.** On a disk (or a `.dsk` the card cannot use), **▶ Run here** opens over the page (called Try, and in a new tab, before 1.29.3) **apple2js**, an Apple //e emulator written in JavaScript by Will Scullin (MIT license), with the disk in drive 1 (140K disks) or on the hard-disk slot (800K and more, and since 1.29.2 small .hdv files too: the emulator dropped them without a word, so CoED sends it a copy filled up to 800K; your file does not change). It is built into the Docker image from one pinned version, so it works without internet once built. The disk is copied into the browser's memory: saves made in the emulator stay in the tab and never touch the NAS. If the emulator could not be built (no network during the build), CoED works normally and the button simply does not show. Build it without the emulator: `COED_EMU=0` as a build argument.
 
-**Asimov….** Opens Asimov (mirrors.apple2.org.za), the largest Apple II archive, inside CoED: shortcuts at the top (*All*, *Games*, *IIGS*, *Education*, *Utilities*, *In French*), ▸ to open a folder, ▲ to go up, tick files, **Import the selection**. CoED remembers where you were. Files the card cannot use (`.nib`, `.woz`, text…) are greyed out. Pasting any folder link (Asimov, archive.org, a plain web folder) into **From the web…** opens the same picker.
+**Asimov…** (**+ Add** menu). Opens Asimov (mirrors.apple2.org.za), the largest Apple II archive, inside CoED: shortcuts at the top (*All*, *Games*, *IIGS*, *Education*, *Utilities*, *In French*), ▸ to open a folder, ▲ to go up, tick files, **Import the selection**. CoED remembers where you were. Files the card cannot use (`.nib`, `.woz`, text…) are greyed out. Pasting any folder link (Asimov, archive.org, a plain web folder) into **From the web…** opens the same picker.
 
 **The Archives tab, Asimov side (1.6).** The same archive as one list, like the Catalog Local: name, machine (IIGS or 8-bit, from the Asimov folder), Asimov folder, size, and a **Card** column that says plainly what the card can do with each file: **✓** mounts as is (`.po`, `.2mg`, `.hdv`), **~** usable if it holds ProDOS (CoED converts `.dsk` / `.do` and unpacks `.zip` / `.gz` and ShrinkIt `.shk` / `.sdk` / `.bxy`), **✗** not for the card (`.nib`, `.woz`; ▶ Run here can often run them). Search, filter by machine, folder and format, pick the destination folder, **Import**. Asimov has no catalog file, so CoED builds the list itself: an admin clicks **Build the list** once (a progress bar shows folders walked, files found and the time left); CoED walks the folders gently (one page at a time with a pause, about 20 to 40 minutes), keeps the list in `cache/coed/asimov.json` (a few MB, never the disks) and walks again every week.
 
 <p align="center"><img src="docs/screenshots/en-8-asimovlist.png" width="80%" alt="Asimov"></p>
 
-**Tidy up….** For the disks of the folder you are in, CoED suggests a destination: the Asimov folder each one came from (`/images/games/` gives *Games*), or else words in its name. Folders you already have win (*Games* rather than a new *Jeux*). Change any line, or leave *(leave here)*; **Tidy up** creates missing folders and moves the disks, with their notes, favorites and versions. On the Apple II a moved disk must be picked again in *Your source* (Recent remembers the old path).
+**Tidy up…** (**Tools** menu). For the disks of the folder you are in, CoED suggests a destination: the Asimov folder each one came from (`/images/games/` gives *Games*), or else words in its name. Folders you already have win (*Games* rather than a new *Jeux*). Change any line, or leave *(leave here)*; **Tidy up** creates missing folders and moves the disks, with their notes, favorites and versions. On the Apple II a moved disk must be picked again in *Your source* (Recent remembers the old path).
 
 **Most played, Last played.** Each time the card starts reading a disk after half an hour of silence counts as one play. Two entries of the filter menu, **▶ Most played** and **⏱ Last played**, sort the library that way, and the disk card shows *Started 12 times by the card, last on…*. The disk card also says where an imported disk came from.
 
@@ -297,7 +297,7 @@ CoED also has a layout made for touch screens. Nothing to install and nothing to
 
 The a2cogs.com catalog gives many games a **cover**: the real box, already turned into a Super Hi-Res picture for the IIGS. CoED compares your disks' names (and their ProDOS volume names) with that catalog and, when one matches, keeps the cover on the NAS (`cache/coed/covers/`, 32 KB each). It looks a few disks at a time in the background, and **Search again** on a disk card looks right away. The catalog comes from your Catalog Local copy when there is one (no network at all), otherwise from a2cogs.com, at most once a day; the covers are the ones a2cogs already serves to every CoGS card.
 
-* **▦ Mosaic** (Disks tab, beside *Search*) shows the library as a wall of boxes. The picture chosen on the card comes first, then the cover, then a picture found elsewhere (below), else the name. Click to select, double-click to open the card. **☰ List** goes back.
+* **▦ Mosaic** (Disks tab, top right) shows the library as a wall of boxes. The picture chosen on the card comes first, then the cover, then a picture found elsewhere (below), else the name. Click to select, double-click to open the card. **☰ List** goes back.
 * The **disk card** shows the box first; **Title screen** swaps to the picture found on the disk.
 * **Cover on the IIGS** copies the box into a `Covers` folder of your library under the disk's name. ACIM matches pictures to disks by name, so the card then shows it as the disk's box in Browse Disks. Nothing is copied unless you click it. `COED_COVERS=0` stops the background search.
 
@@ -319,7 +319,7 @@ For a disk with no a2cogs cover, CoED tries these in order and keeps the first p
 
 <p align="center"><img src="docs/screenshots/en-gs-compile.png" width="80%" alt="Building a compilation of games"></p>
 
-**Compilation…** (Disks tab) gathers ProDOS games from your library on **one `.hdv` hard disk** of 32 MB at most. Mount it once on the card and every game is there.
+**Compilation…** (Disks tab, **+ Add** menu) gathers ProDOS games from your library on **one `.hdv` hard disk** of 32 MB at most. Mount it once on the card and every game is there.
 
 1. You need **ProDOS 2.4** somewhere in your library (a ProDOS 2.4.x master disk from Asimov, folder `images/masters/prodos`). It provides the start-up blocks and its built-in menu, **Bitsy Bye**. If CoED finds none, the window says so and has a button that opens the Archives tab on it.
 2. Tick the games. Only disks that hold files and a `.SYSTEM` program can be ticked; the right column says what each one will start. The bar shows how full the 32 MB are.
@@ -347,7 +347,7 @@ Your saved games and high scores live inside the disk images. **Backup…** (Dis
 
 <p align="center"><img src="docs/screenshots/en-gs-dupes.png" width="80%" alt="The duplicates window"></p>
 
-**Duplicates…** (Disks tab) sorts your disks into three lists, from surest to loosest:
+**Duplicates…** (Disks tab, **Tools** menu) sorts your disks into three lists, from surest to loosest:
 
 * **Identical copies**: the same bytes, whatever the names (CoED compares a SHA-1 of each file, only among files of the same size). The extra copies are ticked; the oldest is kept.
 * **Same game, different content**: same name, other bytes. Often a disk with your saves, another version or another crack, so nothing is ticked. "Disk 1" and "Disk 2" of a set are never mixed up.
@@ -365,7 +365,7 @@ Note the games you are looking for: **☆** on a row of the Archives tab (CoED o
 
 <p align="center"><img src="docs/screenshots/en-8-party.png" width="49%" alt="Party mode, Apple //e look"> <img src="docs/screenshots/fr-gs-party.png" width="49%" alt="Party mode, IIGS look"></p>
 
-**📺 Party** (Disks tab) fills the screen with what the IIGS is playing right now: the box (or the title screen, or your photo), the name in big letters, whether the card is reading or saving, and how many times it was started. At the bottom, the most played games and the clock. With nothing playing, it shows your boxes one after another. Put a laptop or a smart TV's browser on `http://<NAS>:8272/#party` and it opens straight in that mode; the screen is kept awake where the browser allows it. **Esc** or **✕** goes back.
+**📺 Party** (Disks tab, **Tools** menu) fills the screen with what the IIGS is playing right now: the box (or the title screen, or your photo), the name in big letters, whether the card is reading or saving, and how many times it was started. At the bottom, the most played games and the clock. With nothing playing, it shows your boxes one after another. Put a laptop or a smart TV's browser on `http://<NAS>:8272/#party` and it opens straight in that mode; the screen is kept awake where the browser allows it. **Esc** or **✕** goes back.
 
 
 ### 5.12 Disk of the day (1.11)
@@ -410,7 +410,7 @@ The card reads the list of categories once per session: if **> A JOUER** does no
 
 <p align="center"><img src="docs/screenshots/en-gs-wall.png" width="80%" alt="The weekly wall"></p>
 
-**🏆 Wall** (Disks tab): who played what this week (or month). A **play** is the card starting a disk it had not read for 30 minutes; a **save** is the card writing to a disk again after 30 quiet minutes (a saved game, a score, a level). The most played games get 🥇 🥈 🥉, each card is listed with its plays and saves (an admin can **Name** it, "Living room IIGS"), and the latest events follow. Everything stays on the NAS, in `cache/coed/more.json`.
+**🏆 Wall…** (Disks tab, **Tools** menu): who played what this week (or month). A **play** is the card starting a disk it had not read for 30 minutes; a **save** is the card writing to a disk again after 30 quiet minutes (a saved game, a score, a level). The most played games get 🥇 🥈 🥉, each card is listed with its plays and saves (an admin can **Name** it, "Living room IIGS"), and the latest events follow. Everything stays on the NAS, in `cache/coed/more.json`.
 
 ### 5.18 Brutal Deluxe archives (1.11)
 
@@ -447,7 +447,7 @@ The search only reads the lists already built on the NAS: nothing goes to the In
 
 The archive goes to the trash. CoED reads LZW/1, LZW/2 (every ShrinkIt), deflate and bzip2 (NuLib2), in plain Python, nothing to install. An archive it cannot open stays in *Skipped* with the reason (CiderPress II is then the way). In the Archives tab these files now show **~** instead of ✗.
 
-**My copy.** Disks in the shared library and in the CoGS Catalog Local are the same for everyone: a friend's saved game or high score lands on everyone's disk. **My copy** (a button on a selected disk, and on each CoGS Catalog Local row) copies the disk into **your personal folder** (or `Copies` for an account without one). On the card it is under **Y (Your source)**; the saves and scores the card writes there are yours alone. The share's **Writable** switch must be on for the card to save.
+**My copy.** Disks in the shared library and in the CoGS Catalog Local are the same for everyone: a friend's saved game or high score lands on everyone's disk. **My copy** (the **More** menu of a selected disk, and a button on each CoGS Catalog Local row) copies the disk into **your personal folder** (or `Copies` for an account without one). On the card it is under **Y (Your source)**; the saves and scores the card writes there are yours alone. The share's **Writable** switch must be on for the card to save.
 
 **Replacing a disk is safe.** The card keeps the blocks it has read in its flash cache, keyed on the file's date (the `Last-Modified` the share sends). CoED makes sure a disk replaced in place (upload over it, a version restored) always gets a new date, even within the same second, so the card fetches the new blocks instead of serving the old ones.
 
@@ -653,7 +653,7 @@ Each screen opens with a short explanation (the `? TIPS` button hides them once 
 | ![Catalog Local](docs/screenshots/en-8-local.png) **CoGS Catalog Local R/W** | ![Log](docs/screenshots/en-8-log.png) **Live log and cards seen** |
 | ![files](docs/screenshots/en-8-files.png) **The files folder** | ![Card](docs/screenshots/en-gs-card.png) **Pointing the card at the share** |
 
-**Disks.** Left: your folders, with the `][` chip on categories (click it to switch). Right: the items, sortable by clicking a column title. Click an item to get its buttons; double-click a disk for its CATALOG, a track to play, a picture to view. Drag files from your computer onto the list or a folder. *Snapshot* makes `Name 2026-12-09 14.30.05.po` next to the original. *Trash* keeps deleted items until you empty it.
+**Disks.** Left: your folders, with the `][` chip on categories (click it to switch). Right: the items, sortable by clicking a column title. Click an item: **Run here** and **Card** sit beside its name, everything else (Catalog, Download, Snapshot, My copy, Rename, Move, trash) is under **More**, or on a right click, on a disk as on a folder. At the top, **+ Add** creates and imports, **Tools** tidies, backs up and reopens the trash (since 1.30; each action had its own button before). Double-click a disk for its card, a track to play, a picture to view. Drag files from your computer onto the list or a folder. *Snapshot* makes `Name 2026-12-09 14.30.05.po` next to the original. *Trash* keeps deleted items until you empty it.
 
 **Categories.** The table is what the card shows under **Y**: key, folder, label (30 characters), counts (I disks, A audio, P pictures). ▲ ▼ reorder, × removes, *Add* brings any folder, even a nested one. The card shows 12 rows; extra ones are dimmed. *Save* writes ACIM's `.cim-text.cfg`. The black screen on the right is a preview of the card's 40-column page.
 

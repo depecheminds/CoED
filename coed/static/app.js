@@ -341,28 +341,16 @@ async function showLib() {
   if (!LIB) await loadLib();
   if (ME.home && !LIBSEEN) { CUR = ME.home; LIBSEEN = true; }
   $("#main").innerHTML = `<div id="nowbar" class="nowbar"></div><div id="daily" class="daily"></div>` + win("w-lib", T("Bibliothèque", "Library") + "  ·  " + (S.root || ""), `
-    ${tip(`Voici le dossier que la carte CoGS voit sur ce NAS. Chaque <b>image disque</b> (.po, .2mg, .hdv, en ordre ProDOS, 32 Mo maximum) apparaît sur l'Apple II dans Browse Disks, touche ${kbd("Y")}. Un <b>B</b> veut dire qu'elle démarre toute seule. <span class="mouse-only">Double-cliquez une image pour ouvrir sa <b>fiche</b> (écran titre, notes, versions, CATALOG). Glissez des fichiers depuis votre ordinateur sur la liste ou sur un dossier pour les envoyer.</span><span class="touch-only">Touchez une image, puis <b>Fiche</b> ou <b>Catalog</b> dans la barre du bas. <b>Importer…</b> ouvre Photos ou Fichiers pour envoyer depuis l'iPhone ou l'iPad.</span>`,
-          `This is the folder the CoGS card sees on this NAS. Every <b>disk image</b> (.po, .2mg, .hdv, ProDOS order, 32 MB max) shows up on the Apple II in Browse Disks, key ${kbd("Y")}. A <b>B</b> means it boots by itself. <span class="mouse-only">Double-click an image to open its <b>card</b> (title screen, notes, versions, CATALOG). Drag files from your computer onto the list or onto a folder to upload them.</span><span class="touch-only">Tap an image, then <b>Card</b> or <b>Catalog</b> in the bottom bar. <b>Upload…</b> opens Photos or Files to send from the iPhone or iPad.</span>`)}
-    <div class="toolbar">
-      <button class="btn needs-user" id="bNew" title="${T("Créer un disque ProDOS vierge et formaté", "Create a blank, formatted ProDOS disk")}">${T("Nouvelle image ProDOS", "New ProDOS disk")}</button>
-      <button class="btn needs-user" id="bUp" title="${T("Envoyer des fichiers depuis cet ordinateur", "Upload files from this computer")}">${T("Importer…", "Upload…")}</button>
-      <button class="btn needs-user" id="bDir">${T("Nouveau dossier", "New folder")}</button>
-      <button class="btn needs-user" id="bWeb" title="${T("Coller l'adresse d'une image disque (Asimov, Internet Archive…)", "Paste the address of a disk image (Asimov, Internet Archive…)")}">${T("Depuis le web…", "From the web…")}</button>
-      <button class="btn needs-user" id="bAsi" title="${T("Parcourir les dossiers d'Asimov, la grande bibliothèque Apple II, et importer d'un clic", "Browse the folders of Asimov, the big Apple II library, and import with a click")}">Asimov…</button>
-      <button class="btn" id="bIII" title="${T("Préparer le partage pour un Apple /// : dossier iii, disque WORK, disques SOS", "Get the share ready for an Apple ///: iii folder, WORK disk, SOS disks")}">Apple ///…</button>
-      <button class="btn needs-user" id="bComp" title="${T("Réunir des jeux ProDOS sur un seul disque dur .hdv de 32 Mo au plus, qui démarre sur un menu", "Gather ProDOS games on one .hdv hard disk of 32 MB at most, which starts on a menu")}">${T("Compilation…", "Compilation…")}</button>
-      <button class="btn" id="bDup" title="${T("Trouver les disques en double, et ceux que le catalogue a2cogs ou Asimov ont déjà", "Find duplicate disks, and the ones the a2cogs catalog or Asimov already have")}">${T("Doublons…", "Duplicates…")}</button>
-      <button class="btn needs-user" id="bTidy" title="${T("Proposer un dossier (Jeux, Utilitaires, IIGS…) pour chaque disque de ce dossier", "Suggest a folder (Games, Utilities, IIGS…) for each disk in this folder")}">${T("Ranger…", "Tidy up…")}</button>
-      <span class="spacer"></span>
-      <input type="text" id="q" placeholder="${T("Rechercher", "Search")}" value="${esc(Q)}" style="width:170px">
+    ${tip(`Voici le dossier que la carte CoGS voit sur ce NAS. Chaque <b>image disque</b> (.po, .2mg, .hdv, en ordre ProDOS, 32 Mo maximum) apparaît sur l'Apple II dans Browse Disks, touche ${kbd("Y")}. Un <b>B</b> veut dire qu'elle démarre toute seule. <span class="mouse-only">Double-cliquez une image pour ouvrir sa <b>fiche</b> (écran titre, notes, versions, CATALOG), ou faites un <b>clic droit</b> dessus pour tout ce qu'on peut en faire. Glissez des fichiers depuis votre ordinateur sur la liste ou sur un dossier pour les envoyer.</span><span class="touch-only">Touchez une image : la barre du bas la lance ou ouvre sa <b>Fiche</b>, et <b>Plus</b> donne le reste. <b>+ Ajouter</b>, puis <b>Depuis cet appareil…</b>, ouvre Photos ou Fichiers pour envoyer depuis l'iPhone ou l'iPad.</span>`,
+          `This is the folder the CoGS card sees on this NAS. Every <b>disk image</b> (.po, .2mg, .hdv, ProDOS order, 32 MB max) shows up on the Apple II in Browse Disks, key ${kbd("Y")}. A <b>B</b> means it boots by itself. <span class="mouse-only">Double-click an image to open its <b>card</b> (title screen, notes, versions, CATALOG), or <b>right-click</b> it for everything you can do with it. Drag files from your computer onto the list or onto a folder to upload them.</span><span class="touch-only">Tap an image: the bottom bar runs it or opens its <b>Card</b>, and <b>More</b> holds the rest. <b>+ Add</b>, then <b>From this device…</b>, opens Photos or Files to send from the iPhone or iPad.</span>`)}
+    <div class="toolbar libbar">
+      <button class="btn needs-user" id="bAdd" aria-haspopup="menu" title="${T("Créer un disque ou un dossier, importer d'un ordinateur, du web, d'Asimov…", "Create a disk or a folder, import from a computer, the web, Asimov…")}">+ ${T("Ajouter", "Add")} ▾</button>
+      <input type="text" id="q" placeholder="${T("Rechercher", "Search")}" value="${esc(Q)}" style="width:220px">
       <select id="kind" title="${T("Filtrer par type", "Filter by kind")}">${[["all",T("Tout","All")],["fav",T("★ Favoris","★ Favorites")],["plays",T("▶ Les plus joués","▶ Most played")],["recent",T("⏱ Derniers lancés","⏱ Last played")],["disk",T("Disques","Disks")],["m8",T("Pour //e et ][+","For //e and ][+")],["mgs",T("IIGS seulement","IIGS only")],["m3","Apple ///"],["audio",T("Sons","Sound")],["picture",T("Images","Pictures")],["other",T("Ignorés","Skipped")]].map(([k,l]) => `<option value="${k}" ${k===KIND?"selected":""}>${l}</option>`).join("")}</select>
+      <span class="spacer"></span>
+      <span class="seg" role="group" aria-label="${T("Affichage", "View")}"><button class="btn${MOSAIC ? "" : " on"}" id="bList" aria-pressed="${!MOSAIC}" title="${T("Afficher les disques en liste", "Show the disks as a list")}">☰ ${T("Liste", "List")}</button><button class="btn${MOSAIC ? " on" : ""}" id="bMos" aria-pressed="${MOSAIC}" title="${T("Afficher les disques en mosaïque de jaquettes", "Show the disks as a wall of box covers")}">▦ ${T("Mosaïque", "Mosaic")}</button></span>
       <button class="btn" id="bNext" title="${T("Choisir depuis l'iPhone les jeux qui attendent sur l'Apple II (catégorie > A JOUER)", "Pick from the iPhone the games waiting on the Apple II (> A JOUER category)")}">📲 ${T("À jouer", "Play next")}${S.next ? ` <b>${S.next}</b>` : ""}</button>
-      <button class="btn" id="bWall" title="${T("Qui a joué à quoi cette semaine, parties et sauvegardes", "Who played what this week, plays and saves")}">🏆 ${T("Mur", "Wall")}</button>
-      <button class="btn" id="bParty" title="${T("Plein écran pour la télé : ce que joue le IIGS en ce moment, en grand, avec sa boîte", "Full screen for the TV: what the IIGS is playing right now, big, with its box")}">📺 ${T("Soirée", "Party")}</button>
-      <button class="btn" id="bMos" title="${T("Afficher les disques en mosaïque de jaquettes, ou en liste", "Show the disks as a wall of box covers, or as a list")}">${MOSAIC ? "☰ " + T("Liste", "List") : "▦ " + T("Mosaïque", "Mosaic")}</button>
-      <button class="btn" id="bScan" title="${T("Relire le dossier maintenant (ACIM le fait seul toutes les 3 s)", "Read the folder again now (ACIM does it by itself every 3 s)")}">${T("Rescanner", "Rescan")}</button>
-      <button class="btn needs-admin" id="bBak" title="${T("Copier automatiquement les disques modifiés par la carte vers un dossier de sauvegarde", "Copy the disks the card changes into a backup folder, automatically")}">${T("Sauvegarde…", "Backup…")}</button>
-      <button class="btn needs-admin" id="bTrash" title="${T("Ce que vous avez supprimé, récupérable", "What you deleted, still recoverable")}">${T("Corbeille", "Trash")}${S.trash ? " (" + S.trash + ")" : ""}</button>
+      <button class="btn" id="bTools" aria-haspopup="menu" title="${T("Ranger, doublons, mur, soirée, Apple ///, sauvegarde, corbeille", "Tidy up, duplicates, wall, party, Apple ///, backup, trash")}">${T("Outils", "Tools")} ▾</button>
     </div>
     <div id="jobs"></div>
     <div class="toolbar" id="selbar"></div>
@@ -372,9 +360,11 @@ async function showLib() {
     </div>
     <p class="mute" style="margin:8px 0 0">${T(`Le chip <span class="chip on">][</span> marque les dossiers que la carte montre comme <b>catégories</b> (onglet Catégories). Voyant <span class="led r"></span> vert : la carte lit ce disque ; <span class="led w"></span> ambre : elle y écrit.`,
       `The <span class="chip on">][</span> chip marks the folders the card shows as <b>categories</b> (Categories tab). Light <span class="led r"></span> green: the card is reading that disk; <span class="led w"></span> amber: it is writing to it.`)}</p>`);
-  $("#bNew").onclick = newDisk; $("#bUp").onclick = () => pickUpload(CUR); $("#bDir").onclick = newFolder; $("#bWeb").onclick = webImport; $("#bMos").onclick = () => { MOSAIC = !MOSAIC; localStorage.coedMosaic = MOSAIC ? 1 : ""; showLib(); }; $("#bAsi").onclick = asimov; $("#bTidy").onclick = tidyUp; $("#bComp").onclick = compileDisk; $("#bDup").onclick = dupesDialog; $("#bParty").onclick = partyMode; $("#bNext").onclick = nextDialog; $("#bWall").onclick = wallDialog; $("#bIII").onclick = apple3Dialog;
-  $("#bScan").onclick = async () => { await act("rescan").catch(() => {}); LIB = null; await showLib(); refreshStatus(); };
-  $("#bTrash").onclick = showTrash; $("#bBak").onclick = backupDialog;
+  $("#bAdd").onclick = e => openMenu(e.currentTarget, addMenu());
+  $("#bTools").onclick = e => openMenu(e.currentTarget, toolsMenu());
+  const view = m => { MOSAIC = m; localStorage.coedMosaic = m ? 1 : ""; showLib(); };
+  $("#bList").onclick = () => view(false); $("#bMos").onclick = () => view(true);
+  $("#bNext").onclick = nextDialog;
   $("#q").oninput = e => { Q = e.target.value; paintList(); };
   $("#kind").onchange = e => { KIND = e.target.value; paintList(); };
   paintTree(); paintList(); paintSel(); paintNow(); paintJobs(); paintDaily();
@@ -395,6 +385,12 @@ function paintTree() {
   t.innerHTML = h;
   $$(".tnode", t).forEach(el => {
     el.onclick = e => { if (e.target.dataset.c !== undefined) return; CUR = el.dataset.f; SEL = null; paintTree(); paintList(); paintSel(); };
+    el.oncontextmenu = e => {
+      if (!can("user")) return;
+      e.preventDefault();
+      if (CUR !== el.dataset.f || SEL) { CUR = el.dataset.f; SEL = null; paintTree(); paintList(); paintSel(); }
+      openMenu({x: e.clientX, y: e.clientY}, folderMenu(CUR), CUR || T("Toute la bibliothèque", "Whole library"));
+    };
     if (can("user")) dropZone(el, () => el.dataset.f);
   });
   $$(".chip", t).forEach(c => c.onclick = async e => {
@@ -440,6 +436,7 @@ function paintList() {
   $$("tr.row", t).forEach(tr => {
     tr.onclick = () => { SEL = it[+tr.dataset.i]; $$("tr.sel", t).forEach(x => x.classList.remove("sel")); tr.classList.add("sel"); paintSel(); };
     tr.ondblclick = () => { SEL = it[+tr.dataset.i]; openItem(SEL); };
+    tr.oncontextmenu = e => { tr.onclick(); rightClick(e, SEL); };
   });
   paintLeds();
 }
@@ -465,6 +462,7 @@ function paintMosaic(it, t) {
   $$(".tile", m).forEach(el => {
     el.onclick = () => { SEL = disks[+el.dataset.i]; $$(".tile.sel", m).forEach(y => y.classList.remove("sel")); el.classList.add("sel"); paintSel(); };
     el.ondblclick = () => { SEL = disks[+el.dataset.i]; openItem(SEL); };
+    el.oncontextmenu = e => { el.onclick(); rightClick(e, SEL); };
   });
 }
 const WHY = {
@@ -498,46 +496,125 @@ function whyText(x) {
   if (["po","hdv","2mg"].includes(e)) return T("image disque illisible", "unreadable disk image");
   return T("ignoré par ACIM", "ignored by ACIM");
 }
+/* ------------------------------------------------------------ menus (1.30)
+   One small menu for the whole library: under a button, at the mouse on a
+   right click, as a sheet at the bottom of a phone. An item is
+   {t: text, d: one line of help, fn, need: "user"|"admin", danger}, or
+   {h: heading}. What the account may not do is left out. */
+let menuOff = null;
+const menuItems = items => {
+  const ok = items.filter(m => m && (m.h || !m.need || can(m.need)));
+  return ok.filter((m, i) => !m.h || (ok[i + 1] && !ok[i + 1].h));   // no heading over nothing
+};
+function closeMenu(refocus) { if (menuOff) menuOff(refocus); }
+function openMenu(at, items, title) {
+  const el = at instanceof Element ? at : null, again = el && el.getAttribute("aria-expanded") === "true";
+  closeMenu();
+  if (again) return;   // a second press on the button closes its menu
+  items = menuItems(items);
+  if (!items.length) return;
+  const back = el || document.activeElement;
+  const w = document.createElement("div"); w.id = "menuBack";
+  w.innerHTML = `<div id="menu" role="menu"${title ? ` aria-label="${esc(title)}"` : ""}>${title ? `<div class="mt">${esc(title)}</div>` : ""}${items.map((m, i) => m.h ? `<div class="mh">${esc(m.h)}</div>` : `<button role="menuitem" tabindex="-1" class="mi${m.danger ? " danger" : ""}" data-m="${i}"><span>${esc(m.t)}</span>${m.d ? `<small>${esc(m.d)}</small>` : ""}</button>`).join("")}</div>`;
+  document.body.appendChild(w);
+  const box = $("#menu", w), all = $$(".mi", box);
+  if (el) el.setAttribute("aria-expanded", "true");
+  const r = el ? el.getBoundingClientRect() : {left: at.x, right: at.x, top: at.y, bottom: at.y};
+  const W = document.documentElement.clientWidth, H = window.innerHeight, bw = box.offsetWidth, bh = box.offsetHeight;
+  if (!matchMedia("(max-width:640px)").matches) {
+    const left = r.left + bw > W - 8 ? r.right - bw : r.left;
+    const top = r.bottom + 4 + bh <= H - 8 ? r.bottom + 4 : r.top - 4 - bh >= 8 ? r.top - 4 - bh : H - 8 - bh;
+    box.style.left = Math.max(8, Math.min(left, W - 8 - bw)) + "px";
+    box.style.top = Math.max(8, top) + "px";
+  }
+  const away = () => closeMenu();
+  menuOff = refocus => {
+    menuOff = null; w.remove(); window.removeEventListener("resize", away);
+    if (el) el.removeAttribute("aria-expanded");
+    if (refocus && back && back.isConnected) back.focus();
+  };
+  window.addEventListener("resize", away);
+  w.onmousedown = e => { if (e.target === w) { e.preventDefault(); closeMenu(); } };
+  w.oncontextmenu = e => { e.preventDefault(); if (e.target === w) closeMenu(); };
+  all.forEach(b => { b.onclick = () => { const m = items[+b.dataset.m]; closeMenu(true); m.fn(); }; b.onmouseenter = () => b.focus({preventScroll: true}); });
+  w.onkeydown = e => {
+    const i = all.indexOf(document.activeElement), n = all.length;
+    const to = {ArrowDown: (i + 1) % n, ArrowUp: i < 0 ? n - 1 : (i + n - 1) % n, Home: 0, End: n - 1}[e.key];
+    if (to !== undefined) { e.preventDefault(); all[to].focus(); }
+    else if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+  };
+  box.tabIndex = -1; box.focus({preventScroll: true});
+}
+const addMenu = () => [
+  {h: T("Créer", "Create")},
+  {t: T("Nouvelle image ProDOS…", "New ProDOS disk…"), d: T("Un disque vierge et formaté", "A blank, formatted disk"), fn: newDisk, need: "user"},
+  {t: T("Nouveau dossier…", "New folder…"), fn: newFolder, need: "user"},
+  {t: "Compilation…", d: T("Plusieurs jeux sur un seul disque dur, avec un menu", "Several games on one hard disk, with a menu"), fn: compileDisk, need: "user"},
+  {h: T("Importer", "Import")},
+  {t: T("Depuis cet appareil…", "From this device…"), d: T("Ou glissez les fichiers sur la liste", "Or drop the files on the list"), fn: () => pickUpload(CUR), need: "user"},
+  {t: T("Depuis le web…", "From the web…"), d: T("Coller l'adresse d'une image disque", "Paste the address of a disk image"), fn: webImport, need: "user"},
+  {t: "Asimov…", d: T("Parcourir la grande archive Apple II", "Browse the big Apple II archive"), fn: asimov, need: "user"}];
+const toolsMenu = () => [
+  {h: T("Organiser", "Organize")},
+  {t: T("Ranger…", "Tidy up…"), d: T("Proposer un dossier pour chaque disque", "Suggest a folder for each disk"), fn: tidyUp, need: "user"},
+  {t: T("Doublons…", "Duplicates…"), d: T("Trouver les disques en double", "Find the disks you have twice"), fn: dupesDialog},
+  {t: T("Rescanner", "Rescan"), d: T("Relire le dossier maintenant", "Read the folder again now"), fn: async () => { await act("rescan").catch(() => {}); LIB = null; await showLib(); refreshStatus(); }},
+  {h: T("Autour des jeux", "Around the games")},
+  {t: "🏆 " + T("Mur…", "Wall…"), d: T("Qui a joué à quoi cette semaine", "Who played what this week"), fn: wallDialog},
+  {t: "📺 " + T("Soirée", "Party"), d: T("Le jeu en cours, en grand sur la télé", "The current game, big on the TV"), fn: partyMode},
+  {t: "Apple ///…", d: T("Préparer le partage pour un Apple ///", "Get the share ready for an Apple ///"), fn: apple3Dialog},
+  {h: T("Sécurité", "Safety")},
+  {t: T("Sauvegarde…", "Backup…"), d: T("Copier les disques modifiés par la carte", "Copy the disks the card changes"), fn: backupDialog, need: "admin"},
+  {t: T("Corbeille", "Trash") + (S.trash ? ` (${S.trash})` : "") + "…", d: T("Récupérer ce qui a été supprimé", "Get back what was deleted"), fn: showTrash, need: "admin"}];
+/* What can be done with a folder, and with an item: the same list serves the
+   "Plus" button of the selection bar and the right click. */
+const folderMenu = f => [
+  {t: T("Nouveau dossier ici…", "New folder here…"), fn: newFolder, need: "user"},
+  ...(f ? [{t: T("Renommer…", "Rename…"), fn: () => renameItem({rel: f, name: f.split("/").pop(), dir: true}), need: "admin"},
+    {t: T("Déplacer…", "Move…"), fn: () => moveItem({rel: f, dir: true}), need: "admin"},
+    {t: T("Mettre à la corbeille…", "Move to trash…"), fn: () => deleteFolder(f), need: "admin", danger: true}] : [])];
+/* The buttons kept in the selection bar: the first one is the main one. */
+function mainActs(x) {
+  if (x.kind === "audio") return [{t: T("Écouter", "Play"), fn: () => playTrack(x)}];
+  if (x.kind === "picture") return [{t: T("Voir", "View"), fn: () => viewPicture(x)}];
+  const run = canTry(x) && {t: "▶ " + T("Lancer ici", "Run here"), d: T("Lancer ce disque dans un Apple //e émulé, dans le navigateur", "Run this disk on an emulated Apple //e, in the browser"), fn: () => tryDisk(x)};
+  const card = {t: T("Fiche", "Card"), d: T("Écran titre, notes, favori, versions", "Title screen, notes, favorite, versions"), fn: () => diskCard(x)};
+  if (x.kind === "disk") return [run, card].filter(Boolean);
+  const conv = x.code === "prodos" && {t: T("Convertir maintenant", "Convert now"), need: "user", fn: async () => { const r = await act("convert", {rel: x.rel}, T("Converti en .po.", "Converted to .po.")); LIB = null; await showLib(); selectRel(r.rel); }};
+  return [conv, run, run && card].filter(m => m && (!m.need || can(m.need)));
+}
+function moreActs(x) {
+  const isDisk = x.kind === "disk", other = x.kind === "other";
+  return [
+    isDisk && x.boot && {t: "📲 " + T("À jouer sur l'Apple II", "Play on the Apple II"), d: T("Le mettre dans la liste > A JOUER de la carte", "Put it in the card's > A JOUER list"), fn: () => playNext(x.rel, x.name), need: "user"},
+    isDisk && {t: "Catalog…", d: T("Voir les fichiers du disque", "See the files on the disk"), fn: () => catalog(x.rel, "")},
+    {t: T("Télécharger", "Download"), fn: () => location.href = "/dl/" + encPath(x.rel)},
+    isDisk && {h: T("Copier", "Copy")},
+    isDisk && {t: T("Instantané", "Snapshot"), d: T("Copie datée à côté, avant un essai", "A dated copy beside it, before a try"), fn: () => snapshot(x), need: "user"},
+    isDisk && {t: T("Ma copie", "My copy"), d: T("Pour vos sauvegardes et vos scores à vous", "For your own saves and high scores"), fn: () => myCopy({rel: x.rel}), need: "user"},
+    {h: T("Fichier", "File")},
+    !other && {t: T("Renommer…", "Rename…"), fn: () => renameItem(x), need: "admin"},
+    !other && {t: T("Déplacer…", "Move…"), fn: () => moveItem(x), need: "admin"},
+    {t: T("Mettre à la corbeille…", "Move to trash…"), fn: () => deleteItem(x), need: "admin", danger: true}];
+}
+const itemMenu = x => mainActs(x).map(m => Object.assign({}, m, {d: ""})).concat(moreActs(x));
+function rightClick(e, x) { e.preventDefault(); openMenu({x: e.clientX, y: e.clientY}, itemMenu(x), x.name); }
 function paintSel() {
-  const b = $("#selbar"); const x = SEL;
+  const b = $("#selbar"), x = SEL;
+  const more = `<button class="btn" id="sMore" aria-haspopup="menu">${T("Plus", "More")} ▾</button>`;
   if (!x) {
-    b.innerHTML = CUR && can("admin") ? `<span class="mute">${T("Dossier", "Folder")} ${esc(CUR)} :</span> <button class="btn" id="fRen">${T("Renommer","Rename")}</button> <button class="btn" id="fMove">${T("Déplacer","Move")}</button> <button class="btn" id="fDel">${T("Corbeille","Trash")}</button>` : `<span class="mute">${T("Cliquez un élément pour voir ce qu'on peut en faire.", "Click an item to see what you can do with it.")}</span>`;
-    if (CUR && can("admin")) { $("#fRen").onclick = () => renameItem({rel: CUR, name: CUR.split("/").pop(), dir: true}); $("#fMove").onclick = () => moveItem({rel: CUR, dir: true}); $("#fDel").onclick = () => deleteFolder(CUR); }
+    if (CUR && can("admin")) {
+      b.innerHTML = `<span class="mute">${T("Dossier", "Folder")}</span> <b>${esc(CUR)}</b> ${more}`;
+      $("#sMore").onclick = e => openMenu(e.currentTarget, folderMenu(CUR));
+    } else b.innerHTML = `<span class="mute"><span class="mouse-only">${T("Cliquez un élément pour voir ce qu'on peut en faire, ou faites un clic droit dessus.", "Click an item to see what you can do with it, or right-click it.")}</span><span class="touch-only">${T("Touchez un élément pour voir ce qu'on peut en faire.", "Tap an item to see what you can do with it.")}</span></span>`;
     return;
   }
-  const isDisk = x.kind === "disk";
-  if (x.kind === "other") {
-    b.innerHTML = `<b>${esc(x.name)}</b> <span class="warnc">${esc(whyText(x))}.</span> ${x.code && WHYMORE[x.code] ? `<span class="mute">${esc(WHYMORE[x.code]())}</span>` : ""}
-      ${x.code === "prodos" ? `<button class="btn needs-user" id="sConv">${T("Convertir maintenant", "Convert now")}</button>` : ""}
-      ${canTry(x) ? `<button class="btn" id="sCard">${T("Fiche", "Card")}</button> <button class="btn" id="sTry" title="${T("Lancer ce disque dans un Apple //e émulé, dans le navigateur", "Run this disk on an emulated Apple //e, in the browser")}">▶ ${T("Lancer ici", "Run here")}</button>` : ""}
-      <button class="btn" id="sDl">${T("Télécharger","Download")}</button> <button class="btn needs-admin" id="sDel">${T("Corbeille","Trash")}</button>`;
-    if ($("#sConv")) $("#sConv").onclick = async () => { const r = await act("convert", {rel: x.rel}, T("Converti en .po.", "Converted to .po.")); LIB = null; await showLib(); selectRel(r.rel); };
-    $("#sDl").onclick = () => location.href = "/dl/" + encPath(x.rel);
-    $("#sDel").onclick = () => deleteItem(x);
-    if ($("#sTry")) $("#sTry").onclick = () => tryDisk(x);
-    if ($("#sCard")) $("#sCard").onclick = () => diskCard(x);
-    return;
-  }
-  b.innerHTML = `<b>${esc(x.name)}</b>
-    ${isDisk ? `<button class="btn" id="sCard" title="${T("Écran titre, notes, favori, versions", "Title screen, notes, favorite, versions")}">${T("Fiche", "Card")}</button>` : ""}
-    ${isDisk && canTry(x) ? `<button class="btn" id="sTry" title="${T("Lancer ce disque dans un Apple //e émulé, dans le navigateur", "Run this disk on an emulated Apple //e, in the browser")}">▶ ${T("Lancer ici", "Run here")}</button>` : ""}
-    ${isDisk ? `<button class="btn" id="sCat" title="${T("Lister les fichiers de ce disque, comme CATALOG sous ProDOS", "List the files on this disk, like CATALOG in ProDOS")}">Catalog</button>` : ""}
-    ${x.kind === "audio" ? `<button class="btn" id="sPlay">${T("Écouter","Play")}</button>` : ""}
-    ${x.kind === "picture" ? `<button class="btn" id="sView">${T("Voir","View")}</button>` : ""}
-    <button class="btn" id="sDl" title="${T("Copier ce fichier sur votre ordinateur", "Copy this file to your computer")}">${T("Télécharger","Download")}</button>
-    ${isDisk ? `<button class="btn needs-user" id="sSnap" title="${T("Copie datée à côté de l'original : un point de sauvegarde avant un essai", "A dated copy beside the original: a save point before you try something")}">${T("Instantané","Snapshot")}</button>` : ""}
-    ${isDisk ? `<button class="btn needs-user" id="sMine" title="${T("Une copie rien qu'à vous, dans votre dossier perso : vos sauvegardes et meilleurs scores y restent, sans toucher l'original des autres", "A copy just for you, in your personal folder: your saves and high scores stay on it, without touching everyone else's original")}">${T("Ma copie","My copy")}</button>` : ""}
-    <button class="btn needs-admin" id="sRen">${T("Renommer","Rename")}</button>
-    <button class="btn needs-admin" id="sMove">${T("Déplacer","Move")}</button>
-    <button class="btn needs-admin" id="sDel">${T("Corbeille","Trash")}</button>`;
-  if ($("#sTry")) $("#sTry").onclick = () => tryDisk(x);
-  if (isDisk) { $("#sCat").onclick = () => catalog(x.rel, ""); $("#sSnap").onclick = () => snapshot(x); $("#sMine").onclick = () => myCopy({rel: x.rel}); $("#sCard").onclick = () => diskCard(x); }
-  if ($("#sPlay")) $("#sPlay").onclick = () => playTrack(x);
-  if ($("#sView")) $("#sView").onclick = () => viewPicture(x);
-  $("#sDl").onclick = () => location.href = "/dl/" + encPath(x.rel);
-  $("#sRen").onclick = () => renameItem(x);
-  $("#sMove").onclick = () => moveItem(x);
-  $("#sDel").onclick = () => deleteItem(x);
+  const acts = mainActs(x), rest = menuItems(moreActs(x));
+  b.innerHTML = `<b class="selname">${esc(x.name)}</b>
+    ${x.kind === "other" ? `<span class="warnc">${esc(whyText(x))}.</span> ${x.code && WHYMORE[x.code] ? `<span class="mute">${esc(WHYMORE[x.code]())}</span>` : ""}` : ""}
+    ${acts.map((m, i) => `<button class="btn${i ? "" : " runhere"}" data-a="${i}" title="${esc(m.d || "")}">${esc(m.t)}</button>`).join(" ")} ${rest.length ? more : ""}`;
+  $$("[data-a]", b).forEach(el => el.onclick = () => acts[+el.dataset.a].fn());
+  if ($("#sMore")) $("#sMore").onclick = e => openMenu(e.currentTarget, rest);
 }
 /* ▶ Run here: apple2js (Apple //e emulator, MIT) built into the Docker image.
    The disk is loaded into the browser's memory: nothing is written back. */
