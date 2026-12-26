@@ -1,4 +1,4 @@
-/* CoED: the 📸 button over the ▶ Try emulator (apple2js stays untouched:
+/* CoED: the 📸 button over the ▶ Run here emulator (apple2js stays untouched:
    CoED adds this script when it serves the page). A capture is the
    emulator's screen as a PNG, kept on the NAS in the disk's card. */
 (function () {

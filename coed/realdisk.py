@@ -399,8 +399,8 @@ def page_archived(p, q, user):
             else:
                 p.t(p.T("Tous les blocs ont été lus.", "Every block was read."))
             if d["ext"] == ".dsk":
-                p.wrap(p.T("La carte ne démarre pas DOS 3.3 : écrivez-le sur une vraie disquette, ou Essayer dans la console.",
-                           "The card does not start DOS 3.3: write it to a real floppy, or Try it in the console."))
+                p.wrap(p.T("La carte ne démarre pas DOS 3.3 : écrivez-le sur une vraie disquette, ou Lancer ici dans CoED.",
+                           "The card does not start DOS 3.3: write it to a real floppy, or Run here in CoED."))
             else:
                 p.item(p.T("Voir la fiche", "Open the sheet"), "/a2/disk?i=" + A._key(d["rel"]))
     p.item(p.T("Archiver une autre", "Archive another"), "=/a2/fd/")
@@ -564,10 +564,10 @@ def gs_archived(p, q, user):
             else:
                 y = _gs_say(p, 80, p.T("Tous les blocs ont été lus.", "Every block was read."))
             if d["ext"] == ".dsk":
-                _gs_say(p, y + 6, p.T("La carte ne démarre pas DOS 3.3 : écrivez-le sur une vraie disquette, ou Essayer "
-                                      "dans la console.",
-                                      "The card does not start DOS 3.3: write it to a real floppy, or Try it in the "
-                                      "console."), GREY)
+                _gs_say(p, y + 6, p.T("La carte ne démarre pas DOS 3.3 : écrivez-le sur une vraie disquette, ou Lancer ici "
+                                      "dans CoED.",
+                                      "The card does not start DOS 3.3: write it to a real floppy, or Run here "
+                                      "in CoED."), GREY)
             else:
                 sheet = "/gs/disk?i=" + A._key(d["rel"])
     p.button(32, 150, 70, p.T("Retour", "Back"), "!back", default=True, first=True)

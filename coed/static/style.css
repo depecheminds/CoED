@@ -727,3 +727,8 @@ ul.iiisteps li { margin:0 0 6px; }
 #emuBox .bar2 .btn:hover { background:#666; }
 #emuBox .bar2 .btn::before, #emuBox .bar2 .btn::after { content:none !important; }
 #emuBox iframe { flex:1; width:100%; border:0; }
+
+/* the card's run button: the one to see first */
+#dlg button.btn.runhere { font-weight:bold; }
+body.tpro #dlg button.btn.runhere { background:var(--p-accent); border-color:var(--p-accent); color:var(--p-on); }
+body.tpro #dlg button.btn.runhere:hover { background:var(--p-accent-h); }

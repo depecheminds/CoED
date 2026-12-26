@@ -175,7 +175,7 @@ EMU_HD = 800 * 1024      # apple2js: from this size on, an image goes to the har
 
 
 def emu_image(path):
-    """The image as ▶ Try needs it, or None when the file is right as it is.
+    """The image as ▶ Run here needs it, or None when the file is right as it is.
     apple2js puts everything under 800 KB in the 5.25" drive: a small .hdv is
     dropped without a word there, and any size but 140 KB cannot work. Those
     get empty blocks at the end, up to 800 KB, so that they land on the hard
