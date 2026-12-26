@@ -55,7 +55,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.29.2"
+VERSION = "1.29.3"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -2150,8 +2150,13 @@ class Web(BaseHTTPRequestHandler):
                     name = more.add_capture(rel, self.rfile.read(n))
                 except ValueError:
                     raise Bad("PNG seulement")
+                # the disk's first picture goes on its card at once; one that is
+                # already there is only replaced when the user says so
+                pic = q.get("auto") == "1" and not extras.META.get(rel, {}).get("shot")
+                if pic:
+                    more.capture_promote(rel, name)
                 weblog("emulator capture for %s" % rel)
-                return self.send(200, {"ok": True, "name": name, "caps": more.captures(rel)})
+                return self.send(200, {"ok": True, "name": name, "pic": bool(pic), "caps": more.captures(rel)})
             name = clean_segment(q.get("name"), "nom de fichier")
             self.need(q.get("to") == "local" or q.get("replace") == "1" and "admin" or "user")
             L = lib()
