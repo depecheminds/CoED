@@ -388,7 +388,7 @@ Chaque fiche de disque gagne une partie **Fiche du jeu**. CoED remplit lui-même
 
 <p align="center"><img src="docs/screenshots/emu-capture.png" width="70%" alt="Le bouton de capture sur l'émulateur"></p>
 
-Dans **▶ Lancer ici**, un bouton rond **📸** attend en bas à droite. Un appui garde l'écran de l'émulateur en PNG dans la fiche du disque (**Captures de l'émulateur**, les 12 dernières). Sous chacune, **Photo** en fait l'image de la fiche (celle que montrent la mosaïque et le mode soirée), **✕** la supprime. Les fichiers de l'émulateur ne sont pas modifiés : CoED ajoute le bouton en servant la page. Il faut un compte utilisateur (les invités regardent, sans capturer).
+Dans **▶ Lancer ici**, le bouton **📸 Capturer l'écran** est dans la barre du haut (en bas à droite quand l'émulateur est dans son propre onglet). Un appui garde l'écran de l'émulateur en PNG dans la fiche du disque (**Captures de l'émulateur**, les 12 dernières) et, si la fiche n'a pas encore d'image à elle, en fait son image. Si elle en a une, CoED demande avant de la remplacer (1.29.3). Les disquettes que la carte CoGS ne peut pas monter (DOS 3.3, .woz...) ont aussi une fiche, pour leur image et leurs notes. Sous chacune, **Photo** en fait l'image de la fiche (celle que montrent la mosaïque et le mode soirée), **✕** la supprime. Les fichiers de l'émulateur ne sont pas modifiés : CoED ajoute le bouton en servant la page. Il faut un compte utilisateur (les invités regardent, sans capturer).
 
 ### 5.15 À jouer, depuis l'iPhone (1.11)
 
