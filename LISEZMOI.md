@@ -113,7 +113,7 @@ Trois morceaux s'emboîtent. Si vous ne retenez qu'une phrase : **la carte lit l
 
 **L'Apple /// aussi** (1.21) : la même carte CoGS démarre SOS sur un Apple ///. CoED crée le dossier `iii` et le disque WORK que la carte cherche, reconnaît les disques SOS, ajoute un catalogue Apple /// (bibliothèque du Washington Apple Pi) et un look Apple /// (5.26).
 
-**CoED sur l'Apple II lui-même** (1.18 à 1.26) : COED.SYSTEM, sur une disquette ProDOS de 140 Ko que CoED fabrique pour vous. Il parcourt la bibliothèque, les dossiers, les favoris et les fiches, et démarre un disque par la carte. Il tourne en 40 ou 80 colonnes sur ][+, //e, IIc ou IIGS, affiche les accents sur un Apple français, a une démo sans carte, et écrit ou archive de **vraies disquettes** par la carte (1.26, vérifié pour l'instant dans un émulateur seulement) (5.23).
+**CoED sur l'Apple II lui-même** (1.18 à 1.28) : COED.SYSTEM, sur une disquette ProDOS de 140 Ko que CoED fabrique pour vous. Il parcourt la bibliothèque, les dossiers, les favoris et les fiches, et démarre un disque par la carte. Il tourne en 40 ou 80 colonnes sur ][+, //e, IIc ou IIGS, affiche les accents sur un Apple français, a une démo sans carte, et écrit ou archive de **vraies disquettes** par la carte (1.26, vérifié pour l'instant dans un émulateur seulement) (5.23).
 
 **CoED sur le IIGS lui-même** (1.22) : un programme en Super Hi-Res, à la souris, avec les jaquettes en couleurs, qui démarre depuis son propre disque. Il écrit et archive aussi de **vraies disquettes** (1.29, vérifié pour l'instant dans un émulateur seulement) (5.27).
 
@@ -720,7 +720,7 @@ Ce qui demande encore la méthode manuelle ci-dessous : une version dont le mani
 * si ACIM change d'une façon que CoED ne connaît pas encore, rien ne casse dans votre dos ;
 * si un fichier téléchargé n'est pas exactement celui attendu (téléchargement coupé, copie modifiée), la construction s'arrête avec `sha256sum: WARNING` au lieu de le lancer.
 
-Épinglé aujourd'hui : ACIM 0.5, commit `ebe9602`.
+Épinglé aujourd'hui : ACIM 0.7, commit `d2a3a96` (CoED 1.29.1). CoED marche aussi avec ACIM 0.5, celui des images construites avant : **Mettre à jour** continue d'y fonctionner, et seule une reconstruction apporte ACIM 0.7. Ce que la 0.7 ajoute (un disque fait avec un dossier d'images, une arborescence mémorisée) est dans l'écran texte d'ACIM, que CoED n'affiche pas ; ce que lit la carte ne change pas.
 
 **Être prévenu quand il y a du nouveau.** Une fois par jour, CoED demande à GitHub s'il existe un ACIM ou un CoED plus récent, et à a2cogs.com s'il existe un firmware de carte ou des titres de catalogue plus récents (section 5.4). Les admins voient alors une petite note **★** discrète dans la barre d'état (un clic mène ici). Rien n'est téléchargé ni installé tout seul. Pour couper : `COED_UPDATE_CHECK=0`.
 
@@ -737,8 +737,8 @@ Lisez d'abord ce qui a changé sur [github.com/rperissi/acim/commits](https://gi
 
 **Sans Docker** : Python 3.8 ou plus, puis
 ```sh
-curl -O https://raw.githubusercontent.com/rperissi/acim/ebe96023262c73649b93e97ae5755b6272945894/cim.py
-curl -O https://raw.githubusercontent.com/rperissi/acim/ebe96023262c73649b93e97ae5755b6272945894/img2shr.py
+curl -O https://raw.githubusercontent.com/rperissi/acim/d2a3a9612fd20724254387225828e6cd38598190/cim.py
+curl -O https://raw.githubusercontent.com/rperissi/acim/d2a3a9612fd20724254387225828e6cd38598190/img2shr.py
 ACIM_DIR=. COED_DATA=./coed-data python3 coed/run.py --headless --name "CoGS" "/chemin/vers/Disk Images"
 ```
 (`ffmpeg`, et `pip install pillow numpy`, pour les conversions.)

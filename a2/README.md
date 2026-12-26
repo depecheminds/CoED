@@ -17,7 +17,7 @@ A ProDOS 8 program for the ][+, the //e and the IIGS that browses CoED from the 
 
 **Thin client.** Every page is made by `coed/a2.py` on the NAS and sent as a few lines of ASCII (`kind|fields`, described at the top of `coed.c`). The Apple shows them, moves the bar, asks for text and boots. So the menus grow with CoED, and the floppy stays the same.
 
-**Card protocol used** (CoGS Technical Reference): HTTP `$20` with RETAIN, then STREAM_READ `$71` on handle 2 to pull the page (the way that also works from a disk the card itself serves); CAT_URL_GET `$5A` and VOL_URL_GET `$54` to find the NAS; VOL_URL_SET `$53` then `JMP $Cn00` to boot. The slot scan only probes slots whose ROM looks like a SmartPort device, so a Disk II is never touched.
+**Card protocol used** (CoGS Technical Reference): HTTP `$20` with RETAIN, then STREAM_READ `$71` on handle 2 to pull the page (the way that also works from a disk the card itself serves); CAT_URL_GET `$5A` and VOL_URL_GET `$54` to find the NAS; VOL_URL_SET `$53` then `JMP $Cn00` to boot. The slot scan is the CoGS SDK's presence check; it skips a slot whose ROM is a Disk II controller.
 
 **Real floppies.** `coed/realdisk.py` is the NAS side. To the floppy: GET `/a2/fd/blk` with RETAIN, 56 blocks at a time, pulled a track at a time through handle 2. From the floppy: POST `/a2/fd/up`, two blocks at a time, since a card command holds 2048 bytes in all. Both carry a two-byte checksum. The page text at `$0800` doubles as the track buffer, and the formatter's timed code runs at `$1E80`.
 
