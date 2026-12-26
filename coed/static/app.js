@@ -553,7 +553,8 @@ const addMenu = () => [
   {h: T("Importer", "Import")},
   {t: T("Depuis cet appareil…", "From this device…"), d: T("Ou glissez les fichiers sur la liste", "Or drop the files on the list"), fn: () => pickUpload(CUR), need: "user"},
   {t: T("Depuis le web…", "From the web…"), d: T("Coller l'adresse d'une image disque", "Paste the address of a disk image"), fn: webImport, need: "user"},
-  {t: "Asimov…", d: T("Parcourir la grande archive Apple II", "Browse the big Apple II archive"), fn: asimov, need: "user"}];
+  {t: "Asimov…", d: T("Parcourir la grande archive Apple II", "Browse the big Apple II archive"), fn: asimov, need: "user"},
+  {t: "apple3.org…", d: T("Les disques Apple ///, rangés dans le dossier iii", "The Apple /// disks, put in the iii folder"), fn: apple3Archive, need: "user"}];
 const toolsMenu = () => [
   {h: T("Organiser", "Organize")},
   {t: T("Ranger…", "Tidy up…"), d: T("Proposer un dossier pour chaque disque", "Suggest a folder for each disk"), fn: tidyUp, need: "user"},
@@ -1213,7 +1214,7 @@ async function showAsimov() {
       <button class="btn${ASRC === "asi" ? " on" : ""}" data-src="asi">Asimov</button>
       <button class="btn${ASRC === "bdx" ? " on" : ""}" data-src="bdx">Brutal Deluxe</button>
       <button class="btn${ASRC === "w2gs" ? " on" : ""}" data-src="w2gs">What is the 2gs?</button>
-      <button class="btn${ASRC === "a3" ? " on" : ""}" data-src="a3">Apple ///</button>
+      <button class="btn${ASRC === "a3" ? " on" : ""}" data-src="a3">Apple /// (apple3.org)</button>
       <button class="btn${ASRC === "a2doc" ? " on" : ""}" data-src="a2doc">Doc Project</button></div>
     ${ATIP()}
     ${ASRC === "bdx" ? tip(`<b>Brutal Deluxe</b> (brutaldeluxe.fr) conserve trois grandes collections : <b>IIGS</b> (les collections GS), <b>France</b> (≈ 150 éditeurs français, un dossier chacun) et <b>Underground</b> (≈ 100 groupes de crackers et de démos). Même principe qu'Asimov : CoED parcourt les dossiers en douceur (requêtes sortantes seulement, rien n'est ouvert sur le NAS), garde la liste et la rafraîchit chaque semaine. Le menu des dossiers filtre par collection, ou par éditeur / groupe.`,
@@ -2344,6 +2345,17 @@ async function nextDialog() {
 /* ============================================================ 1.11: THE WEEKLY WALL */
 let WALLDAYS = 7;
 /* ============================================================ APPLE /// (1.21) */
+/* Straight to the apple3.org disks in Archives, with no filter left over. The
+   list takes about a minute to read: the first visit of an admin starts it. */
+async function apple3Archive() {
+  ASRC = localStorage.coedASrc = "a3"; AQ = AM = AC = AF = ""; APAGE = 0;
+  go("asi");
+  if (!can("admin")) return;
+  try {
+    const A = await api("/api/asimov?src=a3");
+    if ((!A.count || A.old) && !A.job.on) { await api("/api/asimov/build", {src: "a3"}); paintAsimov(); }
+  } catch (e) {}
+}
 /* The same CoGS card boots SOS on an Apple /// (a2cogs.com/iii/). There,
    Browse Disks > Your source shows the disks in the share's "iii" folder,
    and a blank volume named WORK in it keeps your files. This box gets the
@@ -2375,7 +2387,7 @@ async function apple3Dialog() {
   const p = dialog("Apple ///", h, [{label: T("Fermer", "Close"), primary: true, value: null}]);
   $("#iSetup").onclick = async () => { const r = await act("iii/setup", {blocks: +$("#iSize").value}); toast(r.made ? T(`Prêt : ${r.made} créé.`, `Ready: ${r.made} created.`) : T("Dossier iii prêt.", "iii folder ready.")); LIB = null; $("#overlay").classList.remove("show"); if (dlgResolve) dlgResolve(null); await showLib(); apple3Dialog(); };
   $("#iGather").onclick = async () => { const r = await act("iii/gather", {}); toast(T(`${r.moved.length} disque(s) rangé(s) dans iii`, `${r.moved.length} disk(s) moved into iii`) + (r.skipped.length ? T(` · ${r.skipped.length} déjà présent(s) sous ce nom`, ` · ${r.skipped.length} already there under that name`) : "")); LIB = null; $("#overlay").classList.remove("show"); if (dlgResolve) dlgResolve(null); await showLib(); apple3Dialog(); };
-  $("#iArch").onclick = () => { $("#overlay").classList.remove("show"); if (dlgResolve) dlgResolve(null); ASRC = localStorage.coedASrc = "a3"; AC = ""; APAGE = 0; go("asi"); };
+  $("#iArch").onclick = () => { $("#overlay").classList.remove("show"); if (dlgResolve) dlgResolve(null); apple3Archive(); };
   await p;
 }
 
