@@ -578,7 +578,7 @@ const folderMenu = f => [
 function mainActs(x) {
   if (x.kind === "audio") return [{t: T("Écouter", "Play"), fn: () => playTrack(x)}];
   if (x.kind === "picture") return [{t: T("Voir", "View"), fn: () => viewPicture(x)}];
-  const run = canTry(x) && {t: "▶ " + T("Lancer ici", "Run here"), d: T("Lancer ce disque dans un Apple //e émulé, dans le navigateur", "Run this disk on an emulated Apple //e, in the browser"), fn: () => tryDisk(x)};
+  const run = canTry(x) && {t: "▶ " + T("Lancer ici", "Run here"), d: runTip(x), fn: () => tryDisk(x)};
   const card = {t: T("Fiche", "Card"), d: T("Écran titre, notes, favori, versions", "Title screen, notes, favorite, versions"), fn: () => diskCard(x)};
   if (x.kind === "disk") return [run, card].filter(Boolean);
   const conv = x.code === "prodos" && {t: T("Convertir maintenant", "Convert now"), need: "user", fn: async () => { const r = await act("convert", {rel: x.rel}, T("Converti en .po.", "Converted to .po.")); LIB = null; await showLib(); selectRel(r.rel); }};
@@ -617,19 +617,29 @@ function paintSel() {
   $$("[data-a]", b).forEach(el => el.onclick = () => acts[+el.dataset.a].fn());
   if ($("#sMore")) $("#sMore").onclick = e => openMenu(e.currentTarget, rest);
 }
-/* ▶ Run here: apple2js (Apple //e emulator, MIT) built into the Docker image.
+/* ▶ Run here: apple2js (Apple //e emulator, MIT) built into the Docker image,
+   and MAME for the IIGS and the Apple ///, downloaded once (coed/mame.py).
    The disk is loaded into the browser's memory: nothing is written back. */
-const canTry = x => ME.emu && /^(po|2mg|hdv|dsk|do|nib|woz)$/.test(x.ext || (x.file || "").split(".").pop().toLowerCase());
+const EMUS = {a2: "Apple //e", apple2gs: "Apple IIGS", apple3: "Apple ///"};
+let EMUPICK = {};                                       // disk -> the machine picked in the emulator's bar
+try { EMUPICK = JSON.parse(localStorage.coedEmuPick || "{}") || {}; } catch (e) { /* unreadable: start again */ }
+/* The machine a disk is for: the one picked last time in this browser, else
+   what is on the disk. A disk CoED cannot read (a protected .woz...)
+   says nothing: the iii folder decides then. */
+const emuFor = x => EMUS[EMUPICK[x.rel]] ? EMUPICK[x.rel] : x.mach === "gs" || x.gsrc ? "apple2gs" : x.mach === "iii" || x.kind === "other" && /^iii(\/|$)/i.test(x.folder || "") ? "apple3" : "a2";
+const runTip = x => T(`Lancer ce disque dans un ${EMUS[emuFor(x)]} émulé, dans le navigateur`, `Run this disk on an emulated ${EMUS[emuFor(x)]}, in the browser`);
+const canTry = x => (ME.emu || emuFor(x) !== "a2") && /^(po|2mg|hdv|dsk|do|nib|woz)$/.test(x.ext || (x.file || "").split(".").pop().toLowerCase());
 /* The emulator opens over CoED, in the same page: a new tab is what pop-up
    blockers stop without a word. Esc stays with the Apple II. */
-function openEmu(x, src) {
+function openEmu(x, m) {
   closeEmu();
   const name = x.name || x.file || "";
+  const src = (m === "a2" ? "/emu/apple2jse.html#" : "/mame.html?m=" + m + "#") + encodeURIComponent(location.origin + "/dl/emu/" + encPath(x.rel));
   let shot = false;
   const back = document.activeElement;
   const w = document.createElement("div");
   w.id = "emuBox";
-  w.innerHTML = `<div class="bar2"><b>▶ ${esc(name)}</b>${can("user") ? `<button class="btn cap" id="emuCap" disabled title="${T("Garder l'écran affiché comme image de ce disque", "Keep the screen shown as this disk's picture")}">📸 ${T("Capturer l'écran", "Capture the screen")}</button>` : ""}<a class="btn" id="emuTab" target="_blank" rel="noopener">${T("Dans un onglet", "In a tab")}</a><button class="btn" id="emuX">✕ ${T("Fermer", "Close")}</button></div><iframe title="Apple //e" allow="autoplay; gamepad; fullscreen; clipboard-read; clipboard-write"></iframe>`;
+  w.innerHTML = `<div class="bar2"><b>▶ ${esc(name)}</b><select id="emuM" aria-label="${T("Machine émulée", "Emulated machine")}" title="${T("Essayer ce disque sur une autre machine", "Try this disk on another machine")}">${Object.keys(EMUS).filter(k => k !== "a2" || ME.emu).map(k => `<option value="${k}"${k === m ? " selected" : ""}>${EMUS[k]}</option>`).join("")}</select>${can("user") ? `<button class="btn cap" id="emuCap" disabled title="${T("Garder l'écran affiché comme image de ce disque", "Keep the screen shown as this disk's picture")}">📸 ${T("Capturer l'écran", "Capture the screen")}</button>` : ""}<a class="btn" id="emuTab" target="_blank" rel="noopener">${T("Dans un onglet", "In a tab")}</a><button class="btn" id="emuX">✕ ${T("Fermer", "Close")}</button></div><iframe title="${EMUS[m]}" allow="autoplay; gamepad; fullscreen; clipboard-read; clipboard-write"></iframe>`;
   document.body.appendChild(w);
   const f = w.querySelector("iframe");
   f.onload = () => {
@@ -643,6 +653,7 @@ function openEmu(x, src) {
   f.src = src;
   $("#emuTab").href = src;
   $("#emuTab").onclick = () => setTimeout(closeEmu, 0);
+  $("#emuM").onchange = e => { EMUPICK[x.rel] = e.target.value; localStorage.coedEmuPick = JSON.stringify(EMUPICK); tryDisk(x, e.target.value); };
   $("#emuX").onclick = async () => {
     closeEmu();
     if (back && back.isConnected) back.focus();
@@ -650,12 +661,43 @@ function openEmu(x, src) {
   };
 }
 function closeEmu() { const w = $("#emuBox"); if (w) w.remove(); }
-function tryDisk(x) {
-  const url = location.origin + "/dl/emu/" + encPath(x.rel);
-  openEmu(x, "/emu/apple2jse.html#" + encodeURIComponent(url));
+async function tryDisk(x, m) {
+  m = m || emuFor(x);
+  if (m !== "a2" && !(ME.mame || {})[m]) { closeEmu(); if (!await getEmu(m)) return; }
+  openEmu(x, m);
   if (!localStorage.coedEmuTip) {
     localStorage.coedEmuTip = 1;
-    toast(T("Apple //e émulé : le disque est chargé dans le navigateur, rien n'est écrit sur le NAS.", "Emulated Apple //e: the disk is loaded in the browser, nothing is written to the NAS."));
+    toast(T("Le disque est chargé dans le navigateur, rien n'est écrit sur le NAS.", "The disk is loaded in the browser, nothing is written to the NAS."));
+  }
+}
+/* The IIGS and the Apple /// are downloaded the first time, by an admin. */
+async function getEmu(m) {
+  const now = async () => { const r = (await api("/api/emu/mame", {})).mame; ME.mame = {}; for (const k in r) ME.mame[k] = r[k].ready; return r[m]; };
+  let s = await now();
+  if (s.ready) return true;
+  const name = EMUS[m];
+  if (!can("admin")) { await alertBox(name, T(`<p>L'émulateur ${name} n'est pas encore installé. Demandez à un administrateur de lancer un disque ${name} une première fois.</p>`, `<p>The ${name} emulator is not installed yet. Ask an admin to run ${m === "apple2gs" ? "a IIGS" : "an Apple ///"} disk once.</p>`)); return false; }
+  if (!s.on) {
+    const size = (s.total / 1e6).toFixed(1);
+    if (!await confirmBox(T(`Installer l'émulateur ${name} ?`, `Install the ${name} emulator?`), T(
+      `<p>CoED télécharge une fois ${size.replace(".", ",")} Mo depuis Internet Archive, dans son dossier sur le NAS. Ensuite, ▶ Lancer ici marche sans internet.</p><p class="mute">C'est MAME, un logiciel libre, avec la ROM de la machine. La ROM appartient toujours à Apple : à vous de voir si vous pouvez l'utiliser.</p>`,
+      `<p>CoED downloads ${size} MB once from the Internet Archive, into its folder on the NAS. After that, ▶ Run here works without internet.</p><p class="mute">It is MAME, free software, with the machine's ROM. The ROM still belongs to Apple: whether you may use it is for you to judge.</p>`), T("Télécharger", "Download"))) return false;
+    await act("emu/get", {machine: m});
+  }
+  let open = true;
+  dialog(T("Émulateur ", "Emulator: ") + name, `<p id="emuGet" role="status">${T("Téléchargement…", "Downloading…")}</p><progress id="emuBar" max="100" value="0" style="width:100%"></progress>`, [{label: T("Fermer", "Close"), value: null}]).then(() => { open = false; });
+  for (;;) {
+    try { s = await now(); } catch (e) { /* one missed poll */ }
+    if (!open) return false;                            // closed: the download goes on, the next press finds it
+    if (s.ready) { closeDialog(null); return true; }
+    if (!s.on) {
+      closeDialog(null);
+      await alertBox(name, s.error === "changed" ? T("<p>Le fichier d'Internet Archive a changé : CoED l'a refusé par sécurité. Une prochaine version de CoED suivra.</p>", "<p>The file on the Internet Archive has changed: CoED refused it, to be safe. A later version of CoED will follow it.</p>")
+        : T("<p>Le téléchargement a échoué. Vérifiez que le NAS a accès à internet, puis réessayez.</p>", "<p>The download failed. Check that the NAS has internet access, then try again.</p>"));
+      return false;
+    }
+    $("#emuBar").value = 100 * s.done / s.total;
+    await new Promise(r => setTimeout(r, 700));
   }
 }
 function openItem(x) { if (x.kind === "disk" || x.kind === "other" && canTry(x)) diskCard(x); else if (x.kind === "audio") playTrack(x); else if (x.kind === "picture") viewPicture(x); }
@@ -1696,7 +1738,7 @@ async function diskCard(x) {
       <div class="titlebox">${main ? `${main === "cover" ? `<canvas class="big" id="cCover"></canvas>` : `<img id="cCover" src="/api/pic?rel=${encodeURIComponent(c.rel)}&t=${c.pic.at}" alt="">`}<div class="mute">${main === "cover" ? T("Jaquette du catalogue a2cogs", "Box cover from the a2cogs catalog") + (c.on_iigs ? " · " + T("aussi sur le IIGS", "on the IIGS too") : "") : `${esc(T(...(PICSRC[c.pic.src] || ["", ""])))} · ${esc(c.pic.label)}${picWhat(c.pic.what) ? " · " + picWhat(c.pic.what) : ""}`}${c.title ? ` <button class="btn" id="cSwap">${T("Écran titre", "Title screen")}</button>` : ""}</div>` : ""}<div id="cTBox" ${main ? 'class="hidden"' : ""}>${c.shot ? `<img id="cShot" src="/api/shot?rel=${encodeURIComponent(c.rel)}&t=${Date.now()}" alt="">` : c.title ? `<img id="cTitle" alt=""><div class="mute"><span id="cTFile">${T("Trouvé sur le disque : ", "Found on the disk: ")}${esc(c.title.file)}</span>${c.titles.length > 1 ? ` <span class="nowrap"><button class="btn" id="cTPrev" title="${T("Image précédente trouvée sur le disque", "Previous picture found on the disk")}">◂</button> <span id="cTN"></span> <button class="btn" id="cTNext" title="${T("Autre image trouvée sur le disque. CoED retient votre choix.", "Another picture found on the disk. CoED remembers your pick.")}">${T("Autre image", "Other picture")} ▸</button></span>` : ""}</div>` : `<div class="notitle">${canTry(x) && can("user") ? T("Pas d'écran titre.<br>▶ Lancer ici, puis 📸 Capturer l'écran.", "No title screen.<br>▶ Run here, then 📸 Capture the screen.") : T("Pas d'écran titre.<br>Ajoutez une photo de l'écran !", "No title screen.<br>Add a photo of the screen!")}</div>`}</div>
         <div class="toolbar" style="margin-top:6px"><button class="btn needs-user" id="cPick" title="${T("Voir les images trouvées sur le disque, dans Total Replay, What is the 2gs? et Internet Archive, et en choisir une", "See the pictures found on the disk, in Total Replay, What is the 2gs? and the Internet Archive, and choose one")}">🖼 ${T("Choisir une image…", "Choose a picture…")}</button><button class="btn needs-user" id="cAddShot">${T("Ajouter une photo…", "Add a photo…")}</button>${c.cover ? (c.on_iigs ? "" : `<button class="btn needs-user" id="cIIGS" title="${T("Copier la jaquette dans le dossier Covers : la carte la montre comme boîte du disque dans Browse Disks", "Copy the cover into the Covers folder: the card shows it as the disk's box in Browse Disks")}">${T("Jaquette sur le IIGS", "Cover on the IIGS")}</button>`) : `<button class="btn needs-user" id="cFind" title="${T("Chercher de nouveau, partout, une image pour ce disque", "Look again, everywhere, for a picture of this disk")}">${T("Chercher", "Search again")}</button>`}${c.shot ? `<button class="btn needs-user" id="cDelShot">${T("Retirer", "Remove")}</button>` : ""}</div></div>
       <div>
-        ${canTry(x) ? `<p><button class="btn runhere" id="cTry" title="${T("Lancer ce disque dans un Apple //e émulé, dans le navigateur", "Run this disk on an emulated Apple //e, in the browser")}">▶ ${T("Lancer ici (émulateur)", "Run here (emulator)")}</button></p>` : ""}
+        ${canTry(x) ? `<p><button class="btn runhere" id="cTry" title="${esc(runTip(x))}">▶ ${T("Lancer ici (émulateur)", "Run here (emulator)")}</button></p>` : ""}
         <p><button class="btn" id="cFav">${c.fav ? "★ " + T("Favori", "Favorite") : "☆ " + T("Ajouter aux favoris", "Add to favorites")}</button> <button class="btn needs-user${mounts ? "" : " hidden"}" id="cNext" title="${T("Rien ne s'ouvre ici : le disque va dans « > A JOUER », la liste que la carte montre sur le vrai Apple II", "Nothing opens here: the disk goes in “> A JOUER”, the list the card shows on the real Apple II")}">${c.next ? "📲 " + T("✓ Dans la liste de l'Apple II", "✓ In the Apple II's list") : "📲 " + T("À jouer sur l'Apple II", "Play on the Apple II")}</button> ${c.favs > (c.fav ? 1 : 0) ? `<span class="mute">${T("aussi favori de ", "also a favorite of ")}${c.favs - (c.fav ? 1 : 0)}</span>` : ""}</p>
         <p>${c.volume ? `<b>/${esc(c.volume)}</b> · ` : ""}${mb(x.bytes)}${c.total ? ` · ${c.total - c.free} / ${c.total} ${T("blocs utilisés", "blocks used")}` : ""}${x.boot ? " · " + T("démarre tout seul", "boots by itself") : ""}<br>${c.plays ? `<span>${T(`Lancé ${c.plays} fois par la carte, la dernière le ${dt(c.played)}`, `Started ${c.plays} time${c.plays > 1 ? "s" : ""} by the card, last on ${dt(c.played)}`)}</span><br>` : ""}${c.src ? `<span class="mute" style="word-break:break-all">${T("Venu de ", "From ")}${esc(decodeURIComponent(c.src.replace(/^https?:\/\//, "")))}</span><br>` : ""}<span class="mute">${esc(x.folder || T("(racine)", "(top level)"))}${x.mtime ? " · " + dt(x.mtime) : ""}</span></p>
         <label for="cNote"><b>${T("Notes", "Notes")}</b> <span class="mute">${c.note_by ? T("(par ", "(by ") + esc(c.note_by) + ")" : ""}</span></label>
