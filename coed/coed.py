@@ -49,13 +49,14 @@ import realdisk
 import gs
 import sources
 import sos
+import mame
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.30.0"
+VERSION = "1.31.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -486,7 +487,9 @@ def library_view():
                           "pic": (pictures.STATE.get(rel) or {}).get("file") and pictures.STATE[rel]["at"] or 0,
                           "plays": extras.META.get(rel, {}).get("plays", 0),
                           "played": extras.META.get(rel, {}).get("played", 0),
-                          "mach": extras.machine(i.path)})
+                          "mach": extras.machine(i.path),
+                          # some IIGS games start from a plain ProDOS 8 disk: Asimov's folder tells
+                          "gsrc": "/images/gs/" in extras.META.get(rel, {}).get("src", "")})
         tracks = []
         for kind, cat in (("audio", L.audio), ("picture", L.pictures)):
             for t in cat.tracks:
@@ -1684,7 +1687,7 @@ ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mycopy": "user", "disk/ch
                "daily": "guest", "daily/next": "guest", "info/set": "user", "manuals": "guest", "manual/keep": "user",
                "manual/forget": "user", "capture/del": "user", "capture/use": "user", "next/list": "guest",
                "next/add": "user", "next/del": "user", "music": "guest", "playlist/save": "user",
-               "playlist/del": "user", "stations/save": "user", "wall": "guest", "bul": "guest", "bul/msg/add": "user", "bul/msg/del": "user", "iii": "guest", "iii/setup": "user", "iii/gather": "user"}   # everything else: admin
+               "playlist/del": "user", "stations/save": "user", "wall": "guest", "bul": "guest", "bul/msg/add": "user", "bul/msg/del": "user", "iii": "guest", "iii/setup": "user", "iii/gather": "user", "emu/mame": "guest"}   # everything else: admin
 
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
@@ -1707,6 +1710,7 @@ ACTIONS = {
     "bul/feed/add": bulletin.act_feed_add, "bul/feed/del": bulletin.act_feed_del,
     "bul/msg/add": bulletin.act_msg_add, "bul/msg/del": bulletin.act_msg_del,
     "iii": lambda a: {"iii": sos.view()}, "iii/setup": sos.act_setup, "iii/gather": sos.act_gather,
+    "emu/mame": lambda a: {"mame": mame.view()}, "emu/get": mame.act_get,
 }
 
 
@@ -1858,6 +1862,26 @@ class Web(BaseHTTPRequestHandler):
             data = data.replace(b"</body>", b'<script src="/coed-emu.js"></script></body>', 1)
         self.send(200, data, ctype)
 
+    def mame_file(self, name):
+        """A file of the IIGS or Apple /// emulator (mame.py). After login
+        only: the machine's ROM is among them. The browser may keep them:
+        they are pinned, and mame.html asks by version."""
+        p = mame.path_of(name)
+        if not p:
+            return self.send(404, {"error": "introuvable"})
+        with open(p, "rb") as f:
+            data = f.read()
+        self.send_response(200)
+        if name.endswith(".gz"):
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Type", "text/javascript; charset=utf-8" if name.endswith(".js.gz") else
+                         "application/wasm" if name.endswith(".wasm.gz") else "application/zip")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "private, max-age=2592000")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
     # -- verbs
     def do_HEAD(self):
         self.do_GET()
@@ -1871,7 +1895,8 @@ class Web(BaseHTTPRequestHandler):
             if path == "/api/whoami":
                 return self.send(200, {"user": REQ.user, "role": REQ.role, "accounts": ACCOUNTS.enabled,
                                        "app": APP_NAME, "lang": REQ.lang, "home": getattr(REQ, "home", ""),
-                                       "version": VERSION, "emu": bool(EMU_DIR)})
+                                       "version": VERSION, "emu": bool(EMU_DIR),
+                                       "mame": {m: mame.ready(m) for m in mame.FILES}})
             if path.startswith("/emu/"):
                 return self.emu(path[len("/emu/"):])
             if not path.startswith("/api/") and not path.startswith("/dl/"):
@@ -1966,11 +1991,13 @@ class Web(BaseHTTPRequestHandler):
                 p = lib_path(q.get("rel", ""))
                 with open(extras.shot_file(rel_of(p)), "rb") as f:
                     return self.send(200, f.read(), "image/png")
+            if path.startswith("/dl/mame/"):
+                return self.mame_file(path[len("/dl/mame/"):])
             if path.startswith("/dl/emu/"):
                 p = lib_path(urllib.parse.unquote(path[len("/dl/emu/"):]))
                 if not os.path.isfile(p):
                     raise Bad("introuvable")
-                img = extras.emu_image(p)
+                img = None if q.get("raw") else extras.emu_image(p)      # raw: for MAME, which takes every size
                 if img:
                     return self.send(200, img, "application/octet-stream")
                 return self.send_file(p, os.path.basename(p))
@@ -2262,6 +2289,7 @@ def start(module, port, data_dir):
     selfupdate.init(sys.modules[__name__], data_dir)
     sources.init(sys.modules[__name__], data_dir)
     sos.init(sys.modules[__name__])
+    mame.init(sys.modules[__name__], data_dir)
     everywhere.init(sys.modules[__name__])
     bulletin.init(sys.modules[__name__], extras, data_dir)
     a2.init(sys.modules[__name__], extras, more, data_dir)

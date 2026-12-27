@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoED · MAME</title>
+<style>
+  html, body { margin:0; height:100%; background:#000; color:#ddd; font:15px system-ui, sans-serif; overflow:hidden; }
+  body { display:flex; flex-direction:column; }
+  #box { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; position:relative; container-type:size; }
+  /* A real monitor is 4:3; MAME sets a size in pixels on the canvas itself */
+  #canvas { width:min(100cqw, 133.33cqh) !important; height:min(100cqh, 75cqw) !important; outline:0; }
+  #canvas.wait { visibility:hidden; }
+  #msg { position:absolute; left:16px; right:16px; text-align:center; line-height:1.5; }
+  #keys { padding:6px 12px; font-size:13px; color:#aaa; text-align:center; }
+</style>
+</head>
+<body>
+<div id="box"><canvas id="canvas" class="wait" tabindex="0"></canvas><div id="msg"></div></div>
+<div id="keys"></div>
+<script>
+/* CoED: the page of the IIGS and Apple /// emulators (MAME compiled for the
+   browser, see coed/mame.py).  /mame.html?m=apple2gs#<address of the disk>
+   The disk is loaded into the browser's memory: nothing is written back. */
+(function () {
+  "use strict";
+  var fr = (navigator.language || "").toLowerCase().indexOf("fr") === 0 || document.cookie.indexOf("coedlang=fr") >= 0;
+  if (document.cookie.indexOf("coedlang=en") >= 0) fr = false;
+  var T = function (f, e) { return fr ? f : e; };
+  var $ = function (i) { return document.getElementById(i); };
+  var say = function (t) { $("msg").textContent = t; };
+  var gs = new URLSearchParams(location.search).get("m") !== "apple3";
+  var m = gs ? "apple2gs" : "apple3", V = "?v=1";
+  var url = decodeURIComponent(location.hash.slice(1)).split("|")[0];
+  document.documentElement.lang = fr ? "fr" : "en";
+  document.title = gs ? "IIGS" : "Apple ///";
+  $("keys").textContent = gs
+    ? T("Cliquez l'écran pour donner la souris au IIGS, Échap pour la reprendre. Pomme = Alt gauche, Option = Alt droite, Reset = Ctrl + F12.",
+        "Click the screen to give the mouse to the IIGS, Esc to take it back. Apple = left Alt, Option = right Alt, Reset = Ctrl + F12.")
+    : T("Pomme ouverte = Alt gauche, Pomme pleine = Alt droite, Reset = Ctrl + F12.", "Open Apple = left Alt, Solid Apple = right Alt, Reset = Ctrl + F12.");
+
+  /* MAME draws with WebGL, which empties its picture once shown: a capture
+     would be black. Ask the browser to keep it. */
+  var ctx = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, o) {
+    if (/webgl/.test(kind)) o = Object.assign({}, o, {preserveDrawingBuffer: true});
+    return ctx.call(this, kind, o);
+  };
+
+  function get(u) {
+    return fetch(u).then(function (r) {
+      if (!r.ok) throw new Error(u.split("?")[0].split("/").pop() + " : HTTP " + r.status);
+      return r.arrayBuffer();
+    }).then(function (b) { return new Uint8Array(b); });
+  }
+  function u32(d, at) { return new DataView(d.buffer, d.byteOffset).getUint32(at, true); }
+
+  /* Which drive a disk goes in, from what it is: {opt, name, data} or null. */
+  function drive(name, d) {
+    var ext = name.split(".").pop().toLowerCase();
+    if (ext === "woz") return {opt: d[21] === 2 ? "flop3" : "flop1", name: "disk.woz", data: d};
+    if (ext === "nib") return {opt: "flop1", name: "disk.nib", data: d};
+    if (d[0] === 0x32 && d[1] === 0x49 && d[2] === 0x4D && d[3] === 0x47) {        // 2IMG: without its header
+      var off = u32(d, 24), len = u32(d, 28) || u32(d, 20) * 512;
+      if (off < 64 || off >= d.length) off = 64;
+      ext = u32(d, 12) === 0 ? "do" : u32(d, 12) === 2 ? "nib" : "po";
+      d = d.slice(off, len ? off + len : d.length);
+      if (ext === "nib") return {opt: "flop1", name: "disk.nib", data: d};
+    }
+    if (d.length === 143360) return {opt: "flop1", name: "disk." + (/^(po|do|dsk)$/.test(ext) ? ext : "po"), data: d};
+    if (d.length === 819200) return {opt: "flop3", name: "disk.po", data: d};
+    return {opt: "hard1", name: "disk.hdv", data: d};
+  }
+
+  function start() {
+    say(T("Chargement de l'émulateur…", "Loading the emulator…"));
+    var base = "/dl/mame/", files = [get(base + "mame" + m + ".wasm.gz" + V), get(base + m + ".zip" + V), get(url + "?raw=1")];
+    if (gs) files.push(get(base + "a2cffa02.zip" + V));
+    Promise.all(files).then(function (f) {
+      var k = drive(decodeURIComponent(url.split("?")[0].split("/").pop()), f[2]);
+      if (!gs && k.opt !== "flop1")
+        return say(T("L'Apple /// ne démarre que sur une disquette de 140 Ko. Cette image est un disque dur ou une disquette plus grande.",
+                     "The Apple /// only starts from a 140K floppy. This image is a hard disk or a larger floppy."));
+      var args = [m, "-rompath", "/roms", "-window", "-nokeepaspect", "-skip_gameinfo", "-video", "soft",
+                  "-resolution", gs ? "704x462" : "560x384"];
+      if (gs) args.push("-mouse");
+      if (k.opt === "hard1") args.push("-sl7", "cffa202");
+      args.push("-" + k.opt, "/" + k.name);
+      window.Module = {
+        arguments: args, canvas: $("canvas"), wasmBinary: f[0], screenIsReadOnly: true,
+        print: function (t) { console.log(t); }, printErr: function (t) { console.log(t); },
+        onAbort: function () { say(T("L'émulateur s'est arrêté.", "The emulator stopped.")); $("canvas").classList.add("wait"); },
+        preRun: [function () {
+          var FS = window.FS || window.Module.FS;
+          FS.mkdir("/roms");
+          FS.writeFile("/roms/" + m + ".zip", f[1]);
+          if (gs) FS.writeFile("/roms/a2cffa02.zip", f[3]);
+          FS.writeFile("/" + k.name, k.data);
+          say("");
+          $("canvas").classList.remove("wait");
+          $("canvas").focus();
+        }]
+      };
+      var s = document.createElement("script");
+      s.src = base + "mame" + m + ".js.gz" + V;
+      s.onerror = function () { say(T("Émulateur introuvable sur le NAS.", "Emulator not found on the NAS.")); };
+      document.body.appendChild(s);
+    }).catch(function (e) {
+      say(T("Chargement impossible", "Loading failed") + " (" + (e.message || e) + ")");
+    });
+  }
+  if (url.indexOf(location.origin + "/dl/emu/") !== 0) say(T("Lancez un disque avec « ▶ Lancer ici » dans CoED.", "Start a disk with “▶ Run here” in CoED."));
+  else if (typeof WebAssembly !== "object") say(T("Ce navigateur est trop ancien pour cet émulateur.", "This browser is too old for this emulator."));
+  else start();
+})();
+</script>
+<script src="/coed-emu.js"></script>
+</body>
+</html>

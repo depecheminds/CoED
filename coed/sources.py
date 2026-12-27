@@ -36,6 +36,7 @@ class Source(object):
     key = ""
     label = ""
     root = ""
+    rev = 0            # raised when walk() reads the pages better: an older list is walked again
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -76,7 +77,7 @@ class Source(object):
             if items:
                 items.sort(key=lambda it: (it["n"].lower(), it["f"]))
                 with self.lock:
-                    self.cat.update(built=int(time.time()), root=self.root, items=items, dirs=self.job["dirs"])
+                    self.cat.update(built=int(time.time()), rev=self.rev, root=self.root, items=items, dirs=self.job["dirs"])
                     tmp = self.path + ".tmp"
                     with open(tmp, "w") as f:
                         json.dump(self.cat, f, separators=(",", ":"))
@@ -95,7 +96,7 @@ class Source(object):
         threading.Thread(target=self._run, daemon=True).start()
 
     def due(self):
-        return (self.cat["built"] and time.time() - self.cat["built"] > REFRESH and not self.job["on"]
+        return (self.cat["built"] and (time.time() - self.cat["built"] > REFRESH or self.cat.get("rev", 0) != self.rev) and not self.job["on"]
                 and os.environ.get("COED_ASIMOV_REFRESH", "1") != "0")
 
     def labels(self):
@@ -120,7 +121,7 @@ class Source(object):
                 if fit and self.fit(it) != fit:
                     continue
                 if words:
-                    hay = (it["n"] + " " + it["f"] + " " + it.get("pub", "")).lower()
+                    hay = (it["n"] + " " + it["f"] + " " + it.get("pub", "") + " " + it.get("what", "")).lower()
                     if not all(w in hay for w in words):
                         continue
                 rows.append(it)
@@ -130,7 +131,8 @@ class Source(object):
         out = [dict(it, fit=self.fit(it), url=self.url(it)) for it in sl]
         return {"built": self.cat["built"], "root": self.root, "count": len(items), "dirs": self.cat.get("dirs", 0),
                 "total": total, "page": page, "per": per, "rows": out, "src": self.key,
-                "cats": sorted(cats.items(), key=lambda kv: kv[0].lower()), "labels": self.labels(), "job": dict(self.job)}
+                "cats": sorted(cats.items(), key=lambda kv: kv[0].lower()), "labels": self.labels(), "job": dict(self.job),
+                "old": bool(items) and self.cat.get("rev", 0) != self.rev}
 
     def fit(self, it):
         if it.get("doc"):
@@ -337,21 +339,27 @@ class A2Doc(Source):
 
 # ------------------------------------------------------------ Apple /// (apple3.org)
 
-A3_ID = re.compile(r"DISK\s*ID\s*:?\s*([A-Za-z0-9][A-Za-z0-9._-]*)", re.I)
-A3_SKIP = re.compile(r"^(?:(?:disk\s*id|side\s*(?:\d+|one|two)?)\b\s*:?|(?:image|catalog|title|description)\s*:)\s*", re.I)
+A3_NAME = re.compile(r"^[\s:.-]*(?:PDS?\s+|DISK\s+)?NAME\s*:\s*(.+)$", re.I)
+A3_META = re.compile(r"^[\s:.-]*(?:WAP\s*///?\s*SIG\b.*LIBRARY|(?:PDS?\s+|DISK\s+)?NAME\s*:|(?:DISK\s*(?:ID\b|#))|DISK\s+APPLE-3-WAP|(?:NOT\s+)?BOOTABLE)", re.I)
+A3_WAP = re.compile(r"APPLE-3-WAP-([A-Z]+-\d+)", re.I)
+A3_SIDE = re.compile(r"-\d+([a-z])(\d?)$", re.I)
 
 
 class Apple3(Source):
     """The Washington Apple Pi Apple /// disk library, kept by apple3.org.
     apple3.html lists the categories (one page each under
-    Software/wap/html/a3<topic>.html); each category page lists its disks
-    as "DISK ID: APPLE-3-WAP-..." blocks with a title, a description and
-    one .dsk link per side (Software/wap/images/<ID>a.dsk, b.dsk), plus a
-    .dsk.txt catalog. CoED reads the index, then each category page."""
+    Software/wap/html/a3<topic>.html). On a category page each disk is a
+    bold heading, then a <PRE> block: first one .dsk link per side
+    (../images/APPLE-3-WAP-gam-01a.dsk, b.dsk) with its catalog, then the
+    text, with the title after "PDS NAME:". Some blocks hold several disks,
+    some give the title as "APPLE-3-WAP-AWZ-01:  TITLE", in the heading or
+    the text, and some give none. CoED reads the index, then each page.
+    Checked on the real site on 2026-12-26 (282 disks, 566 images)."""
 
     key = "apple3"
     label = "Apple /// (apple3.org)"
     root = os.environ.get("COED_A3_URL") or "https://apple3.org/"
+    rev = 1            # 1.30.1: titles from the real pages
 
     def labels(self):
         return {}
@@ -377,45 +385,65 @@ class Apple3(Source):
 
     def page(self, url, cat):
         """One category page -> items, one per .dsk link."""
-        src = self._get(url)
-        items = []
-        # the page in order: text pieces and links, so each .dsk link gets the
-        # DISK ID, title and description written above it
-        pos, cur = 0, {"id": "", "lines": []}
-        entries = [cur]
-        for m in A_RE0.finditer(src):
-            h = m.group(1) or m.group(2) or m.group(3) or ""
-            before = src[pos:m.start()]
-            pos = m.end()
-            for line in re.split(r"<br\s*/?>|<p\b[^>]*>|</p>|<h[1-6][^>]*>|</h[1-6]>|<li\b[^>]*>|\n", before, flags=re.I):
-                t = _text(line)
-                if not t:
-                    continue
-                mid = A3_ID.search(t)
-                if mid:
-                    cur = {"id": mid.group(1).rstrip("."), "lines": []}
-                    entries.append(cur)
-                    t = t[mid.end():].strip(" :-")
-                    if not t:
-                        continue
-                cur["lines"].append(t)
-            full = self.local(url, h)
-            if not full or not full.lower().endswith(".dsk"):
+        return self.parse(self._get(url), url, cat)
+
+    def titles(self, lines, ids):
+        """{disk id: title} from a block's lines (its heading first)."""
+        out, names = {}, []
+        for i, t in enumerate(lines):
+            m = A3_NAME.match(t)
+            if m:
+                near = A3_WAP.search(" ".join(x for x in lines[i + 1:i + 4] if not A3_NAME.match(x)))
+                names.append((near.group(1).upper() if near else "", m.group(1)))
                 continue
-            fname = urllib.parse.unquote(full.rsplit("/", 1)[-1])
-            words = [A3_SKIP.sub("", x).strip() for x in cur["lines"]]
-            words = [w for w in words if re.search(r"[A-Za-z]{2}", w)]
-            title = words[0][:60] if words else ""
-            what = " ".join(words[1:])[:200]
-            stem = os.path.splitext(fname)[0]
-            side = ""
-            ms = re.search(r"-\d+([a-z])$", stem, re.I)
-            if ms:
-                side = "side %d" % (ord(ms.group(1).lower()) - 96)
-            if not title:
-                title = (cur["id"] or stem).replace("APPLE-3-WAP-", "")
-            items.append({"n": title + (" (" + side + ")" if side else ""), "file": fname, "f": cat, "c": cat,
-                          "s": 0, "m": "iii", "url": full, "page": url, "id": cur["id"] or stem, "what": what})
+            m = re.match(r"^\W*(?:DISK\s*(?:ID\s*:)?\s*)?APPLE-3-WAP-([A-Z]+-\d+)\s*:\s*(\S.*)$", t, re.I)
+            if m and re.search(r"[A-Za-z]{2}", m.group(2)):
+                out.setdefault(m.group(1).upper(), m.group(2))
+        for d, name in names:
+            if d in ids:
+                out[d] = name
+        if names and len(ids) == 1:
+            out[ids[0]] = names[0][1]
+        elif names and ids and ids[0] not in out:
+            out[ids[0]] = names[0][1]
+        return {d: re.sub(r"\s+", " ", t).strip(" :-")[:60] for d, t in out.items()}
+
+    def parse(self, src, url, cat):
+        items, at = [], 0
+        for m in re.finditer(r"<pre\b[^>]*>(.*?)(?:</pre>|$)", src, re.S | re.I):
+            head, at = src[at:m.start()], m.end()
+            block, links = m.group(1), []
+            for a in A_RE0.finditer(block):
+                full = self.local(url, a.group(1) or a.group(2) or a.group(3) or "")
+                if full and full.lower().endswith(".dsk"):
+                    links.append(full)
+            if not links:
+                continue
+            # the text without its links ("...a.dsk [Catalog]")
+            text = re.sub(r"<a\b[^>]*>.*?</a>", "", block, flags=re.S | re.I)
+            body = [t for t in (_text(x) for x in text.split("\n")) if t]
+            bold = re.findall(r"<b>(.*?)</b>", head, re.S | re.I)
+            lines = ([_text(bold[-1])] if bold else []) + body
+            ids = []
+            for full in links:
+                w = A3_WAP.search(full.rsplit("/", 1)[-1])
+                if w and w.group(1).upper() not in ids:
+                    ids.append(w.group(1).upper())
+            titles = self.titles(lines, ids)
+            words = [t for t in body if not A3_META.match(t) and not re.match(r"^\W*APPLE-3-WAP-\S+", t, re.I)
+                     and re.search(r"[A-Za-z]{2}", t)]
+            what = re.sub(r"^DESCRIPTION\s*:\s*", "", re.sub(r"\s+", " ", " ".join(w.lstrip(" -:") for w in words)), flags=re.I)
+            for full in links:
+                fname = urllib.parse.unquote(full.rsplit("/", 1)[-1])
+                stem = os.path.splitext(fname)[0]
+                w = A3_WAP.search(stem)
+                did = w.group(1).upper() if w else stem
+                ms = A3_SIDE.search(stem)
+                side = " (side %d%s)" % (ord(ms.group(1).lower()) - 96, ", " + ms.group(2) if ms.group(2) else "") if ms else ""
+                title = titles.get(did, "")
+                items.append({"n": (title or did) + side, "file": fname, "f": cat, "c": cat,
+                              "s": 0, "m": "iii", "url": full, "page": url, "id": did,
+                              "what": ((did + " · ") if title else "") + what[:200]})
         return items
 
     def walk(self):
