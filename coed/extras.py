@@ -204,6 +204,24 @@ MACH = {}           # path -> (mtime, size, "gs" | "8" | "8e" | "")
 _PRODOS_VER = re.compile(rb"(?i)PRODOS\s+(?:8\s+V)?(\d\.\d[\d.]*)")
 
 
+def _boots_iii(path):
+    """A floppy with an Apple /// loader of its own (DiagED ///), no SOS files.
+    The Apple /// loads the first block at $A000, the Apple II at $0800: a
+    loader that starts with a jump to $A0xx is for the ///. One that serves
+    both starts like ProDOS's (01 38 B0 03: the II jumps over), then that.
+    ProDOS's own loader jumps to $A1xx: every ProDOS disk has it."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(64)
+            if head[:4] == b"2IMG":
+                f.seek(max(64, struct.unpack_from("<I", head, 24)[0]))
+                head = f.read(64)
+    except (OSError, struct.error):
+        return False
+    j = head[4:7] if head[:4] == b"\x01\x38\xb0\x03" else head[:3]
+    return len(j) == 3 and j[0] == 0x4C and j[2] == 0xA0
+
+
 def machine(path):
     """Which Apple II a disk is for, from what is on it:
     "gs" a GS/OS (SYSTEM/START.GS.OS) or ProDOS 16 (SYSTEM/P16) disk, or IIGS
@@ -211,6 +229,7 @@ def machine(path):
     "8e" ProDOS 8 2.0.x, which needs a 65C02 (enhanced //e, IIc, IIGS),
     "8" ProDOS 8 with a .SYSTEM program: every Apple II with enough memory,
     "iii" an Apple /// disk: SOS.KERNEL, no PRODOS (SOS shares ProDOS's layout),
+    or its own Apple /// loader,
     "" a data disk, or not a ProDOS volume."""
     try:
         st = os.stat(path)
@@ -246,6 +265,8 @@ def machine(path):
                     m = "gs"
     except Exception:
         m = ""
+    if not m and _boots_iii(path):
+        m = "iii"
     MACH[path] = (st.st_mtime, st.st_size, m)
     return m
 
@@ -788,6 +809,16 @@ def set_note(rel, note, user):
         m["note"] = str(note or "")[:4000]
         m["note_by"] = user or ""
         m["updated"] = int(time.time())
+        _save_meta()
+
+
+def set_emu(rel, machine):
+    """The machine ▶ Run here opens this disk on; "" = CoED decides."""
+    with _mlock:
+        if machine:
+            META.setdefault(rel, {})["emu"] = machine
+        elif rel in META:
+            META[rel].pop("emu", None)
         _save_meta()
 
 

@@ -56,7 +56,7 @@ STATIC = os.path.join(HERE, "static")
 EMU_DIR = next((d for d in (os.environ.get("COED_EMU_DIR", ""), "/opt/emu", os.path.join(HERE, "emu"))
                 if d and os.path.isfile(os.path.join(d, "apple2jse.html"))), "")
 TRASH = ".coed-trash"            # hidden from ACIM (dot folder), inside the library
-VERSION = "1.31.0"
+VERSION = "1.32.0"
 APP_NAME = os.environ.get("COED_NAME") or "CoED"
 
 cim = None                            # the imported cim module
@@ -489,7 +489,8 @@ def library_view():
                           "played": extras.META.get(rel, {}).get("played", 0),
                           "mach": extras.machine(i.path),
                           # some IIGS games start from a plain ProDOS 8 disk: Asimov's folder tells
-                          "gsrc": "/images/gs/" in extras.META.get(rel, {}).get("src", "")})
+                          "gsrc": "/images/gs/" in extras.META.get(rel, {}).get("src", ""),
+                          "emu": extras.META.get(rel, {}).get("emu", "")})
         tracks = []
         for kind, cat in (("audio", L.audio), ("picture", L.pictures)):
             for t in cat.tracks:
@@ -536,6 +537,8 @@ def library_view():
         except OSError:
             sz = 0
         others.append({"rel": rel, "folder": f.folder, "file": f.name, "bytes": sz, "why": why,
+                       "mach": extras.machine(f.path) if ext in (".dsk", ".do", "dsk", "do") else "",
+                       "emu": extras.META.get(rel, {}).get("emu", ""),
                        "code": extras.why_code(f.path, ext), "detail": extras.why_detail(f.path, ext)})
     # empty folders too (ACIM only lists folders with something in them)
     known = set(x["path"] for x in folders)
@@ -1211,6 +1214,15 @@ def act_note(a):
     return {"saved": True}
 
 
+def act_emu_set(a):
+    m = a.get("machine") or ""
+    if m not in ("", "a2") and m not in mame.FILES:
+        raise Bad("introuvable")
+    rel = rel_of(lib_path(a.get("rel", "")))
+    extras.set_emu(rel, m)
+    return {"rel": rel, "emu": m}
+
+
 def act_fav(a):
     p, rel = disk_rel(a)
     return {"fav": extras.toggle_fav(rel, REQ.user)}
@@ -1687,7 +1699,7 @@ ACTION_ROLE = {"newdisk": "user", "snapshot": "user", "mycopy": "user", "disk/ch
                "daily": "guest", "daily/next": "guest", "info/set": "user", "manuals": "guest", "manual/keep": "user",
                "manual/forget": "user", "capture/del": "user", "capture/use": "user", "next/list": "guest",
                "next/add": "user", "next/del": "user", "music": "guest", "playlist/save": "user",
-               "playlist/del": "user", "stations/save": "user", "wall": "guest", "bul": "guest", "bul/msg/add": "user", "bul/msg/del": "user", "iii": "guest", "iii/setup": "user", "iii/gather": "user", "emu/mame": "guest"}   # everything else: admin
+               "playlist/del": "user", "stations/save": "user", "wall": "guest", "bul": "guest", "bul/msg/add": "user", "bul/msg/del": "user", "iii": "guest", "iii/setup": "user", "iii/gather": "user", "emu/mame": "guest", "emu/set": "user"}   # everything else: admin
 
 ACTIONS = {
     "sharing": act_sharing, "writable": act_writable, "rescan": act_rescan,
@@ -1710,7 +1722,7 @@ ACTIONS = {
     "bul/feed/add": bulletin.act_feed_add, "bul/feed/del": bulletin.act_feed_del,
     "bul/msg/add": bulletin.act_msg_add, "bul/msg/del": bulletin.act_msg_del,
     "iii": lambda a: {"iii": sos.view()}, "iii/setup": sos.act_setup, "iii/gather": sos.act_gather,
-    "emu/mame": lambda a: {"mame": mame.view()}, "emu/get": mame.act_get,
+    "emu/mame": lambda a: {"mame": mame.view()}, "emu/get": mame.act_get, "emu/set": act_emu_set,
 }
 
 
